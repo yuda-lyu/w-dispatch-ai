@@ -66,3 +66,31 @@
 - **刪除本庫展開後,本庫測試守的是「wsemi 之退化」**:以 `./tmp` 鏡像根於 wsemi `jsonEscOf` 逐類注入變異(不跳脫換行／反斜線／引號／孤立代理碼元／控制字元).原有 S9、S23、S26 只涵蓋「引號＋反斜線＋換行」之組合,孤立代理碼元與控制字元要等 S9b 才抓得到;對改前 src 之舊根同批變異全存活,可證測試確實把守 wsemi 側.
 - **`\uXXXX` 之寫入**:Write／Edit 之內容若含 `\uXXXX` 恐被解碼——測試內寫孤立代理碼元用 `\u{D800}` 並於寫入後 Grep 回驗(本輪腳本以 `od -c` 驗過字面保留).
 - **`npm i wsemi@latest` 之附帶改動**:會順手把 `package-lock.json` 之頂層 `version` 同步為 `package.json` 現值(1.0.119 → 1.0.120,與升版無關),並於 `package.json` 末尾補換行;屬 npm 行為,非版本變更.
+
+## 2026-11-30 da762:四家 CLI 更新調研與 opencode free 模型收錄(帳本 `rulebook_quotagate.md` R-SPAWNGATE-6 追加、`rulebook_opencodefree.md` R-OCFREE-2⑧)
+
+- **CLI 升版後,「旗標仍被接受」之外要看「讀者回應之結構」**:四家 `--help` 與最小實跑皆照常,真正的漂移出在 agy `/usage` 之群組結構(Argon 併入 Gemini Models)——只看旗標與派工結果會判「不需更新」.升版調研固定加跑三家額度讀者,並把 `raw` 之群組名與說明(遮掉 email 後)看一遍.
+- **群組名對應之錯是 fail-open 的靜默失效**:對不到群組時「不擋」,所以 Argon 條目在額度滿時照派而無任何錯誤;測試要有「新形狀下應被擋」之正例,不能只測「不誤擋」.
+- **舊測試釘住了修前之錯**:`unit-subQuotaGate` 原有一斷言「Argon 條目於只有 Gemini Models 視窗時 → 空(不擋)」,正是 1.5.20 下之錯誤行為;改動前 Grep 測試內釘住被改之物之斷言(validate Step 2 第 6 點)即先找到,改為以 claude 系保留「方案無該群組 → 不擋」之原則.
+- **opencode 免費模型「列而不可用」之新形狀**:`tidepool-alpha-free` 在 CLI 清單、官方文件、Console 截圖皆列,呼叫卻 72 秒後回 `Upstream request failed: Model is unavailable.`(CLI 自行重試約 70 秒);與舊下架形狀「約 2s UnknownError」不同.判讀以錯誤日誌(`--print-logs --log-level ERROR` 之 `agent=build` 列)為準,不以離開碼或耗時.匿名 `GET /zen/v1/models` 之清單可作輔證(本例不列).
+- **Go 方案模型須已訂閱金鑰才看得到型錄**:無金鑰時 `opencode models opencode-go` 回 `Provider not found`;公開 `GET /inference/go/v1/models` 可匿名核對 id(本輪 37 個,含 free 者 4 個).金鑰來源受任務限制時,Go 路徑之實測整批做不了,早點確認 `.env` 內有無 `OPENCODE_GO_KEYS`.
+- **隱私外掛會擋「指名讀 email 之原始檔」之指令**:以 Bash 對額度讀者原始檔做 grep 被環境之隱私外掛拒絕;改以只讀他檔或透過套件函數呼叫並只落視窗百分比即可.
+- **新增之具名匯出**:修前紅須以命名空間匯入(`import * as ns`)取用,否則整檔於載入時 `SyntaxError` 而看不到逐案紅綠.
+
+## 2026-11-30 da762b:codex／agy 新模型條目與 opencode 兩條補測(帳本 R-CODEX-1、R-AGY-1、R-SPAWNGATE-6、R-OCFREE-2⑧)
+
+- **新條目之位置先對既有帳本規則,不只看任務書之字面**:任務書只說「插在同家族既有條目旁、不改既有相對次序」,codex 群組之頭尾兩處都符合;帳本 R-CODEX-1② 另有「新首選排在舊首選之前、luna 維持最前」(terra 當初即依此排在 sol 之前),故 `gpt-6.2-sol`(使用者新定之外審首位)置 luna 之後、terra 之前.agy 無同類規則,Neon、Carbon 置 Gemini 系之末,使全取鏈之既有前段不變.
+- **名稱規則已涵蓋新模型時,純對應案修前即綠**:`agyGroupOf` 之 `gemini-*` 規則本就把 Neon、Carbon 對到「Gemini Models」,只測 `agyGroupsOf` 不會紅;要有「經內建條目＋假讀者到頂 → 被擋、假 CLI 未被啟動」之正例(及他群組到頂不擋之反向對照),才同時守住條目存在與群組對應.
+- **新測試之匯入先 Grep 既有測試**:修前紅首跑因 `createQuotaGateState` 之出處猜錯(實在 `goQuotaGate.mjs`)而整檔載入失敗;寫新測試前先 Grep 同類測試之 import 行.
+- **一次 Edit 插入多個區塊時,錨點後之原文仍在**:以「NEON 佔位列」為錨點改寫並一併寫出 Carbon 區塊,原有之 Carbon 區塊仍留在其後而重複;多區塊改寫後以 `Grep "id: '<新id>'"` 數每個 id 恰為 1.
+- **同機同名 CLI 之歸屬以建立時刻與命令列判**:收尾 `tasklist` 見 `opencode.exe`、`codex.exe` 殘留,以 VBScript 之 WMI 查詢(`role-command-windows` references)取建立時刻與命令列,判為他方之外審派工(模型、輸出路徑皆非本輪),不終止;本輪所起者以結果之 `pid` 逐一 `process.kill(pid,0)` 確認已結束.
+- **agy `readOnly` 擋下寫入時 stdout 非空**:Neon、Carbon 之金絲雀皆回 `ok:true`、stdout `WRITE=FAILED`;判定一律以檔案是否落地(工作夾仍為空),不以 stdout 是否為空.
+
+## 2026-11-30 da762c:OpenCode Go 實測與收錄(帳本 R-OCGO-1、R-OCGO-2、R-OCGO-3⑧、R-OCGO-5)
+
+- **付費 Go 實跑前先查型錄之計價倍率**:公開 Go 型錄 `cost.multipliers` 載 deepseek 兩模型平日 UTC 01–04、06–10 ×2;本輪於 UTC+8 13:00 前後(離峰)跑完 20 次.實跑順序先付費、後免費,趕在倍率時段之前.
+- **`Model access is disabled. Change model access at …/go.` 是第三種成因**:已訂閱且未到頂之金鑰,依 `ocgo:` 條目呼叫 4～5 秒即 exit 1;同把金鑰對其他 Go 模型成交、模型仍在公開與 CLI 型錄 → 推定為該工作區 Go 頁之模型存取設定,不是額度、未訂閱或下架.轉接器回 `errorType:'exec'`(`error` 帶 `[Model access is disabled]`),遞補層照「金鑰相關」換下一把;判讀時讀 `errorDetail.upstream`,不要誤當成下架而移除條目.
+- **換把之實證要看事件,不看成敗**:主控提供之 key#1 月視窗已到頂,每次呼叫之事件皆為 `quota-skip#0`(source `usage-api`、windows monthly 100)→ `try#1`;沒對 key#1 發模型請求.單元測試以注入之 `quotaGate.usage` 重現同一形狀,並以假 CLI 之側通道確認子進程只收到第 2 把.
+- **新條目以合併輸入之候選條目先實跑,實跑過再寫入目錄**:候選條目由既有 `beam-free` 之 `config` 深拷貝組成,經 `resolveProviders`(合併進輸入,不動回傳)＋`dispatchAiFallback` 實跑;寫入 `providers.mjs` 後以整物件斷言與「除 id／model／extraArgs 外與 beam-free 逐鍵相等」守住.
+- **帳本增補會把檔推過 30KB**:本輪在 `rulebook_opencodego.md` 增補後兩度逾 30KB,先後把型錄漂移紀錄、實測狀態與變異驗證之歷史紀錄逐字搬到 `rulebook_opencodego_drift.md`,以腳本驗「原檔非空行皆在新檔、缺 0」.增補前先估字數,長紀錄直接寫進拆出之檔.
+- **Bash 之 Grep 樣式勿放反引號於雙引號內**:`grep "…\`src/providers.mjs\`…"` 會令殼層把反引號內之路徑當指令執行(本輪只報語法錯誤、無副作用);含反引號之樣式用 Grep 工具或單引號.

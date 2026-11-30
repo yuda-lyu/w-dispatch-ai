@@ -83,9 +83,9 @@ describe('providers.mjs檔頭【輸出上限與截斷診斷】段', function() {
         assert.strict.deepEqual(diag.includes(`把上限調為${DEFAULT_OUTPUT_TOKEN_MAX}`), true)
     })
 
-    it('三條維持32000之條目都明給outputTokenMax: 32000並附理由', function() {
+    it('維持32000之條目(原三條; 2026-11-30 da762新增oc:opencode/iceman-free後為四條)都明給outputTokenMax: 32000並附理由', function() {
         let n = (providersSrc.match(/outputTokenMax: 32000, \/\//g) || []).length
-        assert.strict.deepEqual(n, 3)
+        assert.strict.deepEqual(n, 4)
     })
 
 })

@@ -172,7 +172,8 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
         assert.strict.deepEqual([r.ok, r.tried.map((t) => [t.providerId, t.errorType]), logOf(), tries.length], [false, [['agy:ro-bad', 'params']], [], 0])
     })
 
-    it('R10 內建 agy 條目(5 條)皆自帶 readOnly:true 與 skipPermissions:false、addDirs[.]; 其餘 kind 之內建條目不帶 readOnly', function() {
+    it('R10 內建 agy 條目(7 條)皆自帶 readOnly:true 與 skipPermissions:false、addDirs[.]; 其餘 kind 之內建條目不帶 readOnly', function() {
+        //2026-11-30 da762b(主控裁示第5項)新增 agy:gemini-4-neon-high、agy:gemini-4-carbon-high(欄位比照 Hydrogen, 緊接 Argon 之後; 見 unit-providersCodexAgyNewEntries): 5 → 7 條
         let agy = providers.filter((p) => p.kind === 'antigravity')
         let others = providers.filter((p) => p.kind !== 'antigravity')
         let r = [
@@ -184,6 +185,8 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             'agy:gemini-3.8-flash-high',
             'agy:gemini-4-hydrogen-high',
             'agy:gemini-4-argon-high',
+            'agy:gemini-4-neon-high',
+            'agy:gemini-4-carbon-high',
             'agy:claude-sonnet-5-5-high',
             'agy:claude-opus-5-5-high',
         ], true, false])
@@ -223,7 +226,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
 
     it('R11 接縫(不用替身): 內建 agy 條目經 dispatchAiFallback 實際派到假 agy 時, 子行程收到 --settings 與 deny 規則(條目欄位 → 轉接器 → 旗標)', async function() {
         let r = []
-        for (let id of ['agy:gemini-3.8-flash-high', 'agy:gemini-4-hydrogen-high', 'agy:gemini-4-argon-high', 'agy:claude-sonnet-5-5-high', 'agy:claude-opus-5-5-high']) {
+        for (let id of ['agy:gemini-3.8-flash-high', 'agy:gemini-4-hydrogen-high', 'agy:gemini-4-argon-high', 'agy:gemini-4-neon-high', 'agy:gemini-4-carbon-high', 'agy:claude-sonnet-5-5-high', 'agy:claude-opus-5-5-high']) {
             let p = providers.find((x) => x.id === id)
             clearAgyStdinSupportCache()
             let t = await dispatchAiFallback('abc', { providers: [{ ...p, exe: fake.exe }], timeoutMs: 30000 })
@@ -235,6 +238,8 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             ['agy:gemini-3.8-flash-high', true, false, DENY],
             ['agy:gemini-4-hydrogen-high', true, false, DENY],
             ['agy:gemini-4-argon-high', true, false, DENY],
+            ['agy:gemini-4-neon-high', true, false, DENY],
+            ['agy:gemini-4-carbon-high', true, false, DENY],
             ['agy:claude-sonnet-5-5-high', true, false, DENY],
             ['agy:claude-opus-5-5-high', true, false, DENY],
         ])

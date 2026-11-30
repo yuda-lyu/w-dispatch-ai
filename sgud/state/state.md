@@ -26,12 +26,68 @@
 | 2026-11-23 tdai1b 修正輪(承 tdai1 之裁示②;`dispatchOpencode` 之 `provider`／`useStoredAuth`、四家 CLI 與 `resolveProviders`／`resolveCatalogue` 之 `env`／`exes` 給了而非物件即拒絕;發布包配置全套) | `sgud/state/state_tdai1b.md` | 2026-11-23 tdai1b(未發布,同 tdai1 之 1.0.109 發布窗;README 第 85、86 條):`readSafeOpt` 增 `readProviderOpt`、`checkObjOpt`、`assertObjOpt`;起子行程之前判;全套 2083／13 pending／0 failing(本庫 `--parallel`×3、serial×1、發布包解開目錄×1);變異 47(4 存活皆等價);待辦:`exes`／`env` 各值、`pick`／`patch`、一般計費項、下游技能同步(主控) |
 | 2026-11-23 tdai2(承 tdai1b 之裁示;`env` 各變數值、`exes` 各 kind 值、`pick`／`patch` 給了而無效即拒絕;影響計費之 opt 盤點與處置) | `sgud/state/state_tdai2.md` | 2026-11-23 tdai2(未發布,預計 1.0.110;README 第 87、88 條):`env` 值須為字串(`undefined` 合法＝移除,實測)、`exes` 值須為非空字串、`pick` 須為陣列、`patch` 須為物件(同步 throw);`model`〔四家 CLI 與 Typesafe〕、agy `effort`、opencode `outputTokenMax`、Anthropic `effort`／`fetch`、四個 REST `body`、claude `crossCheck`／`fetch` 給了而無效以 `params` 拒絕;盤點表含維持 K3 者;變異 70 終局全殺死;tdai2b 收尾(主控裁定):`patch` 逐 id 之值、`resolveCatalogue.catalogue`、`dispatchOpencode.config` 給了而無效即拒絕,`fetch`／`crossCheck` 保留,README 第 87、88 條;待辦:下游技能同步(主控)、全庫訊息字首統一 V19(另案) |
 | 2026-11-24 tdai3(排程第 341、445 項;免費池重新盤點與收錄 `oc:opencode/hy4-flash-free`、tidepool／iceman 不收;agy 真防寫 `readOnly`) | `sgud/state/state_tdai3.md` | 2026-11-24 tdai3(未發布,預計 1.0.112;1.0.111 已於 11-23 發布):內建 providers 35 → 36(新增 hy4-flash-free);`dispatchAntigravity` 新增 `readOnly`(`--settings` deny `write_file(*)`＋`command(*)`),內建 5 個 agy 條目自帶 `true`(行為變更:工作區內寫入被擋);README 第 89、90 條;外部呼叫 opencode 15 次、agy 13 次;待辦:發布版號、`readOnly` 預設是否隨 `skipPermissions:false`、tidepool／iceman 補測授權、下游技能同步(主控) |
+| 2026-11-30 da762／da762b／da762c(四家 CLI 更新調研與已驗證版本;opencode free 模型收錄與補測;agy 群組候選;codex／agy 新模型條目;OpenCode Go 實測與收錄) | 本檔〈一〉〈二〉〈三〉之「da762／da762b」「da762c」小節(原 `state_da762.md` 已併入本檔並刪除) | 未發布(預計 1.0.127;README 第 101～108 條與「各 CLI 之已驗證版本」節):claude、codex、opencode 不需改程式;agy 1.5.20 → 群組候選;新增 `oc:opencode/iceman-free`、`seaglass-alpha-free`(殿後、已補測)、`codex:gpt-6.2-sol`、`agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`、`ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`;內建 36 → 43 條;待辦見〈三〉 |
 | 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` | 2026-11-01 da40／da42(Gitea #40／#42):自專案端執行殼移入之 8 個匯出與契約字面;2026-11-02 da52:逐次 `budgetMs`;r3da:`oneline` 與 `strTruncate` 站點 |
+
+### da762／da762b(2026-11-30;原 `state_da762.md` 併入)
+
+- **版本**:未發布(預計 1.0.127;版本號與發布由主控處理);README 第 101～105 條與「各 CLI 之已驗證版本」節.
+- **CLI 更新調研**:claude 2.1.332、codex-cli 0.171.0、opencode 1.19.6 不需改程式;agy 1.5.20 之 `/usage` 已把 Gemini 4 Argon 併入「Gemini Models」→ `src/subQuotaGate.mjs` 群組候選 `agyGroupsOf`／`agyGroupIn`(Argon 為 [Gemini 4 Argon, Gemini Models],取視窗清單中實際出現者;帳鍵不變;R-SPAWNGATE-6);候選保留舊版群組(主控裁示第 4 項).
+- **opencode free(Console 方案)**:`oc:opencode/iceman-free`、`oc:opencode/seaglass-alpha-free` 收錄、殿後(nemotron 兩條之後)、條目註解標隱私(官方:免費期間資料保留並用於改進模型);主控裁示第 2 項維持殿後列入;`tidepool-alpha-free` 回 `Model is unavailable` 不收(R-OCFREE-2⑧).
+- **iceman-free、seaglass-alpha-free 補測(da762b)**:推理題、read、寫檔金絲雀各 1 次皆過——iceman 推理題 8.9s 答 47、read 13.3s 原文正確、寫檔金絲雀 7.5s 被唯讀鎖擋下未落地(`errorType: 'denied'`);seaglass 9.4s、9.3s、13.1s 同.REST 對照組、脈絡長度依裁示不測.
+- **Go 方案**:本輪不測(主控裁示第 1 項;無 `OPENCODE_GO_KEYS`);`ocgo:` 條目不動,`hungerg-free` 與 Go 路徑之 `hy4-flash-free` 不收(待金鑰).
+- **新內建條目(da762b,主控裁示第 5 項)**:`codex:gpt-6.2-sol`(欄位比照 6.1-sol、強度 high、使用端以 `patch` 覆寫 max;新首選,依 R-CODEX-1② 置 luna 之後、terra 之前)、`agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`(欄位比照 Hydrogen、依序置 Argon 之後;額度群組「Gemini Models」).codex 舊三條以 0.171.0 型錄實查仍在而保留;`gpt-6.2-astra`、Neon `xhigh`、Orchestrator 系不收.實跑:codex 條目原樣 4.9s 回 OK、max 6.3s 回 OK(標頭 `reasoning effort: max`)、`--json` 9.5s 解析照舊;Neon 9.1s、Carbon 6.3s 回 OK,`readOnly` 金絲雀皆未落地.
+- **條目數**:內建 providers 36 → 41(`oc:opencode/*` 8 → 10、codex 3 → 4、antigravity 5 → 7;未設 `OPENCODE_GO_KEYS` 者 28 → 33).
+
+### da762c(2026-11-30;OpenCode Go 實測與收錄)
+
+- **版本**:未發布(同 1.0.127 發布窗;README 第 106～108 條).
+- **條目**:新增 `ocgo:opencode-go/hungerg-free`(無檔位)、`ocgo:opencode-go/hy4-flash-free`(`--variant high`),欄位比照 `ocgo:opencode-go/beam-free`,置於 mimo-v2.6-flash 之後、iceman-contributor-free 之前;官方皆不以資料訓練(hungerg:No data training;hy4:保留 0 天).內建 41 → 43(`ocgo:` 8 → 10;未設 `OPENCODE_GO_KEYS` 者仍 33).帳本 R-OCGO-1(歷史紀錄搬至 `rulebook_opencodego_drift.md`).
+- **實測**(主控提供之 2 把已訂閱金鑰,只讀入記憶體;20 次;opencode 1.19.6):換把——key#1 月視窗 `rate-limited` 100% 被 `quotaGate` 略過、皆改用 key#2;成交:beam-free、deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、hungerg-free、hy4-flash-free;deepseek 與兩新條另推理題、read、寫檔金絲雀(`denied`)皆過;**失敗**:minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor(`Model access is disabled`,key#2 工作區之 Go 模型存取設定;條目保留、註解記錄,待裁示);到頂之 key#1 以 `quotaGate:false` 呼叫 beam-free 成功(R-OCGO-5 待實證條件①成立,行為未改).
+- **計價與脈絡**:公開 Go 型錄之 `cost.multipliers`——deepseek-v4.1-flash(與未收之 deepseek-v4-pro)平日 UTC 01–04、06–10 ×2(UTC+8 09–12、14–18);deepseek 型錄 context 1,000,000、output 384,000,條目不帶 `outputTokenMax`(實效 128,000);README 第 107 條供使用端排程.
+- **測試**:新檔 `test/unit-providersOpencodeGoNewFree.test.mjs`(13 案);Go 條目／文件守門與條數案更新(見 R-OCGO-1 對應測試).
 
 ## 二、功能現況(對應帳本與測試)
 
-功能表(功能 → 帳本 → 測試)分列於各類型檔之 `## 二` 節:`timeoutMs` 判定單一來源 → `state_timeout.md`;Anthropic／failureKind → `state_anthropic.md`;codex → `state_codex.md`;opencode 免費條目與 Console → `state_opencodefree.md`;OpenCode Go 條目／用量／輸出上限與截斷偵測／型錄漂移 → `state_opencodego.md`;spawn 守門／`quotaGate`／`minGapMs`／暫時性重試 → `state_spawngate.md`;執行殼移入之 AI 件(`resolveCatalogue`、`createAiCaller`、`logAiOutcome`、`oneline`、嚴格解析、契約字面) → `state_aishell.md`;agy `promptVia`／stdin 路徑 → `state_agy.md`;CLI 失敗診斷／日誌對時擷取／`finish`／`outputChars` → `state_diag.md`;opencode 免費池用盡／429 即時終止 → `state_oclimit.md`;封頂逾時／冷卻加長／持久連敗／期限約束重試／`castBudgetMs` → `state_cooling.md`;遮蔽單一來源與既有子進程／userfn／agy → `state_general.md`;內建條目因上游結構性失效而下架(Poolside laguna 兩條目) → `state_providers.md`;次數類／安全 opt／守門取嚴／opencode `denied`／codex 命令事件與 refs 清除(tdai1) → `state_tdai1.md`;opencode `provider`／`useStoredAuth` 與 `env`／`exes` 拒絕(tdai1b) → `state_tdai1b.md`;`env` 各值／`exes` 各值／`pick`／`patch` 與影響計費之 opt(tdai2) → `state_tdai2.md`;免費池 2026-11-24 盤點與 `hy4-flash-free` 收錄、agy `readOnly` 真防寫(tdai3) → `state_tdai3.md`.
+功能表(功能 → 帳本 → 測試)分列於各類型檔之 `## 二` 節:`timeoutMs` 判定單一來源 → `state_timeout.md`;Anthropic／failureKind → `state_anthropic.md`;codex → `state_codex.md`;opencode 免費條目與 Console → `state_opencodefree.md`;OpenCode Go 條目／用量／輸出上限與截斷偵測／型錄漂移 → `state_opencodego.md`;spawn 守門／`quotaGate`／`minGapMs`／暫時性重試 → `state_spawngate.md`;執行殼移入之 AI 件(`resolveCatalogue`、`createAiCaller`、`logAiOutcome`、`oneline`、嚴格解析、契約字面) → `state_aishell.md`;agy `promptVia`／stdin 路徑 → `state_agy.md`;CLI 失敗診斷／日誌對時擷取／`finish`／`outputChars` → `state_diag.md`;opencode 免費池用盡／429 即時終止 → `state_oclimit.md`;封頂逾時／冷卻加長／持久連敗／期限約束重試／`castBudgetMs` → `state_cooling.md`;遮蔽單一來源與既有子進程／userfn／agy → `state_general.md`;內建條目因上游結構性失效而下架(Poolside laguna 兩條目) → `state_providers.md`;次數類／安全 opt／守門取嚴／opencode `denied`／codex 命令事件與 refs 清除(tdai1) → `state_tdai1.md`;opencode `provider`／`useStoredAuth` 與 `env`／`exes` 拒絕(tdai1b) → `state_tdai1b.md`;`env` 各值／`exes` 各值／`pick`／`patch` 與影響計費之 opt(tdai2) → `state_tdai2.md`;免費池 2026-11-24 盤點與 `hy4-flash-free` 收錄、agy `readOnly` 真防寫(tdai3) → `state_tdai3.md`;da762／da762b → 本檔下列小節.
+
+### da762／da762b 功能現況
+
+| 功能 | 帳本 | 測試 |
+|---|---|---|
+| agy 群組候選(Argon → [Gemini 4 Argon, Gemini Models];讀者快照與帳內重判同規則) | `rulebook_quotagate.md` R-SPAWNGATE-6 | `test/unit-subQuotaGate.test.mjs`、回歸 `test/unit-quotaGateSubscription.test.mjs` |
+| `codex:gpt-6.2-sol`(luna → 6.2-sol → terra → 6.1-sol) | `rulebook_codex.md` R-CODEX-1 | `test/unit-providersCodexAgyNewEntries.test.mjs`、`test/unit-providersCodexEntries.test.mjs` |
+| `agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`;「Gemini Models」到頂時擋下之正例 | `rulebook_agy.md` R-AGY-1、`rulebook_quotagate.md` R-SPAWNGATE-6(da762b 追加) | `test/unit-providersCodexAgyNewEntries.test.mjs`、`test/unit-dispatchAntigravityReadOnly.test.mjs` R10／R11 |
+| `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`;既有 `ocgo:` 8 條重驗;換把之實證(da762c) | `rulebook_opencodego.md` R-OCGO-1、R-OCGO-2(`rate-limited` 實見)、R-OCGO-3⑧、R-OCGO-5(待實證條件之結果) | `test/unit-providersOpencodeGoNewFree.test.mjs`、`unit-providersOpencodeGoEntries`、`unit-providersOpencodeGoDocs`、`unit-providersOutputCap`;連網 `api-providersOpencodeGo` |
+| `oc:opencode/iceman-free`、`oc:opencode/seaglass-alpha-free`(含 da762b 補測) | `rulebook_opencodefree.md` R-OCFREE-2⑧ | `test/unit-providersOpencodeFreeEntries.test.mjs`、`unit-providersOutputCap`、`unit-opencodeOutputCapDocs`、`unit-providersOpencodeGoEntries`、`unit-providersOpencodeGoDocs`、`unit-patchCatalogueConfig`;連網 `api-providersOpencodeFree` |
+
+**各 CLI 之已驗證版本(2026-11-30)**:
+
+| CLI | 版本 | 上次驗證(本庫) | 實跑(da762＋da762b) | 結論 |
+|---|---|---|---|---|
+| claude | 2.1.332 | 2.1.302 | 3＋0 | 不需更新 |
+| codex | codex-cli 0.171.0 | 0.167 | 2＋3(`gpt-6.2-sol`:high、max、`--json`;另 `codex debug models` 1 次) | 不需更新(目錄 +1) |
+| opencode | 1.19.6 | 1.19.5 | 2 調研＋11 free＋6 補測＋20 Go(da762c) | 不需更新(目錄 +4:Console 2、Go 2) |
+| agy | 1.5.20 | 1.5.12 | 5＋4(Neon、Carbon 各回 OK 與 `readOnly` 金絲雀;另 `agy models` 1 次、`/effort` 2 次,皆不呼叫模型) | 須更新:群組候選(已改;目錄 +2) |
 
 ## 三、已知待辦
 
-待辦與已知缺口分列於各類型檔之 `## 三` 節(無者標「本類型無」):~~次數類(`maxRetries` 等)G17② 順改~~(已於 2026-11-22 tdai1 完成,見 `state_tdai1.md`;餘「僅盤點固定之站點」仍見 `state_timeout.md`);tdai1 之裁示事項(`cleanCodexRefs` 預設、預設格式已有文字之被拒;opencode `provider`／`useStoredAuth` 與 `env`／`exes` 已於 tdai1b 套用;`env`／`exes` 各值、`pick`／`patch` 與影響計費之 opt 已於 tdai2 套用)與下游技能同步清單 → `state_tdai1.md`、`state_tdai1b.md`、`state_tdai2.md`(其〈四〉列 `patch` 逐 id 非物件值、`catalogue` 非陣列、`config`／`agent`、邊際項之裁示);~~agy 工作區內寫入未被「防寫」擋下(待裁示;da-hy)~~(已於 2026-11-24 tdai3 以 `readOnly` 處置,餘待辦見 `state_tdai3.md`、`state_agy.md`);tdai3 待裁示(發布版號、`readOnly` 預設、tidepool／iceman 補測授權、下游技能同步)→ `state_tdai3.md`;Anthropic 實測回填與已知限制 → `state_anthropic.md`;terra 條目缺口 → `state_codex.md`;免費條目缺口、待收錄 `pulse-alpha-free`、付費跨協定轉譯、`FreeUsageLimitError` 恢復時機、免費池未收之 3 個免費模型 → `state_opencodefree.md`;Go 與輸出上限待辦(含 ke339) → `state_opencodego.md`;spawnGate／quotaGate／minGapMs 待辦與訂閱類用量門檻待辦(ke340;含 Go 免費期條目連坐未處理之待實證條件) → `state_spawngate.md`;da40／da42 待對照處 → `state_aishell.md`;agy 預設是否改 stdin、stdin 路徑未驗證形狀、agy 用量欄位(ke342) → `state_agy.md`;codex／agy／claude `finish` 恆 unknown、agy Usage 傾印尾段、同模型並行日誌歸屬、直呼 REST 無 `finish`／`outputChars`、知識套件 WARN 連動(da110) → `state_diag.md`;真實額度用盡未能本機重現、`--print-logs` 失敗路徑不寫日誌檔為推定、POSIX 樹殺未實測、終止失敗之整合路徑未測、opencode-go 不臆測(wda156) → `state_oclimit.md`;CA 階段之同一發布窗、額度閘等候截斷後之背景查詢、CLI 接管重試不重新守門(di402) → `state_cooling.md`;experience 整理註記與 sgud 檔案大小盤點 → `state_general.md`;下游全域技能 `dispatch-opencode` 須同步已移除之 Poolside 條目、恢復收錄條件(dl583) → `state_providers.md`.
+待辦與已知缺口分列於各類型檔之 `## 三` 節(無者標「本類型無」):~~次數類(`maxRetries` 等)G17② 順改~~(已於 2026-11-22 tdai1 完成,見 `state_tdai1.md`;餘「僅盤點固定之站點」仍見 `state_timeout.md`);tdai1 之裁示事項(`cleanCodexRefs` 預設、預設格式已有文字之被拒;opencode `provider`／`useStoredAuth` 與 `env`／`exes` 已於 tdai1b 套用;`env`／`exes` 各值、`pick`／`patch` 與影響計費之 opt 已於 tdai2 套用)與下游技能同步清單 → `state_tdai1.md`、`state_tdai1b.md`、`state_tdai2.md`(其〈四〉列 `patch` 逐 id 非物件值、`catalogue` 非陣列、`config`／`agent`、邊際項之裁示);~~agy 工作區內寫入未被「防寫」擋下(待裁示;da-hy)~~(已於 2026-11-24 tdai3 以 `readOnly` 處置,餘待辦見 `state_tdai3.md`、`state_agy.md`);tdai3 待裁示(發布版號、`readOnly` 預設、tidepool／iceman 補測授權、下游技能同步)→ `state_tdai3.md`;Anthropic 實測回填與已知限制 → `state_anthropic.md`;terra 條目缺口 → `state_codex.md`;免費條目缺口、待收錄 `pulse-alpha-free`、付費跨協定轉譯、`FreeUsageLimitError` 恢復時機、免費池未收之 3 個免費模型 → `state_opencodefree.md`;Go 與輸出上限待辦(含 ke339) → `state_opencodego.md`;spawnGate／quotaGate／minGapMs 待辦與訂閱類用量門檻待辦(ke340;含 Go 免費期條目連坐未處理之待實證條件) → `state_spawngate.md`;da40／da42 待對照處 → `state_aishell.md`;agy 預設是否改 stdin、stdin 路徑未驗證形狀、agy 用量欄位(ke342) → `state_agy.md`;codex／agy／claude `finish` 恆 unknown、agy Usage 傾印尾段、同模型並行日誌歸屬、直呼 REST 無 `finish`／`outputChars`、知識套件 WARN 連動(da110) → `state_diag.md`;真實額度用盡未能本機重現、`--print-logs` 失敗路徑不寫日誌檔為推定、POSIX 樹殺未實測、終止失敗之整合路徑未測、opencode-go 不臆測(wda156) → `state_oclimit.md`;CA 階段之同一發布窗、額度閘等候截斷後之背景查詢、CLI 接管重試不重新守門(di402) → `state_cooling.md`;experience 整理註記與 sgud 檔案大小盤點 → `state_general.md`;下游全域技能 `dispatch-opencode` 須同步已移除之 Poolside 條目、恢復收錄條件(dl583) → `state_providers.md`;da762／da762b → 本檔下列小節.
+
+### da762／da762b 待辦
+
+- ~~Go 方案 free 模型待金鑰~~(已於 da762c 實測並收錄,見下 da762c 待辦).
+- iceman-free、seaglass-alpha-free 之 REST 對照組、脈絡長度未測(依裁示不測;條目殿後、勿送敏感內容).
+- `codex:gpt-6.2-sol` 之唯讀沙箱寫檔金絲雀未重測(沿用 sol 條目之實測).
+- claude 2.1.323 起之 Fable 額度訊息新措辭未見實例:`claudeLimitUntil` 只認「hit your … limit · resets …」,新措辭不符時只少一次入帳(fail-open).
+- agy 1.5.14 起 Auto 模式可不經詢問讀取工作區外之檔:「可視範圍只由 `--add-dir` 決定」之敘述對讀取可能已不成立,未實測(寫入仍被擋,`readOnly` 金絲雀已證).
+- opencode 1.19.6 對 `Model is unavailable` 自行重試約 70 秒,轉接器不提前終止(非額度字樣);是否比照額度字樣提前終止待更多實例.
+- OpenCode 2.0(v2.4.x)已發布:CLI 升到 2.x 時旗標、憑證、日誌格式可能改變,須重驗全部 opencode 路徑.
+- 下游全域技能(dispatch-codex、dispatch-antigravity、dispatch-opencode、dispatch-claude)之同步屬主控(清單見主控任務之 da762、da762b、da762c 報告〈AI 設定庫技能須改之處〉).
+
+### da762c 待辦
+
+- **待裁示**:①`ocgo:opencode-go/minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor` 實測失敗(`Model access is disabled`,推定為 key#2 工作區之 Go 模型存取未開;key#1 已到頂而無從對照),條目保留;去留或待工作區開放後重驗由主控／使用者定.②R-OCGO-5:到頂金鑰上免費期模型仍可呼叫,是否讓內建免費期條目免於整把金鑰之門檻.
+- 官方 Go 頁已載用量端點與回應形狀(改址 `/docs/console/go/`):`providers.mjs` 檔頭、`opencodeGoUsage.mjs` 檔頭、README 之「端點官方文件未載」句與釘住該句之文字守門(`unit-providersOpencodeGoDocs`)待改寫.
+- hungerg-free、hy4-flash-free:是否 Unlimited 未核實(公開型錄 `monthly_usage` null);脈絡長度未測;限時免費,會下架(R-OCGO-1⑩).
+- 5 小時、週視窗到頂時免費期模型是否仍可呼叫未測(只測了月視窗).

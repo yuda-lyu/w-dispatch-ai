@@ -13,7 +13,7 @@ import { castOutputTokenMax } from '../src/outputTokenMax.mjs'
 //   P4 條目欄位經resolveProviders展開後原樣保留(可用patch覆寫)
 
 
-let PINNED = ['oc:opencode/flint-40b-free', 'oc:opencode/nemotron-3.5-lightning-free', 'ocgo:opencode-go/iceman-contributor-free']
+let PINNED = ['oc:opencode/flint-40b-free', 'oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'] //oc:opencode/iceman-free: 2026-11-30 da762新增(context 262144、型錄輸出上限131072, 同理明給32000)
 
 
 describe('providers目錄之輸出上限與截斷偵測欄位', function() {
@@ -24,15 +24,15 @@ describe('providers目錄之輸出上限與截斷偵測欄位', function() {
         assert.strict.deepEqual(r, [true, true])
     })
 
-    it('P2: outputTokenMax: 32000恰為context 262144級之三條, 其餘條目不帶', function() {
+    it('P2: outputTokenMax: 32000恰為context 262144級之四條(2026-11-30起; 原三條), 其餘條目不帶', function() {
         let withCap = providers.filter((p) => 'outputTokenMax' in p).map((p) => [p.id, p.outputTokenMax])
         assert.strict.deepEqual(withCap, PINNED.map((id) => [id, 32000]).sort((a, b) => providers.findIndex((p) => p.id === a[0]) - providers.findIndex((p) => p.id === b[0])))
     })
 
-    it('P3: detectTruncation只出現在kind opencode條目, 且恰為8條ocgo:條目(true); oc:與其他kind不帶', function() {
+    it('P3: detectTruncation只出現在kind opencode條目, 且恰為10條ocgo:條目(true; 2026-11-30 da762c: 8 → 10); oc:與其他kind不帶', function() {
         let withDt = providers.filter((p) => 'detectTruncation' in p)
         let r = [withDt.every((p) => p.kind === 'opencode'), withDt.map((p) => p.id.startsWith('ocgo:')), withDt.every((p) => p.detectTruncation === true), withDt.length]
-        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 8])
+        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 10])
     })
 
     it('P4: 經resolveProviders展開後欄位保留, patch可覆寫outputTokenMax', function() {

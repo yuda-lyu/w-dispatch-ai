@@ -3,6 +3,7 @@ import claudeLimitUntilOf from '../src/claudeLimitUntil.mjs'
 import { judgeWindowItems, cachedQuery } from '../src/quotaJudge.mjs'
 import { ledgerFind, ledgerPut, toMs, clampUntilMs, UNTIL_CAP_MS } from '../src/quotaLedger.mjs'
 import { resolveSubQuotaGate, agyGroupOf, itemsOf, toSnapshot, learnQuotaFromFailure, subGateDecide } from '../src/subQuotaGate.mjs'
+import * as subQuotaGateNs from '../src/subQuotaGate.mjs'
 import { judgeGoUsage, createQuotaGateState, stateOf } from '../src/goQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
 
@@ -17,6 +18,7 @@ let H = 3600000
 let iso = (ms) => new Date(ms).toISOString()
 let win = (label, usedPercent, resetAt, scope = '') => ({ label, scope, usedPercent, resetAt })
 let EXE = { claude: 'claude', codex: 'codex', antigravity: 'agy' }
+let agyGroupsOf = (m) => subQuotaGateNs.agyGroupsOf(m) //2026-11-30新增之具名匯出以命名空間取用(修前版無此匯出時該案失敗而非整檔載入失敗)
 
 
 describe('claudeLimitUntilOf: Claude Code官方額度訊息之重置時刻', function() {
@@ -339,15 +341,38 @@ describe('agyGroupOf／itemsOf: 群組對應與視窗挑選', function() {
         }
     })
 
-    it('itemsOf(antigravity): 對到群組只取該群組之視窗(scope優先, 無scope時看label); 對不到取全部; 對到但方案無該群組 → 空(不擋)', function() {
+    it('itemsOf(antigravity): 對到群組只取該群組之視窗(scope優先, 無scope時看label); 對不到取全部; 對到但方案無該群組(候選皆不出現) → 空(不擋)', function() {
         let ws = [win('7天(Gemini Models)', 1, null, 'Gemini Models'), win('5小時(Claude and GPT models)', 2, null, 'Claude and GPT models'), win('7天(Gemini 4 Argon)', 3, null, 'Gemini 4 Argon'), win('7天(Claude and GPT models)', 4, null, '')]
         let sq = (model) => resolveSubQuotaGate(true, { kind: 'antigravity', model }, 0, 'a', true)
         assert.strict.deepEqual(itemsOf(sq('gemini-3.8-flash-high'), ws).map((x) => x.percent), [1])
-        assert.strict.deepEqual(itemsOf(sq('gemini-4-argon-high'), ws).map((x) => x.percent), [3])
+        assert.strict.deepEqual(itemsOf(sq('gemini-4-argon-high'), ws).map((x) => x.percent), [3]) //舊版agy(有獨立「Gemini 4 Argon」群組): 只看該群組, 不看Gemini Models
         assert.strict.deepEqual(itemsOf(sq('claude-opus-5-5-high'), ws).map((x) => x.percent), [2, 4])
         assert.strict.deepEqual(itemsOf(sq('zzz'), ws).map((x) => x.percent), [1, 2, 3, 4])
         assert.strict.deepEqual(itemsOf(sq(undefined), ws).map((x) => x.percent), [1, 2, 3, 4])
-        assert.strict.deepEqual(itemsOf(sq('gemini-4-argon-high'), [ws[0]]), [])
+        assert.strict.deepEqual(itemsOf(sq('claude-opus-5-5-high'), [ws[0]]), []) //方案無「Claude and GPT models」群組 → 空(不擋)
+        assert.strict.deepEqual(itemsOf(sq('gemini-4-argon-high'), [ws[1]]), []) //Argon之候選(Gemini 4 Argon、Gemini Models)皆不出現 → 空(不擋)
+    })
+
+    //規格(2026-11-30 da762; agy 1.5.20本機實查`/usage`): 「Gemini Models」群組之說明列「Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, …」,
+    //  已無獨立之「Gemini 4 Argon」群組 → Argon條目改依「Gemini Models」之視窗判定(修前恆無適用視窗而永不被擋)。帳鍵仍以首選群組命名。
+    it('agyGroupsOf: gemini-4-argon*之候選依序為[Gemini 4 Argon, Gemini Models]; 其餘為[agyGroupOf之結果]; 對不到→null', function() {
+        assert.strict.deepEqual(
+            [agyGroupsOf('gemini-4-argon-high'), agyGroupsOf('Gemini-4-Argon'), agyGroupsOf('gemini-4-hydrogen-high'), agyGroupsOf('claude-opus-5-5-high'), agyGroupsOf('zzz'), agyGroupsOf(undefined)],
+            [['Gemini 4 Argon', 'Gemini Models'], ['Gemini 4 Argon', 'Gemini Models'], ['Gemini Models'], ['Claude and GPT models'], null, null],
+        )
+        let sq = resolveSubQuotaGate(true, { kind: 'antigravity', model: 'gemini-4-argon-high' }, 0, 'a', true)
+        assert.strict.deepEqual([sq.group, sq.groups, sq.familyKey], ['Gemini 4 Argon', ['Gemini 4 Argon', 'Gemini Models'], 'antigravity:Gemini 4 Argon'])
+    })
+
+    it('itemsOf(antigravity, agy 1.5.20之/usage形狀: 只有Gemini Models與Claude and GPT models): Argon取Gemini Models之視窗; Hydrogen與3.8不變; Claude系不受Gemini Models影響', function() {
+        let ws = [win('7天(Gemini Models)', 97, null, 'Gemini Models'), win('5小時(Gemini Models)', 12, null, 'Gemini Models'), win('7天(Claude and GPT models)', 3, null, 'Claude and GPT models'), win('5小時(Claude and GPT models)', 4, null, 'Claude and GPT models')]
+        let sq = (model) => resolveSubQuotaGate(true, { kind: 'antigravity', model }, 0, 'a', true)
+        assert.strict.deepEqual(
+            ['gemini-4-argon-high', 'gemini-4-hydrogen-high', 'gemini-3.8-flash-high', 'claude-opus-5-5-high'].map((m) => itemsOf(sq(m), ws).map((x) => x.percent)),
+            [[97, 12], [97, 12], [97, 12], [3, 4]],
+        )
+        //label-only(無scope)之視窗亦依label判讀
+        assert.strict.deepEqual(itemsOf(sq('gemini-4-argon-high'), [win('7天(Gemini Models)', 50, null, ''), win('7天(Claude and GPT models)', 60, null, '')]).map((x) => x.percent), [50])
     })
 
     it('itemsOf(claude／codex): scope為空一律計入; scope非空只在model含該scope(忽略大小寫與非英數)時計入; model未給則scope視窗不計; 逐視窗門檻(windowMax)套用', function() {
@@ -525,6 +550,27 @@ describe('subGateDecide／learnQuotaFromFailure: 直呼(假讀者)', function() 
         let s4 = {}
         assert.strict.deepEqual(learnQuotaFromFailure(sc, s4, () => {}, { ok: false, stdout: TEXT }, null), null)
         assert.strict.deepEqual(s4.quota, undefined)
+    })
+
+    //規格(2026-11-30 da762; agy 1.5.20之`/usage`已無「Gemini 4 Argon」群組, Argon併入「Gemini Models」): Argon條目於「Gemini Models」視窗到頂時須被擋(讀者路徑),
+    //  且入帳後之讀帳重判(recheck)亦依同一群組候選判讀帳內視窗而續擋(帳鍵仍為antigravity:Gemini 4 Argon)
+    it('antigravity(agy 1.5.20形狀): Argon條目於Gemini Models到頂時被擋並入帳; 第二次走帳(不呼叫讀者)仍擋; Claude系條目不受影響', async function() {
+        let n = 0
+        let rd = () => {
+            n++
+            return ok([win('7天(Gemini Models)', 99, iso(T + 2 * D), 'Gemini Models'), win('5小時(Claude and GPT models)', 1, iso(T + H), 'Claude and GPT models')])
+        }
+        let st = createQuotaGateState()
+        let mk = (model, id) => resolveSubQuotaGate({ readers: { antigravity: rd }, state: st, now: () => T }, { kind: 'antigravity', model }, 0, id, true)
+        let state = {}
+        let d1 = await subGateDecide(mk('gemini-4-argon-high', 'agy:gemini-4-argon-high'), state, () => {})
+        assert.strict.deepEqual([d1.blocked, d1.source, d1.until, (d1.windows || []).map((w) => w.name)], [true, 'usage-api', iso(T + 2 * D), ['7天(Gemini Models)']])
+        assert.strict.deepEqual(Object.keys(state.quota || {}).includes('antigravity:Gemini 4 Argon'), true)
+        let nBefore = n
+        let d2 = await subGateDecide(mk('gemini-4-argon-high', 'agy:gemini-4-argon-high'), state, () => {})
+        assert.strict.deepEqual([d2.blocked, d2.source, n], [true, 'ledger', nBefore])
+        let d3 = await subGateDecide(mk('claude-opus-5-5-high', 'agy:claude-opus-5-5-high'), {}, () => {})
+        assert.strict.deepEqual(d3.blocked, false)
     })
 
     it('state不可寫(凍結): 入帳回null／不擋之判定仍回傳, 不拋錯', async function() {

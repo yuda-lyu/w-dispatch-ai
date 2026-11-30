@@ -28,11 +28,13 @@ let VARIANTS = {
     'qwen3.8-flash': ['low', 'medium', 'xhigh'],
     'glm-5.3-flash': ['low', 'high', 'max'],
     'mimo-v2.6-flash': [],
+    'hungerg-free': [], //2026-11-30 da762c新增(opencode 1.19.6 CLI型錄variants為空)
+    'hy4-flash-free': ['none', 'high'], //2026-11-30 da762c新增(同上CLI型錄)
     'iceman-contributor-free': [],
     'muse-spark-1.3-contributor': ['minimal', 'low', 'medium', 'high', 'xhigh'],
 }
 
-//條目順序(不以請求資料訓練者在前, 會訓練者〔須使用者於工作區隱私設定明開〕殿後)
+//條目順序(不以請求資料訓練者在前, 會訓練者〔須使用者於工作區隱私設定明開〕殿後; 2026-11-30 da762c新增之兩條不訓練者置於mimo之後、iceman之前)
 let GO_IDS = [
     'ocgo:opencode-go/beam-free',
     'ocgo:opencode-go/deepseek-v4.1-flash',
@@ -40,6 +42,8 @@ let GO_IDS = [
     'ocgo:opencode-go/qwen3.8-flash',
     'ocgo:opencode-go/glm-5.3-flash',
     'ocgo:opencode-go/mimo-v2.6-flash',
+    'ocgo:opencode-go/hungerg-free',
+    'ocgo:opencode-go/hy4-flash-free',
     'ocgo:opencode-go/iceman-contributor-free',
     'ocgo:opencode-go/muse-spark-1.3-contributor',
 ]
@@ -51,22 +55,22 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
 
     describe('欄位(G1、G2、G7)', function() {
 
-        it('恰有8條, 順序固定(不訓練者在前、iceman與muse殿後)', function() {
+        it('恰有10條(2026-11-30 da762c: 8 → 10), 順序固定(不訓練者在前、iceman與muse殿後)', function() {
             assert.strict.deepEqual(goEntries.map((p) => p.id), GO_IDS)
         })
 
         it('每條: kind=opencode、provider=opencode-go、model為id去掉ocgo:前綴且以opencode-go/開頭(provider與model配對)', function() {
             let r = goEntries.map((p) => [p.kind, p.provider, p.model === p.id.replace(/^ocgo:/, ''), p.model.startsWith(`${p.provider}/`)])
-            assert.strict.deepEqual([goEntries.length, r], [8, GO_IDS.map(() => ['opencode', 'opencode-go', true, true])])
+            assert.strict.deepEqual([goEntries.length, r], [10, GO_IDS.map(() => ['opencode', 'opencode-go', true, true])])
         })
 
         it('每條envVar為OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)', function() {
-            assert.strict.deepEqual([goEntries.length, goEntries.map((p) => p.envVar)], [8, GO_IDS.map(() => 'OPENCODE_GO_KEYS')])
+            assert.strict.deepEqual([goEntries.length, goEntries.map((p) => p.envVar)], [10, GO_IDS.map(() => 'OPENCODE_GO_KEYS')])
         })
 
         it('每條防寫同其餘oc:條目: permission為{edit:deny, bash:ask}, 不deny bash; 不匿名(無useStoredAuth:false, Go須金鑰)', function() {
             let r = goEntries.map((p) => [p.config.permission, p.useStoredAuth])
-            assert.strict.deepEqual([goEntries.length, r], [8, GO_IDS.map(() => [{ edit: 'deny', bash: 'ask' }, undefined])])
+            assert.strict.deepEqual([goEntries.length, r], [10, GO_IDS.map(() => [{ edit: 'deny', bash: 'ask' }, undefined])])
         })
 
         it('每條只含預期欄位(id/model/kind/provider/envVar/detectTruncation/config/extraArgs; iceman另有outputTokenMax), config只有permission', function() {
@@ -79,13 +83,13 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 }
                 return [ks.sort(), ['permission']]
             })
-            assert.strict.deepEqual([goEntries.length, r], [8, rr])
+            assert.strict.deepEqual([goEntries.length, r], [10, rr])
             assert.strict.deepEqual(goEntries.filter((p) => 'outputTokenMax' in p).map((p) => [p.id, p.outputTokenMax]), [['ocgo:opencode-go/iceman-contributor-free', 32000]])
         })
 
         it('每條detectTruncation為true(2026-11-04 da78, Gitea #78: Go推理模型長提示詞被輸出上限截斷時須回報incomplete而非靜默成功; 帳本R-OCGO-4); 非Go之opencode條目不帶(行為不變)', function() {
             let others = providers.filter((p) => p.kind === 'opencode' && !p.id.startsWith('ocgo:'))
-            assert.strict.deepEqual([goEntries.length, goEntries.map((p) => p.detectTruncation), others.length > 0, others.filter((p) => 'detectTruncation' in p).length], [8, GO_IDS.map(() => true), true, 0])
+            assert.strict.deepEqual([goEntries.length, goEntries.map((p) => p.detectTruncation), others.length > 0, others.filter((p) => 'detectTruncation' in p).length], [10, GO_IDS.map(() => true), true, 0])
         })
 
     })
@@ -111,7 +115,7 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                     bad.push([p.id, ea])
                 }
             }
-            assert.strict.deepEqual([goEntries.length, bad], [8, []])
+            assert.strict.deepEqual([goEntries.length, bad], [10, []])
         })
 
         it('思考強度一律high(2026-09-30使用者指示): 型錄有high者帶high; 無high之qwen3.8-flash(low/medium/xhigh)取xhigh', function() {
@@ -127,7 +131,7 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 return vs.includes('high') ? 'high' : 'xhigh'
             })
             assert.strict.deepEqual(r, rr)
-            assert.strict.deepEqual(rr, ['high', 'high', 'high', 'xhigh', 'high', null, null, 'high'])
+            assert.strict.deepEqual(rr, ['high', 'high', 'high', 'xhigh', 'high', null, null, 'high', null, 'high'])
         })
 
     })
@@ -138,29 +142,32 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
             let ids = providers.map((p) => p.id)
             let first = ids.indexOf(GO_IDS[0])
             let idx = GO_IDS.map((id) => ids.indexOf(id))
+            let lastOc = ids.filter((id) => id.startsWith('oc:opencode/')).pop()
             let r = [
                 idx.every((v, i) => v === first + i),
                 ids[first - 1],
+                ids[first - 1] === lastOc,
                 ids[first + GO_IDS.length].startsWith('agy:'),
             ]
-            assert.strict.deepEqual(r, [true, 'oc:opencode/nemotron-3.5-super-vl-free', true])
+            //最後一條oc:opencode/*: 2026-11-30 da762殿後新增iceman-free與seaglass-alpha-free後為seaglass(原為nemotron-3.5-super-vl-free)
+            assert.strict.deepEqual(r, [true, 'oc:opencode/seaglass-alpha-free', true, true])
         })
 
         it('無REST類Go條目: 無條目baseURL指向/inference/go, 亦無api-*類kind之id含go', function() {
             let r = providers.filter((p) => /\/inference\/go|\/zen\/go/i.test(String(p.baseURL || '')) || (/^api-/.test(p.kind) && /(^|[:/_-])go([:/_-]|$)/i.test(p.id)))
-            assert.strict.deepEqual([goEntries.length, r], [8, []])
+            assert.strict.deepEqual([goEntries.length, r], [10, []])
         })
 
-        it('內建目錄共36條(原29＋Go 8＋agy Hydrogen 1〔2026-11-13 Gitea #137〕－oc:opencode/glm-5.3-flash-free 1〔2026-11-18 下架〕－poolside兩條目〔2026-11-21 dl583移除〕＋oc:opencode/hy4-flash-free 1〔2026-11-24 tdai3新增〕), id不重複', function() {
+        it('內建目錄共41條(原29＋Go 8＋agy Hydrogen 1〔2026-11-13 Gitea #137〕－oc:opencode/glm-5.3-flash-free 1〔2026-11-18 下架〕－poolside兩條目〔2026-11-21 dl583移除〕＋oc:opencode/hy4-flash-free 1〔2026-11-24 tdai3新增〕＋oc:opencode/iceman-free與seaglass-alpha-free 2〔2026-11-30 da762新增〕＋codex:gpt-6.2-sol與agy Neon、Carbon 3〔2026-11-30 da762b新增〕＋ocgo:opencode-go/hungerg-free與hy4-flash-free 2〔2026-11-30 da762c新增〕＝43), id不重複', function() {
             let ids = providers.map((p) => p.id)
-            assert.strict.deepEqual([ids.length, new Set(ids).size], [36, 36])
+            assert.strict.deepEqual([ids.length, new Set(ids).size], [43, 43])
         })
 
     })
 
     describe('經resolveProviders展開(G3)', function() {
 
-        it('給OPENCODE_GO_KEYS(逗號多把): 8條皆展開keys、移除envVar、其餘欄位原樣', function() {
+        it('給OPENCODE_GO_KEYS(逗號多把): 10條皆展開keys、移除envVar、其餘欄位原樣', function() {
             let r = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111, oc_sk_bbb222' }, pick: GO_IDS })
             let got = r.providers
             assert.strict.deepEqual(
@@ -178,7 +185,7 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
             }))
         })
 
-        it('缺OPENCODE_GO_KEYS(含空字串、全空白): 8條全列入skipped(envVar為OPENCODE_GO_KEYS)、不拋、不進providers', function() {
+        it('缺OPENCODE_GO_KEYS(含空字串、全空白): 10條全列入skipped(envVar為OPENCODE_GO_KEYS)、不拋、不進providers', function() {
             let rs = [{}, { OPENCODE_GO_KEYS: '' }, { OPENCODE_GO_KEYS: '  ,  ' }].map((env) => resolveProviders(providers, { env, pick: GO_IDS }))
             let r = rs.map((x) => [x.providers.length, x.skipped.map((s) => s.id), x.skipped.every((s) => s.envVar === 'OPENCODE_GO_KEYS')])
             assert.strict.deepEqual(r, rs.map(() => [0, GO_IDS, true]))
@@ -189,11 +196,11 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
             let ids = r.providers.map((p) => p.id)
             assert.strict.deepEqual(
                 [ids.some((id) => id.startsWith('ocgo:')), r.skipped.filter((s) => s.id.startsWith('ocgo:')).length, ids.includes('zen:jev-1.13-free')],
-                [false, 8, true],
+                [false, 10, true],
             )
         })
 
-        it('全取且備齊OPENCODE_GO_KEYS: Go條目8條在providers內、順序同目錄', function() {
+        it('全取且備齊OPENCODE_GO_KEYS: Go條目10條在providers內、順序同目錄', function() {
             let r = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
             assert.strict.deepEqual(r.providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id), GO_IDS)
         })
@@ -276,7 +283,7 @@ describe('已下架之ocgo:opencode-go/crouton-alpha-free(2026-11-10 da405)', fu
         )
     })
 
-    it('全取且備齊OPENCODE_GO_KEYS: 展開之ocgo:條目恰為GO_IDS(8條), 不含該id', function() {
+    it('全取且備齊OPENCODE_GO_KEYS: 展開之ocgo:條目恰為GO_IDS(10條), 不含該id', function() {
         let { resolved } = resolveCatalogue({ env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
         let ids = resolved.providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id)
         assert.strict.deepEqual([ids, ids.includes(ID)], [GO_IDS, false])

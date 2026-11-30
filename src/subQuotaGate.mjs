@@ -48,6 +48,12 @@ import castTimerMs from './castTimerMs.mjs'
 //   claude: 無金鑰者(條目無keys、無key、env無ANTHROPIC_API_KEY有效字串)——訂閱登入態; 帶金鑰者為API計費, 行為不變(不適用)。條目env若指定CLAUDE_CONFIG_DIR, 讀者以該設定目錄查(快取與帳鍵含其雜湊)。
 //   codex: 無keys者; 條目env之CODEX_HOME與本行程不同者不適用(app-server讀者繼承本行程環境, 查的會是別的帳號)。
 //   antigravity: 無keys者; 依model對到/usage之群組scope(gemini-4-argon*→Gemini 4 Argon、gemini-*→Gemini Models、claude-*／gpt-oss-*→Claude and GPT models), 對不到取全部視窗。
+//     群組候選(2026-11-30 da762): agy 1.5.20之`/usage`已無獨立之「Gemini 4 Argon」群組——「Gemini Models」群組之說明列「Models within this group: Gemini 4 Neon, Gemini 4 Carbon,
+//     Gemini 4 Argon, Gemini 4 Hydrogen, …, Gemini 3.8 Flash」(本機實查); 故gemini-4-argon*之候選依序為[Gemini 4 Argon, Gemini Models], 取所判視窗清單中實際出現之第一個
+//     (舊版有獨立群組者仍只看「Gemini 4 Argon」; 新版改看「Gemini Models」)。候選皆不出現時維持首選群組(該方案無此群組 → 無適用視窗, 不擋; 與修前同)。
+//     修前固定對到「Gemini 4 Argon」, 於agy 1.5.20下Argon條目恆無適用視窗而永不被門檻擋下(fail-open失效, 額度滿時照派)。帳鍵(familyKey)仍以首選群組命名, 不變。
+//     Gemini 4 Neon、Carbon(2026-11-30 da762b收為內建條目agy:gemini-4-neon-high、agy:gemini-4-carbon-high): 列於同一說明、無舊版獨立群組, 依gemini-*規則只對到「Gemini Models」(候選僅此一個;
+//     到頂時擋下之正例見test/unit-providersCodexAgyNewEntries.test.mjs)。
 //   claude／codex之model別視窗(scope非空, 如「7天(Fable)」)只在條目model含該scope(忽略大小寫與非英數)時計入: 他模型之週限額到頂不擋本條目; 無scope之視窗一律計入。
 //   預設(未明給quotaGate)只作用於「真的該CLI」(exe去目錄與副檔名等於claude／codex／agy或未給exe), 同spawnGate之原則: 假CLI、包裝腳本不被預設查詢(它們用的未必是本機登入的那個帳號);
 //   明給quotaGate: true或物件則不論exe皆作用。quotaGate: false(呼叫層或條目)全關(不查、不讀帳、不寫帳)。
@@ -92,6 +98,31 @@ function agyGroupOf(model) {
         return 'Claude and GPT models'
     }
     return null
+}
+
+
+/**
+ * 由agy的model對到/usage之群組候選(依序; 判定時取所判視窗清單中實際出現之第一個, 見檔頭【適用範圍】之群組候選)
+ *
+ * @param {*} model 輸入條目model
+ * @returns {Array|null} 回傳群組顯示名陣列(首項同agyGroupOf)，對不到回傳null
+ * @example
+ * console.log(agyGroupsOf('gemini-4-argon-high'))
+ * // => [ 'Gemini 4 Argon', 'Gemini Models' ]
+ *
+ * console.log(agyGroupsOf('gemini-4-hydrogen-high'))
+ * // => [ 'Gemini Models' ]
+ *
+ * console.log(agyGroupsOf('x'))
+ * // => null
+ */
+function agyGroupsOf(model) {
+    let g = agyGroupOf(model)
+    if (g === null) {
+        return null
+    }
+    //agy 1.5.20起Gemini 4 Argon併入「Gemini Models」群組(2026-11-30本機實查/usage之群組說明); 舊版仍有獨立之「Gemini 4 Argon」群組
+    return g === 'Gemini 4 Argon' ? ['Gemini 4 Argon', 'Gemini Models'] : [g]
 }
 
 
@@ -272,6 +303,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
         kind: get(attemptOpt, 'kind', null),
         model,
         group,
+        groups: isAgy ? agyGroupsOf(model) : null,
         max: maxOf(isAgy ? o.antigravityMax : o[`${family}Max`]),
         windowMax,
         cacheMs: isAgy ? ms(o.antigravityCacheMs, DEFAULT_AGY_CACHE_MS) : ms(o.cacheMs, DEFAULT_CACHE_MS),
@@ -367,21 +399,55 @@ function maxFor(sq, label) {
 
 
 /**
+ * 視窗之群組判讀文字(scope優先, 無scope時看label; 小寫)
+ *
+ * @param {Object} w 輸入視窗{ label, scope }
+ * @returns {String} 回傳小寫文字
+ */
+function groupTextOf(w) {
+    return (w.scope !== '' ? w.scope : w.label).toLowerCase()
+}
+
+
+/**
+ * antigravity條目於某視窗清單下實際適用之群組(群組候選中於清單出現之第一個; 候選皆不出現時為首選群組; 對不到群組回null代表全部適用)
+ *
+ * @param {Object} sq 輸入resolveSubQuotaGate之結果
+ * @param {Array} windows 輸入視窗陣列[{ label, scope }]
+ * @returns {String|null} 回傳群組顯示名或null
+ */
+function agyGroupIn(sq, windows) {
+    if (sq.group === null) {
+        return null
+    }
+    let cands = Array.isArray(sq.groups) && sq.groups.length > 0 ? sq.groups : [sq.group]
+    let texts = windows.map(groupTextOf)
+    for (let g of cands) {
+        if (texts.some((t) => t.includes(g.toLowerCase()))) {
+            return g
+        }
+    }
+    return sq.group
+}
+
+
+/**
  * 某視窗是否適用於該條目(讀者快照與額度帳內之視窗共用同一判定)
  *
- * antigravity: model對得到群組時，視窗之scope(無scope時看label)須含該群組名，對不到群組則全部適用；
+ * antigravity: model對得到群組時，視窗之scope(無scope時看label)須含該群組名(群組取agyGroupIn之結果)，對不到群組則全部適用；
  * claude／codex: scope為空之視窗一律適用，scope非空者(模型別視窗，如「7天(Fable)」)只在條目model含該scope(忽略大小寫與非英數)時適用，model未給則不適用
  *
  * @param {Object} sq 輸入resolveSubQuotaGate之結果
  * @param {Object} w 輸入視窗{ label, scope }
+ * @param {String|null} group 輸入antigravity條目於本視窗清單下適用之群組(agyGroupIn之結果)，非antigravity不用
  * @returns {Boolean} 回傳是否適用
  */
-function windowApplies(sq, w) {
+function windowApplies(sq, w, group) {
     if (sq.family === 'antigravity') {
-        if (sq.group === null) {
+        if (group === null) {
             return true
         }
-        return (w.scope !== '' ? w.scope : w.label).toLowerCase().includes(sq.group.toLowerCase())
+        return groupTextOf(w).includes(group.toLowerCase())
     }
     if (w.scope === '') {
         return true
@@ -399,8 +465,9 @@ function windowApplies(sq, w) {
  * @returns {Array} 回傳視窗項陣列(同quotaJudge.mjs)
  */
 function itemsOf(sq, windows) {
+    let group = sq.family === 'antigravity' ? agyGroupIn(sq, windows) : null
     return windows
-        .filter((w) => windowApplies(sq, w))
+        .filter((w) => windowApplies(sq, w, group))
         .map((w) => ({ name: w.label !== '' ? w.label : w.scope, percent: w.usedPercent, max: maxFor(sq, w.label), limited: false, resetsAt: w.resetAt }))
 }
 
@@ -425,9 +492,11 @@ function descOf(windows) {
  * @returns {Object} 回傳判定物件{ blocked, until }
  */
 function recheck(sq, windows, nowMs) {
-    let items = windows
-        .filter((w) => Number.isFinite(toMs(w.resetsAt)) && toMs(w.resetsAt) > nowMs)
-        .filter((w) => windowApplies(sq, { label: isestr(w.name) ? w.name : '', scope: isestr(w.scope) ? w.scope : '' }))
+    let lw = (w) => ({ label: isestr(w.name) ? w.name : '', scope: isestr(w.scope) ? w.scope : '' })
+    let live = windows.filter((w) => Number.isFinite(toMs(w.resetsAt)) && toMs(w.resetsAt) > nowMs)
+    let group = sq.family === 'antigravity' ? agyGroupIn(sq, live.map(lw)) : null
+    let items = live
+        .filter((w) => windowApplies(sq, lw(w), group))
         .map((w) => ({ name: w.name, percent: w.percent, max: maxFor(sq, w.name), limited: false, resetsAt: w.resetsAt }))
     let j = judgeWindowItems(items)
     return { blocked: j.blocked, until: j.until }
@@ -664,4 +733,4 @@ function learnQuotaFromFailure(sq, state, saveState, r, quotaUntilOf) {
 }
 
 
-export { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure, agyGroupOf, itemsOf, toSnapshot, accountIdOf }
+export { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure, agyGroupOf, agyGroupsOf, itemsOf, toSnapshot, accountIdOf }
