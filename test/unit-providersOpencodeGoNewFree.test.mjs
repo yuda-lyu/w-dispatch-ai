@@ -3,20 +3,21 @@ import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
+import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 
 
-// unit-providersOpencodeGoNewFree.test.mjs — OpenCode Go 方案新收之兩條免費期條目(2026-11-30 da762c; 帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1)
+// unit-providersOpencodeGoNewFree.test.mjs — OpenCode Go 方案之兩條免費期條目: 2026-11-30 da762c 收錄、2026-12-01 dai799 因上游下架移除(帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1⑩)
 //
-// 規格來源(主控任務20261130113736之da762c〈主控已定〉):
-//   F1 實測成功之Go free模型若尚無條目即新增 `ocgo:opencode-go/<id>`, 欄位比照既有ocgo: free條目(beam-free: kind opencode、provider opencode-go、
-//      envVar OPENCODE_GO_KEYS、須金鑰不匿名、detectTruncation true、唯讀鎖{edit:deny,bash:ask}); 檔位依CLI型錄(hungerg-free無檔位、hy4-flash-free為none/high → high);
-//   F2 位置: 帳本R-OCGO-1⑦(不訓練者在前、會訓練者〔iceman、muse〕殿後), 置於mimo-v2.6-flash之後、iceman-contributor-free之前, 既有8條相對次序不變;
-//   F3 條數: 內建providers 41 → 43(ocgo: 8 → 10); 未設OPENCODE_GO_KEYS者仍33條;
-//   F4 換把: 已到頂之金鑰(用量端點2026-11-30實見之形狀: monthly status 'rate-limited'、percent 100)由quotaGate略過, 改用下一把(主控已定第1項);
-//   F5 官方Privacy標於條目註解(hungerg-free「不以資料訓練」); 實測結果與CLI型錄欄位載於條目註解、檔頭漂移紀錄與README。
+// 規格來源(主控任務20261201135047之dai799〈要做〉1、2; 帳本R-OCGO-1⑩「下架＝公開型錄不列…; 後繼者不得以名稱推測為改名、須經⑩之金鑰實測才收」; 先例2026-11-10 crouton-alpha-free):
+//   D1 2026-12-01 匿名GET官方Go型錄(35個)已無hungerg-free、hy4-flash-free → 自目錄移除兩條; 目錄內無任何id／model為opencode-go/hungerg*或opencode-go/hy4-flash-free;
+//      付費之hy4-flash(同日新增)未經金鑰實測, 不收; Console方案之oc:opencode/hy4-flash-free(同模型、匿名免費池)仍在官方清單, 不受影響、欄位不變;
+//   D2 指名已移除之id者: pick列入missing(不拋、不靜默展開), 即使備齊OPENCODE_GO_KEYS亦然; patch指名者靜默無作用;
+//   D3 條數: 內建providers 43 → 41(ocgo: 10 → 8); 未設OPENCODE_GO_KEYS者仍33條; 其餘8條ocgo:之相對次序不變(同2026-11-30以前);
+//   D4 文件: providers.mjs檔頭Go型錄漂移紀錄2026-12-01、收錄範圍8條、Go區塊標題8條、移除註記; README第109條與Go段;
+//   F4 換把(2026-11-30 da762c主控已定第1項; 原以hy4-flash-free為對象, 該條移除後改以仍在之beam-free驗同一機制): 已到頂之金鑰由quotaGate略過, 改用下一把。
 // 全部不連網、不呼叫任何AI模型(整合案以假opencode執行檔; 用量以注入之usage函數)。「條目 ⊆ 官方Go型錄」之連網守門在 test/api-providersOpencodeGo.test.mjs。
 
 
@@ -24,24 +25,18 @@ let readSrc = (rel) => fs.readFileSync(fileURLToPath(new URL(rel, import.meta.ur
 
 let HUNGERG = 'ocgo:opencode-go/hungerg-free'
 let HY4 = 'ocgo:opencode-go/hy4-flash-free'
-let READONLY = { permission: { edit: 'deny', bash: 'ask' } }
+let REMOVED = [HUNGERG, HY4]
+let OC_HY4 = 'oc:opencode/hy4-flash-free'
+let BEAM = 'ocgo:opencode-go/beam-free'
 
-//F1: 整物件(欄位集合、各值、config之深層內容)
-let WANT = {
-    [HUNGERG]: { id: HUNGERG, model: 'opencode-go/hungerg-free', kind: 'opencode', provider: 'opencode-go', envVar: 'OPENCODE_GO_KEYS', detectTruncation: true, config: READONLY },
-    [HY4]: { id: HY4, model: 'opencode-go/hy4-flash-free', kind: 'opencode', provider: 'opencode-go', envVar: 'OPENCODE_GO_KEYS', detectTruncation: true, config: READONLY, extraArgs: ['--variant', 'high'] },
-}
-
-//F2: Go條目全序(2026-11-30起10條)
+//D3: Go條目全序(2026-12-01起8條; 與2026-11-30 da762c收錄前之8條相同)
 let GO_IDS = [
-    'ocgo:opencode-go/beam-free',
+    BEAM,
     'ocgo:opencode-go/deepseek-v4.1-flash',
     'ocgo:opencode-go/minimax-m3.1-flash',
     'ocgo:opencode-go/qwen3.8-flash',
     'ocgo:opencode-go/glm-5.3-flash',
     'ocgo:opencode-go/mimo-v2.6-flash',
-    HUNGERG,
-    HY4,
     'ocgo:opencode-go/iceman-contributor-free',
     'ocgo:opencode-go/muse-spark-1.3-contributor',
 ]
@@ -60,70 +55,72 @@ let entrySrc = (id) => {
 }
 
 
-describe('OpenCode Go新收免費期條目(2026-11-30 da762c)', function() {
+describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2026-12-01 dai799因上游下架移除)', function() {
 
-    describe('欄位(F1)', function() {
+    describe('已移除(D1)', function() {
 
-        it('hungerg-free: 整物件相等(無檔位故無extraArgs; 須金鑰: envVar OPENCODE_GO_KEYS、無useStoredAuth; 唯讀鎖; detectTruncation)', function() {
-            assert.strict.deepEqual(find(HUNGERG), WANT[HUNGERG])
+        it('目錄內無任何id或model為opencode-go/hungerg*或opencode-go/hy4-flash-free之條目; 亦未改收付費之hy4-flash', function() {
+            let hit = providers.filter((p) => /opencode-go\/(hungerg|hy4-flash)/i.test(`${p.id} ${p.model || ''}`)).map((p) => p.id)
+            let hungerAny = providers.filter((p) => /hungerg/i.test(`${p.id} ${p.model || ''}`)).map((p) => p.id)
+            assert.strict.deepEqual([hit, hungerAny], [[], []])
         })
 
-        it('hy4-flash-free: 整物件相等(型錄檔位none/high → --variant high)', function() {
-            assert.strict.deepEqual(find(HY4), WANT[HY4])
-        })
-
-        it('與既有免費期條目beam-free同形: 除id／model／extraArgs外之欄位逐鍵相等(比照既有ocgo: free條目)', function() {
-            let strip = (p) => {
-                let { id, model, extraArgs, ...rest } = p
-                return rest
-            }
-            let beam = strip(find('ocgo:opencode-go/beam-free'))
-            assert.strict.deepEqual([strip(find(HUNGERG)), strip(find(HY4))], [beam, beam])
+        it('Console方案之oc:opencode/hy4-flash-free不受影響: 仍在且欄位不變(匿名、唯讀鎖、--variant high、無envVar)', function() {
+            assert.strict.deepEqual(find(OC_HY4), {
+                id: OC_HY4,
+                model: 'opencode/hy4-flash-free',
+                kind: 'opencode',
+                provider: 'opencode',
+                useStoredAuth: false,
+                config: { permission: { edit: 'deny', bash: 'ask' } },
+                extraArgs: ['--variant', 'high'],
+            })
         })
 
     })
 
-    describe('位置與條數(F2、F3)', function() {
+    describe('指名已移除之id(D2)', function() {
 
-        it('Go條目全序: mimo-v2.6-flash之後、iceman-contributor-free之前依序為hungerg-free、hy4-flash-free; 既有8條相對次序不變', function() {
-            let ids = providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id)
-            let old8 = ids.filter((id) => id !== HUNGERG && id !== HY4)
-            assert.strict.deepEqual([ids, old8], [GO_IDS, GO_IDS.filter((id) => id !== HUNGERG && id !== HY4)])
+        it('resolveProviders之pick: 兩id列入missing、不進providers、不列skipped(即使備齊OPENCODE_GO_KEYS); 同時指名之beam-free照常展開', function() {
+            let r = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' }, pick: [HUNGERG, HY4, BEAM] })
+            assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id), r.skipped], [REMOVED, [BEAM], []])
         })
 
-        it('Go條目仍連續相鄰(緊接最後一條oc:opencode/*之後、agy:之前); 會訓練者(iceman、muse)仍殿後', function() {
+        it('resolveCatalogue({ pick: 兩id }): 即使備齊OPENCODE_GO_KEYS, providers為空、兩id列入missing、不拋', function() {
+            let { resolved } = resolveCatalogue({ pick: REMOVED, env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
+            assert.strict.deepEqual([resolved.providers.length, resolved.skipped, resolved.missing], [0, [], REMOVED])
+        })
+
+        it('patch指名兩id: 靜默無作用(不拋錯、不新增條目; 全取結果與不給patch者相同)', function() {
+            let env = { OPENCODE_GO_KEYS: 'oc_sk_aaa111' }
+            let r1 = resolveProviders(providers, { env, patch: { [HUNGERG]: { timeoutMs: 1234 }, [HY4]: { timeoutMs: 1234 } } })
+            let r2 = resolveProviders(providers, { env })
+            let ids1 = r1.providers.map((p) => p.id)
+            assert.strict.deepEqual([REMOVED.some((id) => ids1.includes(id)), ids1, r1.providers.some((p) => p.timeoutMs === 1234)], [false, r2.providers.map((p) => p.id), false])
+        })
+
+    })
+
+    describe('位置與條數(D3)', function() {
+
+        it('Go條目全序為8條(與2026-11-30收錄前相同), 仍連續相鄰(緊接最後一條oc:opencode/*之後、agy:之前), 會訓練者(iceman、muse)殿後', function() {
             let ids = providers.map((p) => p.id)
+            let go = ids.filter((id) => id.startsWith('ocgo:'))
             let first = ids.indexOf(GO_IDS[0])
-            let idx = GO_IDS.map((id) => ids.indexOf(id))
-            let r = [idx.every((v, i) => v === first + i), ids[first - 1].startsWith('oc:opencode/'), ids[first + GO_IDS.length].startsWith('agy:'), ids.slice(first + 8, first + 10)]
-            assert.strict.deepEqual(r, [true, true, true, ['ocgo:opencode-go/iceman-contributor-free', 'ocgo:opencode-go/muse-spark-1.3-contributor']])
+            let r = [go, GO_IDS.every((id, i) => ids.indexOf(id) === first + i), ids[first - 1].startsWith('oc:opencode/'), ids[first + GO_IDS.length].startsWith('agy:'), go.slice(-2)]
+            assert.strict.deepEqual(r, [GO_IDS, true, true, true, ['ocgo:opencode-go/iceman-contributor-free', 'ocgo:opencode-go/muse-spark-1.3-contributor']])
         })
 
-        it('內建providers 43條(id唯一)、ocgo: 10條; 全取而未設OPENCODE_GO_KEYS者33條(Go條目全列入skipped)', function() {
+        it('內建providers 41條(id唯一)、ocgo: 8條; 全取而未設OPENCODE_GO_KEYS者33條(Go條目8條全列入skipped)', function() {
             let ids = providers.map((p) => p.id)
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r = [ids.length, new Set(ids).size, ids.filter((id) => id.startsWith('ocgo:')).length, r0.providers.length, r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').length]
-            assert.strict.deepEqual(r, [43, 43, 10, 33, 10])
+            assert.strict.deepEqual(r, [41, 41, 8, 33, 8])
         })
 
     })
 
-    describe('經resolveProviders展開(須金鑰、不匿名)', function() {
-
-        it('給OPENCODE_GO_KEYS: 兩條展開keys、移除envVar、其餘欄位原樣; 缺變數: 兩條列入skipped(不匿名展開)', function() {
-            let r1 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111, oc_sk_bbb222' }, pick: [HUNGERG, HY4] })
-            let r2 = resolveProviders(providers, { env: {}, pick: [HUNGERG, HY4] })
-            let want = [HUNGERG, HY4].map((id) => {
-                let { envVar, ...x } = WANT[id]
-                return { ...x, keys: ['oc_sk_aaa111', 'oc_sk_bbb222'] }
-            })
-            assert.strict.deepEqual([r1.providers, r1.skipped, r1.missing], [want, [], []])
-            assert.strict.deepEqual([r2.providers.length, r2.skipped.map((s) => [s.id, s.envVar])], [0, [[HUNGERG, 'OPENCODE_GO_KEYS'], [HY4, 'OPENCODE_GO_KEYS']]])
-        })
-
-    })
-
-    describe('經dispatchAiFallback以假opencode執行(F1、F4)', function() {
+    describe('經dispatchAiFallback以假opencode執行(F4)', function() {
 
         let fake = null
         before(function() {
@@ -131,21 +128,6 @@ describe('OpenCode Go新收免費期條目(2026-11-30 da762c)', function() {
         })
         after(function() {
             fake.clean()
-        })
-
-        it('注入鍵為opencode-go、argv為 run --agent build -m opencode-go/<id> --format json --print-logs --log-level ERROR [--variant high]、OPENCODE_CONFIG_CONTENT為唯讀鎖', async function() {
-            let rr = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_go_newfree' }, pick: [HUNGERG, HY4], exes: { opencode: fake.exe } })
-            let rs = []
-            for (let p of rr.providers) {
-                let r = await dispatchAiFallback('hello', { providers: [p], quotaGate: false })
-                let o = fake.lastReport()
-                rs.push([r.ok, r.providerId, o.args, JSON.parse(o.env.OPENCODE_AUTH_CONTENT), JSON.parse(o.env.OPENCODE_CONFIG_CONTENT)])
-            }
-            let auth = { 'opencode-go': { type: 'api', key: 'oc_sk_go_newfree' } }
-            assert.strict.deepEqual(rs, [
-                [true, HUNGERG, ['run', '--agent', 'build', '-m', 'opencode-go/hungerg-free', '--format', 'json', '--print-logs', '--log-level', 'ERROR'], auth, READONLY],
-                [true, HY4, ['run', '--agent', 'build', '-m', 'opencode-go/hy4-flash-free', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--variant', 'high'], auth, READONLY],
-            ])
         })
 
         it('換把(F4): 第1把之用量為2026-11-30實見之形狀(monthly rate-limited、percent 100)→ quota-skip(keyIndex 0、source usage-api), 第2把try並成交; 第1把未被注入子進程', async function() {
@@ -157,7 +139,7 @@ describe('OpenCode Go新收免費期條目(2026-11-30 da762c)', function() {
                 }
                 return { ok: true, usage: { rolling: { status: 'ok', percent: 11, resetsAt: '2026-11-30T05:49:24.000Z' }, weekly: { status: 'ok', percent: 4, resetsAt: '2026-12-07T00:00:00.000Z' }, monthly: { status: 'ok', percent: 19, resetsAt: '2026-12-21T04:36:15.000Z' } } }
             }
-            let rr = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: `${K1},${K2}` }, pick: [HY4], exes: { opencode: fake.exe } })
+            let rr = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: `${K1},${K2}` }, pick: [BEAM], exes: { opencode: fake.exe } })
             let evs = []
             let calls = []
             let r = await dispatchAiFallback('hi', {
@@ -174,46 +156,39 @@ describe('OpenCode Go新收免費期條目(2026-11-30 da762c)', function() {
             let o = fake.lastReport()
             let skip = evs.find((e) => e.type === 'quota-skip')
             assert.strict.deepEqual(
-                [r.ok, r.keyIndex, evs.map((e) => `${e.type}#${e.keyIndex}`), skip.source, skip.windows.map((w) => [w.name, w.percent]), skip.until, calls, JSON.parse(o.env.OPENCODE_AUTH_CONTENT)],
-                [true, 1, ['quota-skip#0', 'try#1', 'ok#1'], 'usage-api', [['monthly', 100]], '2026-12-03T09:36:23.000Z', ['k1', 'k2'], { 'opencode-go': { type: 'api', key: K2 } }],
+                [r.ok, r.providerId, r.keyIndex, evs.map((e) => `${e.type}#${e.keyIndex}`), skip.source, skip.windows.map((w) => [w.name, w.percent]), skip.until, calls, JSON.parse(o.env.OPENCODE_AUTH_CONTENT)],
+                [true, BEAM, 1, ['quota-skip#0', 'try#1', 'ok#1'], 'usage-api', [['monthly', 100]], '2026-12-03T09:36:23.000Z', ['k1', 'k2'], { 'opencode-go': { type: 'api', key: K2 } }],
             )
         })
 
     })
 
-    describe('註解與文件(F5)', function() {
+    describe('註解與文件(D4)', function() {
 
-        it('條目註解: 官方Privacy(hungerg「No data training」、hy4「0 days」)、〔CLI型錄〕欄位、〔本機實測〕之證據句與「脈絡長度未測」; 無「本機未實測」', function() {
-            let a = entrySrc(HUNGERG)
-            let b = entrySrc(HY4)
+        it('檔頭Go型錄漂移紀錄2026-12-01: 起因、型錄35個、新增hy4-flash／step-5、下架兩條與kimi-k2.7-code／step-5-preview、hy4-flash不收之依據、43 → 41、35＝已收8＋未收27; Console之oc:opencode/hy4-flash-free不受影響', function() {
             let r = [
-                a.includes('「HungerG Free: Free for a limited time. No data training: your prompts and completions are not used to train models.」(不以資料訓練'),
-                a.includes('〔CLI型錄〕(opencode 1.19.6 `opencode models opencode-go --refresh --verbose`)release 2026-11-24, 推理, context 1000000、輸出65536'),
-                a.includes('〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕): 簡答5.0s(回OK)、推理題6.8s答對(47)、'),
-                a.includes('寫檔金絲雀12.3s被唯讀鎖擋下未落地(errorType:\'denied\''),
-                a.includes('脈絡長度未測'),
-                b.includes('保留表「Hy4 flash Free 0 days」'),
-                b.includes('〔CLI型錄〕release 2026-11-16, 推理, context 1048576(input 983040)、輸出65536、可輸入圖片, 檔位none/high故帶--variant high'),
-                b.includes('〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2): 簡答7.7s(回OK)、推理題5.3s答對(47)、'),
-                b.includes('寫檔金絲雀6.2s被唯讀鎖擋下未落地(errorType:\'denied\''),
-                b.includes('脈絡長度未測'),
-                a.includes('本機未實測') || b.includes('本機未實測'),
+                providersSrc.includes('【Go型錄漂移紀錄】2026-12-01(主控任務20261201135047之dai799;'),
+                providersSrc.includes('公開Go型錄35個(2026-12-01 05:53 UTC), 含free者只剩beam-free、iceman-contributor-free, 已無hungerg-free、hy4-flash-free'),
+                providersSrc.includes('下架hungerg-free、hy4-flash-free、kimi-k2.7-code、step-5-preview(後二者目錄本無)'),
+                providersSrc.includes('hy4-flash疑為hy4-flash-free免費期結束後之付費款, 但依R-OCGO-1⑩不以名稱推測為改名、收付費款須以已訂閱之金鑰實測, 本輪不得使用金鑰 → 不收(列入未收)'),
+                providersSrc.includes('自目錄移除兩條, 條目總數43 → 41(ocgo:共10 → 8條); 未設OPENCODE_GO_KEYS者仍為33條'),
+                providersSrc.includes('公開型錄35個＝已收8個＋未收27個, 逐一對得上'),
+                providersSrc.includes('Console方案之oc:opencode/hy4-flash-free(同模型、匿名免費池)不受影響'),
             ]
-            assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true, false])
+            assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
         })
 
-        it('檔頭Go型錄漂移紀錄2026-11-30: 型錄37＝已收10＋未收27、rate-limited首見、換把之實證、Model access is disabled之4條、條數41 → 43; 收錄範圍改為10條', function() {
+        it('收錄範圍與Go區塊: 檔頭「ocgo:共8條」並註記曾收之兩條已移除; Go區塊標題為8條; 原條目位置留移除註記; 2026-11-30之漂移紀錄(歷史)仍在', function() {
             let r = [
+                providersSrc.includes('ocgo:共8條, 置於oc:opencode/*之後、agy:之前: beam-free、deepseek-v4.1-flash、minimax-m3.1-flash、qwen3.8-flash、glm-5.3-flash、mimo-v2.6-flash、'),
+                providersSrc.includes('(2026-11-30 da762c曾新增hungerg-free、hy4-flash-free〔皆不以資料訓練, 置於mimo之後、iceman之前〕, 2026-12-01 dai799因上游下架自目錄移除'),
+                providersSrc.includes('//══ 以下8條為OpenCode Go(月費訂閱)之CLI類條目('),
+                !providersSrc.includes('以下10條為OpenCode Go'),
+                providersSrc.includes('//(ocgo:opencode-go/hungerg-free、ocgo:opencode-go/hy4-flash-free: 2026-11-30 da762c收錄於此, 2026-12-01 dai799因已不在官方Go型錄而移除〔R-OCGO-1⑩〕'),
                 providersSrc.includes('【Go型錄漂移紀錄】2026-11-30(主控任務20261130113736之da762c;'),
-                providersSrc.includes('公開Go型錄37個(匿名GET, 2026-11-30 04:5x UTC)＝已收10個＋未收27個(對話類21＋決策類3＋嵌入類3), 逐一對得上'),
-                providersSrc.includes('本機首次見到 \'rate-limited\' 狀態字'),
-                providersSrc.includes('之20次中19次皆先發quota-skip(keyIndex 0、source \'usage-api\'、windows monthly 100)、再try／ok或失敗於keyIndex 1'),
-                providersSrc.includes('minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor皆4.3～5.4s即「Model access is disabled. Change model access at …/go.」'),
                 providersSrc.includes('條目總數41 → 43(ocgo:共8 → 10條); 未設OPENCODE_GO_KEYS者仍為33條'),
-                providersSrc.includes('ocgo:共10條, 置於oc:opencode/*之後、agy:之前:'),
-                providersSrc.includes('hungerg-free、hy4-flash-free(2026-11-30 da762c新增; 皆不以資料訓練), 最後為會訓練之iceman-contributor-free、muse-spark-1.3-contributor'),
             ]
-            assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+            assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
         })
 
         it('deepseek-v4.1-flash註解: 型錄脈絡1000000、輸出384000與計價×2時段之核對, outputTokenMax之實效, 本機實測四項', function() {
@@ -229,20 +204,23 @@ describe('OpenCode Go新收免費期條目(2026-11-30 da762c)', function() {
             assert.strict.deepEqual(r, [true, true, true, true, true, false])
         })
 
-        it('README: 第106～108條、Go段條目表兩新列與計價×2之排程提示、未收27個; 量級感受43條', function() {
+        it('README: 第109條(移除、依據、hy4-flash不收、43 → 41、pick列入missing、patch無作用、Console條目不受影響); Go段條目表已無兩列、標題8條; 第106～108條(歷史)仍在; 量級感受41條', function() {
             let t = readSrc('../README.md')
             let r = [
+                t.includes('109. ①**移除內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`**（第 106 條 2026-11-30 所增）'),
+                t.includes('同日型錄新增之付費 `hy4-flash`（月額 $100，脈絡、輸出上限與檔位與 `hy4-flash-free` 同形）疑為其免費期結束後之付費款'),
+                t.includes('內建 providers 43 → 41 條（其中 `ocgo:` 10 → 8 條；未設 `OPENCODE_GO_KEYS` 者仍 33 條'),
+                t.includes('`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用'),
+                t.includes('**Console 方案之 `oc:opencode/hy4-flash-free`**（同模型、匿名免費池）同日 `opencode models --refresh` 兩次與 `/zen/v1/models` 皆仍列，**不受影響、未改動**'),
+                !t.includes('| `hungerg-free`（11-30 新增） |'),
+                !t.includes('| `hy4-flash-free`（11-30 新增） |'),
+                t.includes('**OpenCode Go（月費訂閱）：8 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`'),
                 t.includes('106. ⑥**新增內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`；OpenCode Go 全數實測**'),
-                t.includes('**條目保留、未移除**（待裁示）'),
                 t.includes('107. ⑦**OpenCode Go 計價與脈絡（使用端排程參考）**'),
-                t.includes('**平日（週一至週五）UTC 01–04 時與 06–10 時計價 ×2**（UTC+8 為 09–12 時、14–18 時）'),
                 t.includes('108. ⑧**Go 用量之實見與待改**'),
-                t.includes('| `hungerg-free`（11-30 新增） | 無檔位 |'),
-                t.includes('| `hy4-flash-free`（11-30 新增） | high |'),
-                t.includes('其餘 27 個 Go 模型（2026-11-30 型錄；'),
-                t.includes('量級感受：內建providers 43條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 10 條 Go 條目；未設者為 33 條）'),
+                t.includes('量級感受：內建providers 41條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 8 條 Go 條目；未設者為 33 條）'),
             ]
-            assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true])
+            assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true, true, true])
         })
 
     })

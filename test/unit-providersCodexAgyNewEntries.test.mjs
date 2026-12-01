@@ -227,10 +227,10 @@ describe('providers: 新增codex:gpt-6.2-sol與agy:gemini-4-neon-high／gemini-4
         ])
     })
 
-    it('S6 內建條目總數43(id唯一; 2026-11-30 da762c另增ocgo:兩條: 41 → 43); codex 4條、antigravity 7條', function() {
+    it('S6 內建條目總數41(id唯一; 2026-11-30 da762c另增ocgo:兩條: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41); codex 4條、antigravity 7條', function() {
         let ids = providers.map((p) => p.id)
         let byKind = (k) => providers.filter((p) => p.kind === k).length
-        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [43, 43, 4, 7])
+        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [41, 41, 4, 7])
     })
 
     it('文件: README行為變更紀錄載明三條新增(位置、欄位、強度覆寫為max、群組Gemini Models、38 → 41)、codex舊條目保留之依據、gpt-6.2-astra不收; 已驗證版本表codex／agy列不再寫「未收」', function() {

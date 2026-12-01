@@ -108,8 +108,9 @@ describe('providers之opencode免費條目裁定(2026-11-03)', function() {
         //2026-11-24 tdai3(排程第341項)新增oc:opencode/hy4-flash-free(R-OCFREE-2②七項實測全過, 見下方describe)而為36(其餘條目零增刪);
         //2026-11-30 da762新增oc:opencode/iceman-free與oc:opencode/seaglass-alpha-free(使用者明示收錄, R-OCFREE-2⑧, 見下方describe)而為38(其餘條目零增刪);
         //同日da762b(主控裁示第5項)新增codex:gpt-6.2-sol、agy:gemini-4-neon-high、agy:gemini-4-carbon-high而為41(見unit-providersCodexAgyNewEntries; 其餘條目零增刪);
-        //同日da762c新增ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free而為43(見unit-providersOpencodeGoNewFree; oc:／zen:條目零增刪)
-        assert.strict.deepEqual(r, [false, false, 43])
+        //同日da762c新增ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free而為43(見unit-providersOpencodeGoNewFree; oc:／zen:條目零增刪);
+        //2026-12-01 dai799該兩條ocgo:因上游下架(官方Go型錄不列)移除而為41(oc:／zen:條目零增刪, oc:opencode/hy4-flash-free仍在)
+        assert.strict.deepEqual(r, [false, false, 41])
     })
 
 })
@@ -219,10 +220,10 @@ describe('providers之opencode免費條目收錄: hy4-flash-free(2026-11-24)', f
         assert.strict.deepEqual(r, ['oc:opencode/deepseek-v4.1-flash-free', 'oc:opencode/flint-40b-free', 10])
     })
 
-    it('tidepool-alpha-free不在目錄(以id與model兩種鍵皆查無); 以其id做pick者落入missing(不靜默忽略); 內建條目共43條(iceman-free已於2026-11-30收錄; 同日da762b另增codex:gpt-6.2-sol與agy Neon、Carbon, da762c另增ocgo:兩條)', function() {
+    it('tidepool-alpha-free不在目錄(以id與model兩種鍵皆查無); 以其id做pick者落入missing(不靜默忽略); 內建條目共41條(iceman-free已於2026-11-30收錄; 同日da762b另增codex:gpt-6.2-sol與agy Neon、Carbon, da762c另增ocgo:兩條; 2026-12-01 dai799該ocgo:兩條因上游下架移除)', function() {
         let r1 = NOT_ADDED.map((id) => providers.some((p) => p.id === id || p.model === id.replace(/^oc:/, '') || p.model === id.replace(/^oc:opencode\//, '')))
         let r2 = resolveProviders(providers, { env: {}, pick: [...NOT_ADDED, ID] })
-        assert.strict.deepEqual([r1, r2.missing, r2.providers.map((p) => p.id), providers.length], [[false], NOT_ADDED, [ID], 43])
+        assert.strict.deepEqual([r1, r2.missing, r2.providers.map((p) => p.id), providers.length], [[false], NOT_ADDED, [ID], 41])
     })
 
     it('providers.mjs條目註解: 官方零保留與不訓練之原文、匿名CLI四項實測(簡答／推理題答對／read／寫檔金絲雀被擋)、REST 429與對照組、脈絡278235與950292答對(型錄上限之90.6%)、不覆寫limit、證據出處', function() {
@@ -333,7 +334,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
     it('providers.mjs條目註解: 官方Privacy原文(資料保留並用於改進模型)與勿送敏感內容、殿後之理由、實測與未測項、CLI目錄欄位、實測耗時; tidepool未收之註記', function() {
         let s = read('src/providers.mjs')
         let a = s.indexOf('//以下兩條2026-11-30新增(主控任務20261130113736之da762')
-        let b = s.indexOf('//══ 以下10條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條
+        let b = s.indexOf('//══ 以下8條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條
         let blk = a >= 0 && b > a ? s.slice(a, b) : ''
         let r = [
             blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('敏感內容、個人資料、專案程式碼勿走此兩條'),

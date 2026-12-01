@@ -262,9 +262,9 @@ describe('patch逐id之值、catalogue、opencode config給了而無效 → 拒�
             assert.strict.deepEqual([r.ok, r.providerId, tries], [true, 'ok:one', ['ok:one']])
         })
 
-        it('O2 內建43條目逐條 checkSafeOpts(kind, entry, { keyed: true }) 皆回空字串(合法輸入之行為不變); 內建opencode條目之config皆為一般物件', function() {
+        it('O2 內建41條目逐條 checkSafeOpts(kind, entry, { keyed: true }) 皆回空字串(合法輸入之行為不變); 內建opencode條目之config皆為一般物件', function() {
             let bad = providersAll.map((p) => [p.id, checkSafeOpts(p.kind, p, { keyed: true })]).filter(([, m]) => m !== '')
-            assert.strict.deepEqual([providersAll.length, bad], [43, []]) //2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43
+            assert.strict.deepEqual([providersAll.length, bad], [41, []]) //2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41
             let cfgKinds = providersAll.filter((p) => p.kind === 'opencode' && p.config !== undefined).map((p) => Object.prototype.toString.call(p.config))
             assert.strict.deepEqual([cfgKinds.length > 0, cfgKinds.every((t) => t === '[object Object]')], [true, true])
         })

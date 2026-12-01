@@ -94,3 +94,11 @@
 - **新條目以合併輸入之候選條目先實跑,實跑過再寫入目錄**:候選條目由既有 `beam-free` 之 `config` 深拷貝組成,經 `resolveProviders`(合併進輸入,不動回傳)＋`dispatchAiFallback` 實跑;寫入 `providers.mjs` 後以整物件斷言與「除 id／model／extraArgs 外與 beam-free 逐鍵相等」守住.
 - **帳本增補會把檔推過 30KB**:本輪在 `rulebook_opencodego.md` 增補後兩度逾 30KB,先後把型錄漂移紀錄、實測狀態與變異驗證之歷史紀錄逐字搬到 `rulebook_opencodego_drift.md`,以腳本驗「原檔非空行皆在新檔、缺 0」.增補前先估字數,長紀錄直接寫進拆出之檔.
 - **Bash 之 Grep 樣式勿放反引號於雙引號內**:`grep "…\`src/providers.mjs\`…"` 會令殼層把反引號內之路徑當指令執行(本輪只報語法錯誤、無副作用);含反引號之樣式用 Grep 工具或單引號.
+
+## 2026-12-01 dai799:Go 型錄下架之兩條目移除(帳本 R-OCGO-1⑩、R-OCGO-3⑨、R-OCFREE-2)
+
+- **不能用金鑰時之下架佐證**:公開 Go 型錄(匿名 GET)為主;輔以 models.dev `opencode-go`(下架者標 `status: deprecated` 或不列).官方 Go 頁之靜態 HTML 不含任何模型名(模型表為客戶端渲染),搜不到字樣不能當佐證;`opencode models opencode-go` 須注入金鑰才列,禁用金鑰之輪查不到.
+- **付費款欄位與已下架之免費款同形仍不收**:hy4-flash(付費)之脈絡、輸出上限、檔位與 hy4-flash-free 全同,看似同一模型轉付費,但 R-OCGO-1⑩ 不以名稱或欄位推測為改名,收付費款須以金鑰實測;列入未收、記待辦.
+- **以「下一段標題字樣」為切段終點之文字守門**:`unit-providersOpencodeGoDocs` 以「【zen免費模型清單」為 Go 段終點;在 Go 段內寫了引用該段之「見檔頭【zen免費模型清單…】段」,Go 段被提前截斷而 3 案假紅.引用他段時不寫其【】標題原字樣.
+- **移除條目時,除 id 與條數外另搜「依條目序列推得之期望陣列」**:以 id、條數(10／43)Grep 改完後,受影響檔首跑仍紅 1 案——逐條檔位之期望陣列(`['high', …, null, 'high']`)不含 id 與條數字樣.移除前以被移除條目之欄位值(如其檔位)在其鄰近陣列中定位.
+- **變異之鏡像根要含 `sgud/`**:有測試讀 `sgud/state/state.md`(da762b 補測案),鏡像只複製 `src`／`test`／README 時基準即 1 案假紅;基準未全綠前不判讀變異結果.

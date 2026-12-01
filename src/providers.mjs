@@ -175,7 +175,7 @@
 //     https://opencode.ai/v2/docs/console/go/        ← 【主】方案、模型表、各模型月額、額度比例、隱私前提、端點、Extra Usage
 //     https://opencode.ai/v2/docs/console/api/inference/ ← usage.opencode.allowance(Go專屬: 本次請求計入額度之美元數)、billing_source(go／go-plus)
 //     https://opencode.ai/v2/docs/console/harnesses/ ← Go基底 /inference/go、x-opencode-session
-//     https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個〔漂移見【條目與收錄】段之漂移紀錄〕; 帶金鑰注入之CLI型錄 `opencode models opencode-go` 於2026-11-03為30個)
+//     https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個、2026-12-01複查35個〔漂移見【條目與收錄】段之漂移紀錄〕; 帶金鑰注入之CLI型錄 `opencode models opencode-go` 於2026-11-03為30個)
 //     https://models.dev/api.json 之 opencode-go     ← 第三方彙整: env OPENCODE_API_KEY、npm @ai-sdk/openai-compatible、api https://opencode.ai/inference/go/openai/v1(當日37個,其中7個標deprecated)
 //
 //   ★ provider分流: 同一把工作區金鑰(前綴oc_sk_), 兩個provider id, 額度池與計費完全不同 ★
@@ -231,14 +231,16 @@
 //       其他視窗(5小時、月)到頂之字樣未見, 未知; 用量端點於到頂之同一秒即回limited。
 //
 //   ★ 條目與收錄(帳本R-OCGO-1) ★
-//     ocgo:共10條, 置於oc:opencode/*之後、agy:之前: beam-free、deepseek-v4.1-flash、minimax-m3.1-flash、qwen3.8-flash、glm-5.3-flash、mimo-v2.6-flash、
-//     hungerg-free、hy4-flash-free(2026-11-30 da762c新增; 皆不以資料訓練), 最後為會訓練之iceman-contributor-free、muse-spark-1.3-contributor。各條註解逐項標〔本機實測〕／〔提出端〕／〔CLI型錄〕。
+//     ocgo:共8條, 置於oc:opencode/*之後、agy:之前: beam-free、deepseek-v4.1-flash、minimax-m3.1-flash、qwen3.8-flash、glm-5.3-flash、mimo-v2.6-flash、
+//     最後為會訓練之iceman-contributor-free、muse-spark-1.3-contributor。各條註解逐項標〔本機實測〕／〔提出端〕／〔CLI型錄〕。
+//     (2026-11-30 da762c曾新增hungerg-free、hy4-flash-free〔皆不以資料訓練, 置於mimo之後、iceman之前〕, 2026-12-01 dai799因上游下架自目錄移除, 見下方漂移紀錄2026-12-01。)
 //     本機金絲雀之限制(da65): 付費模型最多1次簡答(用於glm-5.3-flash), 免費期模型(beam-free、iceman)做滿簡答／推理／read／寫檔金絲雀(脈絡長度僅beam-free、iceman測過); 其餘付費條目僅有提出端自述與CLI型錄欄位。
-//     2026-11-30 da762c: 10條各簡答1次(付費者僅此1次, deepseek-v4.1-flash另加推理題、read、寫檔金絲雀; 新收之hungerg-free、hy4-flash-free另加推理題、read、寫檔金絲雀; 不送大脈絡), 結果見各條註解與下方漂移紀錄2026-11-30。
-//     未收之其餘27個Go模型(2026-11-30型錄; 對話類21個: deepseek-v4-pro、glm-5.3、grok-4.7、muse-spark-1.2-contributor、gpt-5.6-luna／6-luna、claude-haiku-5-5、hy3／hy4／hy4-preview、
-//     kimi-k2.7-code、kimi-k3／k3.1-pro、mimo-v2.6-pro、minimax-m3、step-5-preview、qwen3.8-max／3.7-plus、qwen4-max、gemini-4-argon、longcat-2.5; 決策類3個: jev-1.14、gemini-decision-1、gpt-6-luna-decision;
+//     2026-11-30 da762c: 10條各簡答1次(付費者僅此1次, deepseek-v4.1-flash另加推理題、read、寫檔金絲雀; 新收之hungerg-free、hy4-flash-free另加推理題、read、寫檔金絲雀; 不送大脈絡), 結果見各條註解與下方漂移紀錄2026-11-30(新收之兩條已於2026-12-01下架移除, 其實測數據留於該則)。
+//     未收之其餘27個Go模型(2026-12-01型錄; 對話類21個: deepseek-v4-pro、glm-5.3、grok-4.7、muse-spark-1.2-contributor、gpt-5.6-luna／6-luna、claude-haiku-5-5、hy3／hy4／hy4-preview、hy4-flash、
+//     kimi-k3／k3.1-pro、mimo-v2.6-pro、minimax-m3、step-5、qwen3.8-max／3.7-plus、qwen4-max、gemini-4-argon、longcat-2.5; 決策類3個: jev-1.14、gemini-decision-1、gpt-6-luna-decision;
 //     嵌入類3個: text-embedding-3-small、qwen3-embedding-8b、gemini-embedding-2): 付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成,
 //     依R-OCFREE-2「實測不到者不收」之精神不收(其中多個之Go方案月額僅$15, 單價亦高); 呼叫端要用時可經resolveCatalogue之extraProviders自帶條目(形狀比照ocgo:)。
+//     (2026-11-30型錄時之未收27個: 同上清單去掉hy4-flash、step-5, 另有kimi-k2.7-code、step-5-preview〔此二者2026-12-01已不在型錄〕; 差異見漂移紀錄2026-12-01。)
 //     (2026-11-10型錄時之未收22個: kimi-k3／k3.1-pro、glm-5.3／5.2、gpt-6-luna／5.6-luna、claude-haiku-5-5、gemini-4-argon、grok-4.7、deepseek-v4-pro、qwen3.8-max／3.7-plus、minimax-m3、
 //     longcat-2.0、longcat-2.5-free、hy3／hy4／hy4-preview、step-5-preview、mimo-v2.6-pro、kimi-k2.7-code、muse-spark-1.2-contributor; 差異見漂移紀錄2026-11-30。)
 //     【Go型錄漂移紀錄】2026-11-07(主控任務20261107120446之ke339; 提出端Gitea #92匿名GET實查30個, 本機同日匿名GET複查屬實:
@@ -265,6 +267,16 @@
 //       官方Go頁網址由 /v2/docs/console/go/ 改為 /docs/console/go/(301轉址; 上列權威來源之舊網址仍可達), 且該頁已載用量端點(GET /inference/go/v1/usage, 回應形狀同opencodeGoUsage所驗,
 //       含 'rate-limited' 狀態字、401無效金鑰、403 EntitlementError)——本檔與opencodeGoUsage.mjs之「官方文件未載」句為2026-11-03之事實, 改寫待另案(見sgud state之da762c待辦)。
 //       條目總數41 → 43(ocgo:共8 → 10條); 未設OPENCODE_GO_KEYS者仍為33條; 既有條目之id、欄位與相對順序零改動。
+//     【Go型錄漂移紀錄】2026-12-01(主控任務20261201135047之dai799; 起因: 主控12:08全庫連動之跟跑測試, 連網守門 test/api-providersOpencodeGo.test.mjs 紅燈,
+//       缺ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free; 本機同日匿名GET實查, 不帶金鑰、不呼叫模型):
+//       公開Go型錄35個(2026-12-01 05:53 UTC), 含free者只剩beam-free、iceman-contributor-free, 已無hungerg-free、hy4-flash-free(兩者11-30收錄時仍列)。
+//       相較2026-11-30: 新增hy4-flash(付費; release 2026-11-30, 月額$100／$200／$105, 單價$0.07/$0.281, go.training false、go.zdr true; context 1048576〔input 983040〕、輸出65536、檔位none/high, 欄位與hy4-flash-free同形)、
+//       step-5(付費; release 2026-11-30); 下架hungerg-free、hy4-flash-free、kimi-k2.7-code、step-5-preview(後二者目錄本無)。
+//       models.dev之opencode-go: hungerg-free標status deprecated、hy4-flash-free已不列; 官方Go頁(/docs/console/go/)之靜態頁不載模型名(客戶端渲染), 無從佐證。
+//       hungerg無後繼者(型錄無hungerg字樣); hy4-flash疑為hy4-flash-free免費期結束後之付費款, 但依R-OCGO-1⑩不以名稱推測為改名、收付費款須以已訂閱之金鑰實測, 本輪不得使用金鑰 → 不收(列入未收)。
+//       依R-OCGO-1⑩(免費期模型會下架; 同2026-11-10 crouton-alpha-free之先例)自目錄移除兩條, 條目總數43 → 41(ocgo:共10 → 8條); 未設OPENCODE_GO_KEYS者仍為33條; 其餘條目之id、內容與順序零改動。
+//       未對下架id以真模型呼叫驗證(本輪禁用金鑰; 下架判準⑩之「依條目呼叫回ProviderModelNotFoundError」仍屬推定)。公開型錄35個＝已收8個＋未收27個, 逐一對得上(一次性腳本核對, 不入版控)。
+//       Console方案之oc:opencode/hy4-flash-free(同模型、匿名免費池)不受影響: 同日`opencode models --refresh`兩次與匿名/zen/v1/models(109個)皆仍列(見檔頭zen免費模型清單段之2026-12-01複核)。
 //
 //   ★ 官方月額表〔官方Go頁〈Usage limits〉, 2026-11-07本機匿名GET抄錄; 未實測, 依官方表; 單位美元/月: Go／Go Plus／Go Teams; 5小時視窗＝月額20%、週＝50%〕 ★
 //     GLM-5.3-Flash 60／180／65、GLM-5.3 15／120／20、GLM-5.2 60／180／65、Kimi K3.1 Pro 15／60／20、Kimi K3 15／60／20、Kimi K2.7 Code 60／180／65、LongCat-2.0 60／240／65、Step 5 Preview 15／60／20、
@@ -276,7 +288,7 @@
 //   ★ 用量端點之限制 ★ 用量端點(opencodeGoUsage／goQuotaGate所用)只回該把金鑰「整把」之三視窗百分比(rolling／weekly／monthly), 無逐模型分項, 而官方月額逐模型獨立:
 //     quotaGate以單一百分比(任一視窗≥95)擋該把金鑰之全部ocgo:條目, 無從得知是哪個模型用掉額度(提出端2026-11-07實查: rolling 0%、weekly 50%、monthly 25%, 無法歸因到模型)。
 //     Unlimited之免費期模型(beam-free、iceman-contributor-free)不計額度, 但該把金鑰因付費模型被擋時, 它們也一併被略過; 要單獨使用者以quotaGate:false或逐條覆寫處理。
-//     (2026-11-30 da762c: 到頂之金鑰上以quotaGate:false呼叫beam-free成功, 即上句之「一併被略過」確有代價; 新收之hungerg-free、hy4-flash-free於公開型錄go.monthly_usage亦為null, 是否Unlimited未核實。)
+//     (2026-11-30 da762c: 到頂之金鑰上以quotaGate:false呼叫beam-free成功, 即上句之「一併被略過」確有代價; 新收之hungerg-free、hy4-flash-free於公開型錄go.monthly_usage亦為null, 是否Unlimited未核實; 此二條已於2026-12-01因上游下架移除。)
 //
 // ══════════════════════════════════════════════════════════════════════════════
 // 【輸出上限與截斷診斷——推理模型長提示詞「回空字串／被截斷、日誌無錯誤」時必讀】(2026-11-04 da78, Gitea #78; 帳本 sgud/rule/rulebook_ocoutputcap.md R-OCGO-4)
@@ -304,7 +316,7 @@
 //   ★ 處置(本套件已做) ★
 //     ①dispatchOpencode預設把上限調為128000(opt.outputTokenMax可覆寫; 呼叫端環境已設有效值者保留, 優先序與無效值規則見outputTokenMax.mjs檔頭), 實際仍受型錄limit.output約束。
 //       「思考強度一律high」原則維持, 不以降檔位(--variant low)當解法: 本案是上限不足, 不是檔位過高; 降檔位只在實測顯示調高上限後仍不可用的模型才逐條處理(目前無)。
-//     ②10條ocgo:條目帶detectTruncation: true——最後一步終止原因為length時回報errorType 'incomplete'(truncated:true、finishReason、tokens)而非靜默成功, 且不驗證、不重試(確定性),
+//     ②8條ocgo:條目帶detectTruncation: true——最後一步終止原因為length時回報errorType 'incomplete'(truncated:true、finishReason、tokens)而非靜默成功, 且不驗證、不重試(確定性),
 //       dispatchAiFallback依truncated旗標整組跳過、換下一個條目。oc:條目未開(行為不變); 呼叫端可自行在條目或patch加detectTruncation: true。
 //     ③context 262144級且型錄輸出上限逾32000之三條(oc:flint-40b-free、oc:nemotron-3.5-lightning-free、ocgo:iceman-contributor-free)明給outputTokenMax: 32000:
 //       伺服器以「輸入 + max_tokens ≤ context」驗請求, 上限每調高N token可用輸入約少N token, 這三條上方註記之「輸入實際上限約23萬token」即以32000預留計算; 要長輸出者以patch覆寫。
@@ -471,6 +483,9 @@
 //       (見各條註解; 其餘條目之id、內容與相對順序零改動), 內建providers 38 → 41條(codex 3 → 4、antigravity 5 → 7)。
 //     同日da762c(主控提供已訂閱Go之金鑰2把): Go方案free 4個與既有ocgo: 8條全數實測, 新增ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free(41 → 43條; 本段之oc:／zen:條目零增刪),
 //       詳【OpenCode Go】段之Go型錄漂移紀錄2026-11-30。
+//   2026-12-01之複核(opencode 1.19.6; 主控任務20261201135047之dai799; 起因: Go路徑之兩條免費期條目自官方Go型錄下架, 順查本段): `filterOpencodeFree(providers, { refresh: true })`兩次皆成功,
+//     目錄之10個oc:opencode/*皆在清單(removed為空; uncatalogued只有tidepool-alpha-free); 匿名GET /zen/v1/models 109個亦列此10條與zen:jev-1.13-free——本段之oc:／zen:條目零增刪、零改動
+//     (oc:opencode/hy4-flash-free仍在; 同名之Go路徑條目ocgo:opencode-go/hy4-flash-free因Go型錄下架而移除, 見【OpenCode Go】段之Go型錄漂移紀錄2026-12-01)。只查清單, 不呼叫模型。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -779,7 +794,7 @@ let providers = [
         //da762b補測(opencode 1.19.6, 同條目欄位, variant high): 推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls, printf 'OK'))
     },
     //(tidepool-alpha-free未收: 2026-11-30 CLI清單與官方文件仍列, 但依條目同形呼叫72.2s後回「Upstream request failed: Model is unavailable.」, 見檔頭2026-11-30漂移紀錄)
-    //══ 以下10條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c新增hungerg-free與hy4-flash-free, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
+    //══ 以下8條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c曾新增hungerg-free與hy4-flash-free、2026-12-01 dai799因上游下架移除, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
     //共通: provider為opencode-go(與model前綴同名)、金鑰變數OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)、須金鑰(不匿名)、唯讀鎖同其餘oc:條目、
     //檔位依CLI型錄(opencode 1.19.5 `opencode models opencode-go --verbose`)逐條核對。不收REST類Go條目(必帶x-opencode-session, 見檔頭)。
     //註記: 〔本機實測〕＝da65當日實呼(經resolveProviders＋dispatchAiFallback, 已訂閱Go之金鑰, variant依本條、OC_READONLY; 2026-11-30 da762c另以主控提供之2把已訂閱金鑰全數重驗, 各條註解標日期); 〔提出端〕＝issue #65自述, 本機未重驗; 〔CLI型錄〕＝型錄欄位。
@@ -891,40 +906,7 @@ let providers = [
         //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
         //推定為該把金鑰所屬工作區之Go模型存取設定未開此模型(訊息指向工作區之Go頁; 非額度、非金鑰未授權、非下架〔公開型錄與CLI型錄仍列〕); 能否成功未證, 條目保留待裁示。
     },
-    {
-        id: 'ocgo:opencode-go/hungerg-free',
-        model: 'opencode-go/hungerg-free',
-        kind: 'opencode',
-        provider: 'opencode-go',
-        envVar: 'OPENCODE_GO_KEYS',
-        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
-        config: {
-            permission: OC_READONLY,
-        },
-        //2026-11-30 da762c新增(欄位比照ocgo:opencode-go/beam-free; 置於不訓練之條目之末、會訓練之iceman之前, 見檔頭Go型錄漂移紀錄2026-11-30)。
-        //官方Privacy: Go頁〈Privacy〉(2026-11-30讀取)「HungerG Free: Free for a limited time. No data training: your prompts and completions are not used to train models.」(不以資料訓練; 保留天數表未列);
-        //公開型錄go.training false、go.zdr true、monthly_usage null(beam-free與iceman同為null; 是否Unlimited官方〈Usage limits〉表靜態頁未載, 未核實)。限時免費之stealth模型, 會下架(R-OCGO-1⑩)。
-        //〔CLI型錄〕(opencode 1.19.6 `opencode models opencode-go --refresh --verbose`)release 2026-11-24, 推理, context 1000000、輸出65536、可輸入圖片與影片, variants為空故不帶--variant。
-        //〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕): 簡答5.0s(回OK)、推理題6.8s答對(47)、
-        //read工具讀工作目錄內之檔16.3s原文正確、寫檔金絲雀12.3s被唯讀鎖擋下未落地(errorType:'denied'、deniedTool bash)。脈絡長度未測(主控已定: 不送大脈絡實測), 不假設為型錄之1M。
-    },
-    {
-        id: 'ocgo:opencode-go/hy4-flash-free',
-        model: 'opencode-go/hy4-flash-free',
-        kind: 'opencode',
-        provider: 'opencode-go',
-        envVar: 'OPENCODE_GO_KEYS',
-        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
-        config: {
-            permission: OC_READONLY,
-        },
-        extraArgs: OC_EFFORT,
-        //2026-11-30 da762c新增(欄位比照ocgo:opencode-go/beam-free; 位置同上); 與oc:opencode/hy4-flash-free同一模型、不同供應商與額度池(本條須已訂閱Go之金鑰, 不匿名)。
-        //官方Privacy: Go頁〈Privacy〉(2026-11-30讀取)之保留表「Hy4 flash Free 0 days」; 公開型錄go.training false、go.zdr true、monthly_usage null(是否Unlimited未核實, 同上)。限時免費, 會下架(R-OCGO-1⑩)。
-        //〔CLI型錄〕release 2026-11-16, 推理, context 1048576(input 983040)、輸出65536、可輸入圖片, 檔位none/high故帶--variant high。
-        //〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2): 簡答7.7s(回OK)、推理題5.3s答對(47)、
-        //read工具讀工作目錄內之檔11.4s原文正確、寫檔金絲雀6.2s被唯讀鎖擋下未落地(errorType:'denied'、deniedTool bash)。脈絡長度未測(不送大脈絡), 不假設為型錄之1M(Console路徑之同名條目以針在乾草堆950,292 token答對, 本條未測)。
-    },
+    //(ocgo:opencode-go/hungerg-free、ocgo:opencode-go/hy4-flash-free: 2026-11-30 da762c收錄於此, 2026-12-01 dai799因已不在官方Go型錄而移除〔R-OCGO-1⑩〕; 收錄時之實測見檔頭Go型錄漂移紀錄2026-11-30, 移除依據見同段2026-12-01)
     {
         id: 'ocgo:opencode-go/iceman-contributor-free',
         model: 'opencode-go/iceman-contributor-free',

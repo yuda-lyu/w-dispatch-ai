@@ -46,8 +46,7 @@ let LOCAL = {
     'ocgo:opencode-go/qwen3.8-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.8s, Exit code 1)' },
     'ocgo:opencode-go/mimo-v2.6-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)' },
     'ocgo:opencode-go/muse-spark-1.3-contributor': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)' },
-    'ocgo:opencode-go/hungerg-free': { local: true, proposer: false, anchor: '〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕): 簡答5.0s(回OK)' },
-    'ocgo:opencode-go/hy4-flash-free': { local: true, proposer: false, anchor: '〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2): 簡答7.7s(回OK)' },
+    //(2026-11-30 da762c另新增之hungerg-free、hy4-flash-free已於2026-12-01 dai799因上游下架移除, 不再列於此; 「已移除」之守門見unit-providersOpencodeGoNewFree)
 }
 
 //實測失敗之既有4條: 註解須寫明錯誤類別(Model access is disabled)、「能否成功未證」與「條目保留待裁示」, 不得寫成已驗證
@@ -60,7 +59,7 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
         let r = [
             goHead.includes('【OpenCode Go(月費訂閱) 接入方式——動 ocgo:條目前必讀】(2026-11-03 da65, Gitea #65'),
             goHead.includes('https://opencode.ai/v2/docs/console/go/        ← 【主】方案、模型表、各模型月額、額度比例、隱私前提、端點、Extra Usage'),
-            goHead.includes('https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個〔漂移見【條目與收錄】段之漂移紀錄〕;'),
+            goHead.includes('https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個、2026-12-01複查35個〔漂移見【條目與收錄】段之漂移紀錄〕;'),
             goHead.includes('https://models.dev/api.json 之 opencode-go'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true])
@@ -141,9 +140,9 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
 
-    it('收錄範圍: 10條(2026-11-30 da762c起)與未收之27個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
+    it('收錄範圍: 8條(2026-12-01 dai799起; 2026-11-30 da762c至該日為10條)與未收之27個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
         let r = [
-            goHead.includes('ocgo:共10條, 置於oc:opencode/*之後、agy:之前: beam-free、deepseek-v4.1-flash、minimax-m3.1-flash'),
+            goHead.includes('ocgo:共8條, 置於oc:opencode/*之後、agy:之前: beam-free、deepseek-v4.1-flash、minimax-m3.1-flash'),
             goHead.includes('未收之其餘27個Go模型('),
             goHead.includes('依R-OCFREE-2「實測不到者不收」之精神不收'),
         ]
@@ -211,16 +210,16 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
         assert.strict.deepEqual([s.includes('無法歸因於這1次'), s.includes('「用量計入」未能由此證明')], [true, true])
     })
 
-    it('目錄條目數與README／resolveProviders註解之43一致(2026-11-10 da405: 38 → 37; 2026-11-13 da-hy Gitea #137新增agy Hydrogen: 37 → 38; 2026-11-18 wda530下架oc:opencode/glm-5.3-flash-free: 38 → 37; 2026-11-21 dl583移除poolside兩條目: 37 → 35; 2026-11-24 tdai3新增oc:opencode/hy4-flash-free: 35 → 36; 2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 其中ocgo:為10條)', function() {
+    it('目錄條目數與README／resolveProviders註解之43一致(2026-11-10 da405: 38 → 37; 2026-11-13 da-hy Gitea #137新增agy Hydrogen: 37 → 38; 2026-11-18 wda530下架oc:opencode/glm-5.3-flash-free: 38 → 37; 2026-11-21 dl583移除poolside兩條目: 37 → 35; 2026-11-24 tdai3新增oc:opencode/hy4-flash-free: 35 → 36; 2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799因上游下架移除該兩條: 43 → 41; 其中ocgo:為8條)', function() {
         let n = providers.length
         let readme = readSrc('../README.md')
         let rp = readSrc('../src/resolveProviders.mjs')
         let r = [
             n,
-            readme.includes('量級感受：內建providers 43條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 10 條 Go 條目；未設者為 33 條），一個名額最壞43×300s＝215min（33 條時165min）；3階段RolePipeline最壞約10.8小時（33 條時約8.3小時'),
-            rp.includes('// => 43 []') && rp.includes('內建條目共43條〔含10條OpenCode Go之ocgo:'),
+            readme.includes('量級感受：內建providers 41條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 8 條 Go 條目；未設者為 33 條），一個名額最壞41×300s＝205min（33 條時165min）；3階段RolePipeline最壞約10.3小時（33 條時約8.3小時'),
+            rp.includes('// => 41 []') && rp.includes('內建條目共41條〔含8條OpenCode Go之ocgo:'),
         ]
-        assert.strict.deepEqual(r, [43, true, true])
+        assert.strict.deepEqual(r, [41, true, true])
     })
 
 })
@@ -288,7 +287,7 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
             readme.includes('| `opencodeGoUsage({ key, baseURL, timeoutMs })` |'),
             readme.includes('**The endpoint is not in the official docs — it is observed behaviour (2026-11-03), not a promise.**'),
             readme.includes('62. 內建 providers 新增 **8 條 OpenCode Go 之 CLI 類條目**'),
-            readme.includes('**OpenCode Go（月費訂閱）：10 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 新增 2 條限時免費條目，見行為變更第 106 條）**'), //2026-11-30 da762c: 8 → 10
+            readme.includes('**OpenCode Go（月費訂閱）：8 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條）**'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8
             readme.includes('//.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰'),
             readme.includes('**沒有 REST 類 Go 條目**'),
             readme.includes('**遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**'),
@@ -304,22 +303,24 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
 // 規格來源(任務書〈主控已定〉1、3、4、5): 斷言一律錨定在「目標句」本身。
 describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制、免費額度逐模型計', function() {
 
-    //未收清單那一句(2026-11-30 da762c起: 自「未收之其餘27個Go模型(」起至「依R-OCFREE-2」止; 原2026-11-10之22個清單改列為其後之括號歷史句)
+    //未收清單那一句(2026-11-30 da762c起: 自「未收之其餘27個Go模型(」起至「依R-OCFREE-2」止; 原2026-11-10之22個清單改列為其後之括號歷史句;
+    //  2026-12-01 dai799: 改為當日型錄之27個〔去kimi-k2.7-code、step-5-preview, 加hy4-flash、step-5〕, 2026-11-30之差異另列括號歷史句)
     let uncollected = (() => {
         let i = goHead.indexOf('未收之其餘27個Go模型(')
         let j = goHead.indexOf('依R-OCFREE-2「實測不到者不收」', i + 1)
         return i < 0 || j < 0 ? '' : goHead.slice(i, j)
     })()
 
-    it('未收清單為2026-11-30型錄之27個(對話21＋決策3＋嵌入3): 已收之hungerg-free／hy4-flash-free與已下架之glm-5.2、longcat-2.0、longcat-2.5-free、mimo-v2.5、crouton不在內; 2026-11-10之22個留作歷史句', function() {
+    it('未收清單為2026-12-01型錄之27個(對話21＋決策3＋嵌入3; 含付費之hy4-flash、step-5): 已下架之hungerg-free／hy4-flash-free、kimi-k2.7-code、step-5-preview、glm-5.2、longcat-2.0、longcat-2.5-free、mimo-v2.5、crouton不在內; 2026-11-30之27個與2026-11-10之22個留作歷史句', function() {
         let r = [
-            uncollected.includes('2026-11-30型錄; 對話類21個: deepseek-v4-pro、glm-5.3、grok-4.7、muse-spark-1.2-contributor、gpt-5.6-luna／6-luna、claude-haiku-5-5、hy3／hy4／hy4-preview、'),
-            uncollected.includes('kimi-k2.7-code、kimi-k3／k3.1-pro、mimo-v2.6-pro、minimax-m3、step-5-preview、qwen3.8-max／3.7-plus、qwen4-max、gemini-4-argon、longcat-2.5; 決策類3個: jev-1.14、gemini-decision-1、gpt-6-luna-decision;'),
+            uncollected.includes('2026-12-01型錄; 對話類21個: deepseek-v4-pro、glm-5.3、grok-4.7、muse-spark-1.2-contributor、gpt-5.6-luna／6-luna、claude-haiku-5-5、hy3／hy4／hy4-preview、hy4-flash、'),
+            uncollected.includes('kimi-k3／k3.1-pro、mimo-v2.6-pro、minimax-m3、step-5、qwen3.8-max／3.7-plus、qwen4-max、gemini-4-argon、longcat-2.5; 決策類3個: jev-1.14、gemini-decision-1、gpt-6-luna-decision;'),
             uncollected.includes('嵌入類3個: text-embedding-3-small、qwen3-embedding-8b、gemini-embedding-2)'),
-            ['glm-5.2', 'longcat-2.0', 'longcat-2.5-free', 'mimo-v2.5', 'crouton', 'hungerg', 'hy4-flash'].some((w) => uncollected.includes(w)),
+            ['glm-5.2', 'longcat-2.0', 'longcat-2.5-free', 'mimo-v2.5', 'crouton', 'hungerg', 'hy4-flash-free', 'kimi-k2.7-code', 'step-5-preview'].some((w) => uncollected.includes(w)),
+            goHead.includes('(2026-11-30型錄時之未收27個: 同上清單去掉hy4-flash、step-5, 另有kimi-k2.7-code、step-5-preview〔此二者2026-12-01已不在型錄〕; 差異見漂移紀錄2026-12-01。)'),
             goHead.includes('(2026-11-10型錄時之未收22個: kimi-k3／k3.1-pro、glm-5.3／5.2、gpt-6-luna／5.6-luna、claude-haiku-5-5、gemini-4-argon、grok-4.7、deepseek-v4-pro、qwen3.8-max／3.7-plus、minimax-m3、'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, false, true])
+        assert.strict.deepEqual(r, [true, true, true, false, true, true])
     })
 
     it('Go型錄漂移紀錄2026-11-07: 日期、來源、新增hy4與當日曾收之crouton-alpha-free(已於11-10下架)、下架mimo-v2.5／v2.5-pro、當日已收9＋未收21＝公開型錄30', function() {
@@ -357,7 +358,7 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
             readme.includes('`pick` 指名 `ocgo:opencode-go/crouton-alpha-free` 者，該 id 列入 `missing`（不拋錯、附拼寫提示 `hints`）；`patch` 指名此 id 者靜默無作用'),
             readme.includes('同日型錄新增 `longcat-2.5-free`（限時免費、Regions 須選 Global），未依 R-OCGO-1⑩ 做本機金絲雀，**未收**'),
             !readme.includes('| `crouton-alpha-free` |'),
-            readme.includes('其餘 27 個 Go 模型（2026-11-30 型錄；'), //2026-11-30 da762c: 22 → 27(型錄37＝已收10＋未收27)
+            readme.includes('其餘 27 個 Go 模型（2026-12-01 型錄；'), //2026-11-30 da762c: 22 → 27(型錄37＝已收10＋未收27); 2026-12-01 dai799: 型錄35＝已收8＋未收27
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
@@ -370,7 +371,7 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
             gate.includes('也無法讓Unlimited之免費期模型(beam-free、iceman-contributor-free)免於被一併略過。'),
             gate.includes('免費期條目(beam-free、iceman-contributor-free)亦被略過。'),
             !gate.includes('crouton'),
-            head.includes('②10條ocgo:條目帶detectTruncation: true'), //2026-11-30 da762c: 8 → 10
+            head.includes('②8條ocgo:條目帶detectTruncation: true'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
     })

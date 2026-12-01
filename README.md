@@ -406,6 +406,9 @@ await test()
 107. ⑦**OpenCode Go 計價與脈絡（使用端排程參考）**：公開 Go 型錄（`GET https://opencode.ai/inference/go/v1/models`，2026-11-30）之 `cost.multipliers` 載**平日（週一至週五）UTC 01–04 時與 06–10 時計價 ×2**（UTC+8 為 09–12 時、14–18 時）；2026-11-30 型錄中帶此倍率者只有 `deepseek-v4.1-flash` 與（未收之）`deepseek-v4-pro`，其餘 Go 模型無倍率——以 `ocgo:opencode-go/deepseek-v4.1-flash` 跑大量或長任務者宜排在上述時段之外。`deepseek-v4.1-flash` 之型錄 `limit.context` 1,000,000、`limit.output` 384,000，與條目註解相符；條目不帶 `outputTokenMax`，單次輸出上限為轉接器預設 128,000（要更長者以 `patch` 覆寫）；實際可用脈絡未測（同名之 Console 免費版只到約 239K），不送大脈絡實測。
 108. ⑧**Go 用量之實見與待改**：①用量端點之 `status: 'rate-limited'` 於本機首次實見（第 1 把之月視窗；`limited: true`、`limitedWindows: ['monthly']`、`available: false`），`quotaGate` 據以略過該把（第 106 條）；②在該把已到頂之金鑰上以 `quotaGate: false` 呼叫免費期之 `beam-free` 1 次，6.9 秒成功——**免費期模型於到頂金鑰上仍可用**，而 `quotaGate` 預設會連同略過（行為未改，是否讓免費期條目免門檻待裁示）；③官方 Go 頁已改址為 `https://opencode.ai/docs/console/go/`（舊址 301 轉址），且已載用量端點與其回應形狀——本 README 與原始碼中「端點官方文件未載」之敘述為 2026-11-03 之事實，改寫待另案。
 
+**未發布（預計 1.0.130；dai799，上游下架對齊，2026-12-01；`ocgo:` 條目與官方 Go 型錄不一致，連網守門 `test/api-providersOpencodeGo.test.mjs` 紅燈。**含條目移除**：指名該 id 者見下；內建 providers 43 → 41 條）**：
+109. ①**移除內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`**（第 106 條 2026-11-30 所增）：2026-12-01 匿名 GET 官方 Go 型錄 `https://opencode.ai/inference/go/v1/models`（35 個；不帶金鑰、不呼叫模型）已無此二 id，型錄中帶 free 者只剩 `beam-free`、`iceman-contributor-free`；models.dev 之 `opencode-go` 將 `hungerg-free` 標為 deprecated、已不列 `hy4-flash-free`。`hungerg` 無後繼者；同日型錄新增之付費 `hy4-flash`（月額 $100，脈絡、輸出上限與檔位與 `hy4-flash-free` 同形）疑為其免費期結束後之付費款，但依帳本 R-OCGO-1⑩ 不以名稱推測為改名、收付費款須以已訂閱之金鑰實測（本輪未用金鑰），**未收**。依 R-OCGO-1⑩（免費期模型會下架），目錄與官方型錄一致為準，自目錄移除。內建 providers 43 → 41 條（其中 `ocgo:` 10 → 8 條；未設 `OPENCODE_GO_KEYS` 者仍 33 條；其餘條目之內容與順序不變）。**Console 方案之 `oc:opencode/hy4-flash-free`**（同模型、匿名免費池）同日 `opencode models --refresh` 兩次與 `/zen/v1/models` 皆仍列，**不受影響、未改動**；其餘 `oc:` 免費條目亦皆仍列。②**升版後的行為變化**：`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用；全取者遞補鏈少 2 條、未設 `OPENCODE_GO_KEYS` 者 `skipped` 少 2 筆（共 8 筆）；已以 `extraProviders` 自帶同名條目者不受影響（可否呼叫以上游為準，目前已不在型錄）。③`providers.mjs` 檔頭【OpenCode Go】段新增 2026-12-01 漂移紀錄（公開型錄 35 個＝已收 8＋未收 27；相較 11-30 新增付費之 `hy4-flash`、`step-5`，下架上述二者與 `kimi-k2.7-code`、`step-5-preview`），未收清單改為當日型錄；zen 免費池段新增 2026-12-01 複核。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -1022,7 +1025,7 @@ timeoutMs（單次嘗試，統一預設300000）
 | `runRolePipeline` | Σ各階段（**序列**） | ≈M×K×timeoutMs |
 | `runFanoutPipeline` | 上兩者相加 | ≈(2+M)×K×timeoutMs |
 
-量級感受：內建providers 43條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 10 條 Go 條目；未設者為 33 條），一個名額最壞43×300s＝215min（33 條時165min）；3階段RolePipeline最壞約10.8小時（33 條時約8.3小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
+量級感受：內建providers 41條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 8 條 Go 條目；未設者為 33 條），一個名額最壞41×300s＝205min（33 條時165min）；3階段RolePipeline最壞約10.3小時（33 條時約8.3小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
 
 **外部調整四層**（細者覆蓋粗者，全部免改套件程式）：
 1. **全域**：`dispatchAiWkf({ defaults: { timeoutMs, budgetMs, minAttemptMs } })`
@@ -1187,7 +1190,7 @@ else {
 
 「有列」不等於「能用」（清單與上游狀態不同步時，已下架之模型仍可能被列出，如 2026-10-30 之 `nemotron-3-ultra-free`），實際可用性仍以呼叫實測為準；「不在清單」則是下架之必要條件，可機械判定。`unchecked` 列出含 `free` 字樣但無從以 `opencode models` 判定者（`zen:` REST 條目、須注入 config 之第三方 provider 條目），不判下架。
 
-**OpenCode Go（月費訂閱）：10 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 新增 2 條限時免費條目，見行為變更第 106 條）**：Go 是 OpenCode Console 的月費訂閱（Go $10／Go Plus $40／Go Teams $20 每人，每個模型各有月額，5 小時視窗＝月額 20%、週＝50%、月＝100%）。**同一把工作區金鑰（`oc_sk_`）、兩個 provider id、兩個額度池**：`opencode/<id>` 走免費池或按量餘額（`oc:`、`zen:` 條目），`opencode-go/<id>` 走 Go 月費額度（`ocgo:` 條目）。Go 訂閱不改變 `opencode/*` 的免費上限；但**免費池用盡**（`Free usage limit reached… subscribe to OpenCode Go to keep going`，此時 `opencode run` 不結束、只到逾時）時，Go 路徑的模型仍可用——2026-11-03 實測，同一分鐘內匿名 `oc:opencode/beam-free` 卡在該字樣，`ocgo:opencode-go/beam-free` 6 秒成功。
+**OpenCode Go（月費訂閱）：8 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條）**：Go 是 OpenCode Console 的月費訂閱（Go $10／Go Plus $40／Go Teams $20 每人，每個模型各有月額，5 小時視窗＝月額 20%、週＝50%、月＝100%）。**同一把工作區金鑰（`oc_sk_`）、兩個 provider id、兩個額度池**：`opencode/<id>` 走免費池或按量餘額（`oc:`、`zen:` 條目），`opencode-go/<id>` 走 Go 月費額度（`ocgo:` 條目）。Go 訂閱不改變 `opencode/*` 的免費上限；但**免費池用盡**（`Free usage limit reached… subscribe to OpenCode Go to keep going`，此時 `opencode run` 不結束、只到逾時）時，Go 路徑的模型仍可用——2026-11-03 實測，同一分鐘內匿名 `oc:opencode/beam-free` 卡在該字樣，`ocgo:opencode-go/beam-free` 6 秒成功。
 
 ```alias
 //.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰，逗號分隔多把；不要與 OPENCODE_KEYS 混放，理由見下）
@@ -1220,8 +1223,6 @@ else {
 | `qwen3.8-flash` | **xhigh**（型錄無 high） | $30 | — | 11-30：簡答 4.8 秒即失敗（同上） |
 | `glm-5.3-flash` | high | $60 | — | 簡答 1 次成功（36.7 秒）；11-30 簡答 5.0 秒 |
 | `mimo-v2.6-flash` | 無檔位 | $60 | — | 11-30：簡答 4.3 秒即失敗（同上） |
-| `hungerg-free`（11-30 新增） | 無檔位 | 免費期（型錄 `monthly_usage` 為 null；是否 Unlimited 未核實） | 不以資料訓練（官方：No data training）；保留天數官方未列 | 11-30：簡答 5.0 秒、推理 6.8 秒答對、read 16.3 秒正確、寫檔被擋（`denied`）；脈絡未測 |
-| `hy4-flash-free`（11-30 新增） | high | 免費期（同上） | 不訓練、保留 0 天 | 11-30：簡答 7.7 秒、推理 5.3 秒答對、read 11.4 秒正確、寫檔被擋（`denied`）；脈絡未測 |
 | `iceman-contributor-free` | 無檔位 | 免費期（Unlimited） | **以請求資料訓練**；工作區須開「Allow paid endpoints that train on request data」 | 簡答、推理、read、寫檔被擋通過；脈絡實際輸入上限約 23 萬 token（約 18.9 萬可、23.6 萬被拒）；11-30 簡答 6.7 秒 |
 | `muse-spark-1.3-contributor` | high | $60 | **以請求資料訓練**（同上開關）、限地區 | 11-30：簡答 4.3 秒即失敗（`Model access is disabled`，非隱私開關之字樣；待裁示） |
 
@@ -1231,7 +1232,7 @@ else {
 - **隱私**：Go 繼承工作區 Settings › Privacy。預設擋「以請求資料訓練的付費端點」且地區限歐美：DeepSeek 須選 Global；Muse／Iceman Contributor 須開 train-on-data 開關，否則回 `This Go model requires Global regions…`／`This Go model trains on request data…`（提出端自述，本機未重現）。**iceman 與 muse 會以你的提示詞與回應訓練模型，敏感內容勿走。**
 - **沒有 REST 類 Go 條目**：Go 基底必帶穩定的 `x-opencode-session`（缺則 400 `MissingSessionID`），官方明示 Go 給 OpenCode 與同類 coding agent 用；一般 REST 呼叫是否被允許官方未載，故只收走官方 CLI 的條目。
 - **遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**：`dispatchAiFallback` 於選到 `ocgo:` 條目之某把金鑰前先查 `opencodeGoUsage`，任一視窗 `percent ≥ 95` 即略過、不派（見下「OpenCode Go 用量冷卻」）。這是「到頂前即停」，不倚賴 Go 額度到頂時 `opencode run` 的行為——該行為於 2026-11-16 由使用端實測（週視窗到頂後 `run` 同樣不結束，`dispatchOpencode` 讀到錯誤列即終止並回 `errorType: 'quota'`＋`limitScope: 'key'`，見第 75 條；其他視窗到頂之字樣仍未見），用量查詢另有快取（`cacheMs`，預設 60 秒）且查詢失敗一律不擋，故呼叫端仍宜以 `timeoutMs` 封頂。`percent` 是各視窗的整數百分比，端點不給金額、不分模型，「某模型還剩幾次」須自行依官方各模型月額換算。
-- 其餘 27 個 Go 模型（2026-11-30 型錄；對話類 21 個如 kimi、grok、gpt-6-luna、claude-haiku-5-5、gemini-4-argon、hy4、qwen4-max、longcat-2.5，另決策類 3 個與嵌入類 3 個）未收：付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成（2026-11-10 型錄時為 22 個，其中 glm-5.2、longcat-2.0、longcat-2.5-free 已下架）；各模型的官方月額表（未實測，依官方表）與型錄漂移紀錄見 `src/providers.mjs` 檔頭【OpenCode Go】段；需要時以 `resolveCatalogue` 的 `extraProviders` 自帶條目，形狀比照上列（`kind: 'opencode'`、`provider: 'opencode-go'`、`model: 'opencode-go/<id>'`、`envVar: 'OPENCODE_GO_KEYS'`、`config: { permission: { edit: 'deny', bash: 'ask' } }`）。
+- 其餘 27 個 Go 模型（2026-12-01 型錄；對話類 21 個如 kimi、grok、gpt-6-luna、claude-haiku-5-5、gemini-4-argon、hy4、hy4-flash、step-5、qwen4-max、longcat-2.5，另決策類 3 個與嵌入類 3 個）未收：付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成（2026-11-30 型錄時亦為 27 個，其中 kimi-k2.7-code、step-5-preview 已下架；2026-11-10 型錄時為 22 個，其中 glm-5.2、longcat-2.0、longcat-2.5-free 已下架）；各模型的官方月額表（未實測，依官方表）與型錄漂移紀錄見 `src/providers.mjs` 檔頭【OpenCode Go】段；需要時以 `resolveCatalogue` 的 `extraProviders` 自帶條目，形狀比照上列（`kind: 'opencode'`、`provider: 'opencode-go'`、`model: 'opencode-go/<id>'`、`envVar: 'OPENCODE_GO_KEYS'`、`config: { permission: { edit: 'deny', bash: 'ask' } }`）。
 
 **推理模型長提示詞回空字串／被截斷（opencode 單次輸出上限，2026-11-04 起，Gitea #78）**：
 
