@@ -110,7 +110,7 @@ let test = async () => {
 
     //以opencode CLI呼叫, 未給key與provider即沿用CLI既有登入狀態(auth.json);
     //opencode自家免費模型另建議帶useStoredAuth:false以匿名存取, 免得結果隨本機登入帳號之工作區設定而異
-    let r3 = await wdi.dispatchOpencode(prompt, { model: 'opencode/beam-free', useStoredAuth: false, timeoutMs: 180000 })
+    let r3 = await wdi.dispatchOpencode(prompt, { model: 'opencode/deepseek-v4.1-flash-free', useStoredAuth: false, timeoutMs: 180000 })
     console.log('opencode:', r3.ok, r3.stdout.trim())
     // => opencode: true 完成
 
@@ -133,7 +133,7 @@ let test = async () => {
     let items = [
         { kind: 'claude', model: 'sonnet' },
         { kind: 'codex', model: 'gpt-5.6-luna', sandbox: 'read-only' },
-        { kind: 'opencode', model: 'opencode/beam-free', useStoredAuth: false, timeoutMs: 180000 },
+        { kind: 'opencode', model: 'opencode/deepseek-v4.1-flash-free', useStoredAuth: false, timeoutMs: 180000 },
         { kind: 'opencode', model: 'opencode/big-pickle', useStoredAuth: false, timeoutMs: 180000 },
         { kind: 'opencode', model: 'agnes-ai/agnes-2.0-flash', provider: 'agnes-ai', key: agnesKeys[0], config: configAgnes, timeoutMs: 180000 },
         { kind: 'antigravity', model: 'gemini-3.8-flash-low' },
@@ -143,7 +143,7 @@ let test = async () => {
         console.log('dispatchAi ' + item.model + ':', r.ok, r.stdout.trim())
         // => dispatchAi sonnet: true 完成
         // => dispatchAi gpt-5.6-luna: true 完成
-        // => dispatchAi opencode/beam-free: true 完成
+        // => dispatchAi opencode/deepseek-v4.1-flash-free: true 完成
         // => dispatchAi opencode/big-pickle: true 完成
         // => dispatchAi agnes-ai/agnes-2.0-flash: true 完成
         // => dispatchAi gemini-3.8-flash-low: true 完成
@@ -408,6 +408,9 @@ await test()
 
 **未發布（預計 1.0.130；dai799，上游下架對齊，2026-12-01；`ocgo:` 條目與官方 Go 型錄不一致，連網守門 `test/api-providersOpencodeGo.test.mjs` 紅燈。**含條目移除**：指名該 id 者見下；內建 providers 43 → 41 條）**：
 109. ①**移除內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`**（第 106 條 2026-11-30 所增）：2026-12-01 匿名 GET 官方 Go 型錄 `https://opencode.ai/inference/go/v1/models`（35 個；不帶金鑰、不呼叫模型）已無此二 id，型錄中帶 free 者只剩 `beam-free`、`iceman-contributor-free`；models.dev 之 `opencode-go` 將 `hungerg-free` 標為 deprecated、已不列 `hy4-flash-free`。`hungerg` 無後繼者；同日型錄新增之付費 `hy4-flash`（月額 $100，脈絡、輸出上限與檔位與 `hy4-flash-free` 同形）疑為其免費期結束後之付費款，但依帳本 R-OCGO-1⑩ 不以名稱推測為改名、收付費款須以已訂閱之金鑰實測（本輪未用金鑰），**未收**。依 R-OCGO-1⑩（免費期模型會下架），目錄與官方型錄一致為準，自目錄移除。內建 providers 43 → 41 條（其中 `ocgo:` 10 → 8 條；未設 `OPENCODE_GO_KEYS` 者仍 33 條；其餘條目之內容與順序不變）。**Console 方案之 `oc:opencode/hy4-flash-free`**（同模型、匿名免費池）同日 `opencode models --refresh` 兩次與 `/zen/v1/models` 皆仍列，**不受影響、未改動**；其餘 `oc:` 免費條目亦皆仍列。②**升版後的行為變化**：`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用；全取者遞補鏈少 2 條、未設 `OPENCODE_GO_KEYS` 者 `skipped` 少 2 筆（共 8 筆）；已以 `extraProviders` 自帶同名條目者不受影響（可否呼叫以上游為準，目前已不在型錄）。③`providers.mjs` 檔頭【OpenCode Go】段新增 2026-12-01 漂移紀錄（公開型錄 35 個＝已收 8＋未收 27；相較 11-30 新增付費之 `hy4-flash`、`step-5`，下架上述二者與 `kimi-k2.7-code`、`step-5-preview`），未收清單改為當日型錄；zen 免費池段新增 2026-12-01 複核。
+
+**未發布（預計 1.0.134；dai807，上游下架對齊，2026-12-02；兩個連網守門 `test/api-providersOpencodeGo.test.mjs`、`test/api-providersOpencodeFree.test.mjs` 紅燈。**含條目移除**：指名該 id 者見下；內建 providers 41 → 39 條）**：
+110. ①**移除內建條目 `ocgo:opencode-go/beam-free`、`oc:opencode/beam-free`**（分別為第 62 條 2026-11-03、第 36 條 2026-10-18 所增）：2026-12-02 匿名 GET 官方 Go 型錄 `https://opencode.ai/inference/go/v1/models`（35 個）與 Console 型錄 `https://opencode.ai/zen/v1/models`（108 個，無任何 beam 字樣）、`opencode models opencode --refresh`（opencode 1.19.6，兩次）皆已無 `beam-free`（`filterOpencodeFree` 之 `removed` 恰為 `oc:opencode/beam-free`）；Go 型錄含 free 者只剩 `iceman-contributor-free`。Go 型錄另新出現 `beam-contributor`（release 2026-12-01、同為 beam 家族；型錄單價 0、`go.monthly_usage` 為 null、訓練 true、限地區），為不同 id，不以名稱推測為改名；其費用型態與可用性須以已訂閱之金鑰實測才能判定（本輪不使用金鑰、不呼叫模型），依帳本 R-OCGO-1⑩ **未收**。依 R-OCGO-1⑩ 與 R-OCFREE-2①（「已自清單消失」條件成立；「依條目呼叫即失敗」條件本輪因不呼叫模型而未驗），目錄與官方型錄一致為準，自目錄移除。內建 providers 41 → 39 條（其中 `ocgo:` 8 → 7 條、`oc:opencode/*` 10 → 9 條；未設 `OPENCODE_GO_KEYS` 者 33 → 32 條；其餘條目之內容與順序不變）。②**升版後的行為變化**：`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用；全取者遞補鏈少 2 條、未設 `OPENCODE_GO_KEYS` 者 `skipped` 少 1 筆（共 7 筆）；已以 `extraProviders` 自帶同名條目者不受影響（可否呼叫以上游為準，目前已不在型錄）；下游若自備免費名單（如評比工具之預設免費模型清單）請同步剔除 `beam-free`。③`providers.mjs` 檔頭【OpenCode Go】段新增 2026-12-02 漂移紀錄（含兩條目移除前之實測摘要；公開型錄 35 個＝已收 7＋未收 28），zen 免費池段新增 2026-12-02 下架紀錄；本頁範例與 JSDoc 範例中之模型 `opencode/beam-free` 改為 `opencode/deepseek-v4.1-flash-free`（僅替換 id，範例輸出未重跑）。
 
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
@@ -1025,7 +1028,7 @@ timeoutMs（單次嘗試，統一預設300000）
 | `runRolePipeline` | Σ各階段（**序列**） | ≈M×K×timeoutMs |
 | `runFanoutPipeline` | 上兩者相加 | ≈(2+M)×K×timeoutMs |
 
-量級感受：內建providers 41條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 8 條 Go 條目；未設者為 33 條），一個名額最壞41×300s＝205min（33 條時165min）；3階段RolePipeline最壞約10.3小時（33 條時約8.3小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
+量級感受：內建providers 39條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 32 條），一個名額最壞39×300s＝195min（32 條時160min）；3階段RolePipeline最壞約9.8小時（32 條時約8.0小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
 
 **外部調整四層**（細者覆蓋粗者，全部免改套件程式）：
 1. **全域**：`dispatchAiWkf({ defaults: { timeoutMs, budgetMs, minAttemptMs } })`
@@ -1091,7 +1094,7 @@ let wkf2 = wdi.dispatchAiWkf({ providers: table, defaults: {
 
 **成本（本機 8 核心 Windows 11 實測）**：`tasklist /FO CSV /NH` 不加篩選約 **1000 ms**（p50 1012、max 1488；全行程列舉），加 `/FI "IMAGENAME eq <image>"` 約 **70～120 ms**，故每個 image 各以篩選查詢；1 秒 CPU 取樣固定約 1006 ms，故 CPU 取樣於上次取樣之 0.3～10 秒內以「自上次起之差」計（不再等 1 秒）、0.3 秒內重用上次值，**只有閒置超過 10 秒後之首次檢查付 1 秒**；RAM 與行程數已擋者不取 CPU 樣。連續 12 次通過守門（opencode 預設，含 RAM／行程數／CPU）：首次 1099 ms、其後中位 69 ms；閒置 5 秒後 74 ms、閒置 12 秒後 1079 ms；只查行程數平均 68 ms。即：opencode 單次呼叫（秒級～數百秒）之守門額外成本為「首次 ≈1.1 秒、之後 ≈0.07 秒」；claude／codex／antigravity 預設為 0。
 
-**實機（本機，`ocgo:opencode-go/beam-free` 免費期模型、短提示詞，同一 node 行程同一瞬間 6 個呼叫）**：不守門時 `opencode.exe` 峰值 **6**、總計 8.9 秒；`spawnGate: { maxCli: 2, pollMs: 1000 }` 時峰值 **2**、總計約 23 秒（≈2.6 倍）、6/6 成功。
+**實機（本機，`ocgo:opencode-go/beam-free` 免費期模型〔該條已於 2026-12-02 自目錄移除；此為量測當時之條目〕、短提示詞，同一 node 行程同一瞬間 6 個呼叫）**：不守門時 `opencode.exe` 峰值 **6**、總計 8.9 秒；`spawnGate: { maxCli: 2, pollMs: 1000 }` 時峰值 **2**、總計約 23 秒（≈2.6 倍）、6/6 成功。
 
 **逾時歸屬**：守門等待在 spawn 之前，**不計入該次嘗試之 `timeoutMs`**（逾時自 spawn 起算，結果之 `durationMs` 亦不含等待）；經 `dispatchAiFallback` 且有 `budgetMs` 時**計入 `budgetMs`**：遞補層把 `deadlineAt`（預算期限）與 `minAttemptMs` 傳給守門，等待不超過「期限 − `minAttemptMs`」（到點即 fail-open 放行；使用端自給之 `spawnGate.deadlineAt` 與預算期限兩者皆有時取較早者，2026-11-11 起，只給使用端之值而無 `budgetMs` 者照用使用端之值），放行後該次 `timeoutMs` 以剩餘預算封頂（守門未運作時 `timeoutMs` 原值不動）；`shouldStop` 於等待中亦生效（回 `ABORTED`、`errorType: 'aborted'`）。
 
@@ -1190,14 +1193,14 @@ else {
 
 「有列」不等於「能用」（清單與上游狀態不同步時，已下架之模型仍可能被列出，如 2026-10-30 之 `nemotron-3-ultra-free`），實際可用性仍以呼叫實測為準；「不在清單」則是下架之必要條件，可機械判定。`unchecked` 列出含 `free` 字樣但無從以 `opencode models` 判定者（`zen:` REST 條目、須注入 config 之第三方 provider 條目），不判下架。
 
-**OpenCode Go（月費訂閱）：8 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條）**：Go 是 OpenCode Console 的月費訂閱（Go $10／Go Plus $40／Go Teams $20 每人，每個模型各有月額，5 小時視窗＝月額 20%、週＝50%、月＝100%）。**同一把工作區金鑰（`oc_sk_`）、兩個 provider id、兩個額度池**：`opencode/<id>` 走免費池或按量餘額（`oc:`、`zen:` 條目），`opencode-go/<id>` 走 Go 月費額度（`ocgo:` 條目）。Go 訂閱不改變 `opencode/*` 的免費上限；但**免費池用盡**（`Free usage limit reached… subscribe to OpenCode Go to keep going`，此時 `opencode run` 不結束、只到逾時）時，Go 路徑的模型仍可用——2026-11-03 實測，同一分鐘內匿名 `oc:opencode/beam-free` 卡在該字樣，`ocgo:opencode-go/beam-free` 6 秒成功。
+**OpenCode Go（月費訂閱）：7 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條）**：Go 是 OpenCode Console 的月費訂閱（Go $10／Go Plus $40／Go Teams $20 每人，每個模型各有月額，5 小時視窗＝月額 20%、週＝50%、月＝100%）。**同一把工作區金鑰（`oc_sk_`）、兩個 provider id、兩個額度池**：`opencode/<id>` 走免費池或按量餘額（`oc:`、`zen:` 條目），`opencode-go/<id>` 走 Go 月費額度（`ocgo:` 條目）。Go 訂閱不改變 `opencode/*` 的免費上限；但**免費池用盡**（`Free usage limit reached… subscribe to OpenCode Go to keep going`，此時 `opencode run` 不結束、只到逾時）時，Go 路徑的模型仍可用——2026-11-03 實測，同一分鐘內匿名 `oc:opencode/beam-free` 卡在該字樣，`ocgo:opencode-go/beam-free` 6 秒成功（此二條已於 2026-12-02 因上游下架自目錄移除，見行為變更第 110 條；機制不變）。
 
 ```alias
 //.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰，逗號分隔多把；不要與 OPENCODE_KEYS 混放，理由見下）
 let env = wdi.readEnvFile('./.env')
 let r = wdi.resolveProviders(wdi.providers, {
     env,
-    pick: ['ocgo:opencode-go/beam-free', 'ocgo:opencode-go/deepseek-v4.1-flash', 'ocgo:opencode-go/glm-5.3-flash'],
+    pick: ['ocgo:opencode-go/deepseek-v4.1-flash', 'ocgo:opencode-go/glm-5.3-flash'],
 })
 //缺 OPENCODE_GO_KEYS 時 r.providers 為空、被 pick 的條目列入 r.skipped（不拋、不影響其餘條目）
 let t = await wdi.dispatchAiFallback('請只回覆兩個字：完成', { providers: r.providers, timeoutMs: 120000 })
@@ -1217,7 +1220,6 @@ else {
 
 | 條目（`ocgo:opencode-go/…`） | 檔位 | Go 方案月額 | 隱私前提 | 本機實測（2026-11-03 opencode 1.19.5；2026-11-30 opencode 1.19.6 重驗，已訂閱且未到頂之金鑰） |
 | --- | --- | --- | --- | --- |
-| `beam-free` | high | 免費期（Unlimited） | 不訓練、保留 30 天、限地區 | 簡答、推理、read、寫檔被擋、約 84.5 萬 token 針在乾草堆，皆通過；11-30 簡答 7.0 秒，另在月視窗已到頂之金鑰上（`quotaGate: false`）6.9 秒成功 |
 | `deepseek-v4.1-flash` | high | $100（平日 UTC 01–04、06–10 計價 ×2） | 工作區 Regions 須選 Global | 11-30：簡答 6.1 秒、推理 7.1 秒答對、read 12.2 秒正確、寫檔被擋（`denied`）；脈絡未測 |
 | `minimax-m3.1-flash` | high | $20 | — | 11-30：簡答 5.4 秒即失敗（`Model access is disabled`，工作區之模型存取設定；待裁示） |
 | `qwen3.8-flash` | **xhigh**（型錄無 high） | $30 | — | 11-30：簡答 4.8 秒即失敗（同上） |
@@ -1228,11 +1230,11 @@ else {
 
 - **以 `deepseek-v4.1-flash` 為外審末位等派工時**：`resolveProviders(providers, { env, pick: ['ocgo:opencode-go/deepseek-v4.1-flash'] })`（`env` 以 `readEnvFile` 讀成物件、不寫進 `process.env`；`OPENCODE_GO_KEYS` 逗號分隔多把）→ `dispatchAiFallback`，遞補層之 `quotaGate`（預設開）先查每把之用量，到頂（任一視窗 ≥95% 或 `rate-limited`）者略過、改用下一把，全部到頂才回 `errorType: 'quota'`；派審查要寫報告檔者以 `patch` 覆寫 `config.permission`。大量或長任務避開平日 UTC 01–04、06–10 時（×2 計價，見第 107 條）。
 
-- **為何另立 `OPENCODE_GO_KEYS`、不沿用 `OPENCODE_KEYS`**：Go 訂閱綁工作區。本機 `OPENCODE_KEYS` 內兩把，用量端點第 1 把 200（已訂閱）、第 2 把 403（`EntitlementError: OpenCode Go subscription required.`）；未訂閱的金鑰打 Go 模型（連免費期的 `beam-free` 也一樣）要 77 秒才以 `An active OpenCode Go subscription is required to use Go models.` 失敗（1 次實測）——沿用會讓全取遞補對每把未訂閱的金鑰空耗約 77 秒。查某把金鑰是否已訂閱 Go：`opencodeGoUsage({ key })`（唯讀、不耗額度）。
+- **為何另立 `OPENCODE_GO_KEYS`、不沿用 `OPENCODE_KEYS`**：Go 訂閱綁工作區。本機 `OPENCODE_KEYS` 內兩把，用量端點第 1 把 200（已訂閱）、第 2 把 403（`EntitlementError: OpenCode Go subscription required.`）；未訂閱的金鑰打 Go 模型（連免費期的 `beam-free` 也一樣；該條已於 2026-12-02 自目錄移除）要 77 秒才以 `An active OpenCode Go subscription is required to use Go models.` 失敗（1 次實測）——沿用會讓全取遞補對每把未訂閱的金鑰空耗約 77 秒。查某把金鑰是否已訂閱 Go：`opencodeGoUsage({ key })`（唯讀、不耗額度）。
 - **隱私**：Go 繼承工作區 Settings › Privacy。預設擋「以請求資料訓練的付費端點」且地區限歐美：DeepSeek 須選 Global；Muse／Iceman Contributor 須開 train-on-data 開關，否則回 `This Go model requires Global regions…`／`This Go model trains on request data…`（提出端自述，本機未重現）。**iceman 與 muse 會以你的提示詞與回應訓練模型，敏感內容勿走。**
 - **沒有 REST 類 Go 條目**：Go 基底必帶穩定的 `x-opencode-session`（缺則 400 `MissingSessionID`），官方明示 Go 給 OpenCode 與同類 coding agent 用；一般 REST 呼叫是否被允許官方未載，故只收走官方 CLI 的條目。
 - **遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**：`dispatchAiFallback` 於選到 `ocgo:` 條目之某把金鑰前先查 `opencodeGoUsage`，任一視窗 `percent ≥ 95` 即略過、不派（見下「OpenCode Go 用量冷卻」）。這是「到頂前即停」，不倚賴 Go 額度到頂時 `opencode run` 的行為——該行為於 2026-11-16 由使用端實測（週視窗到頂後 `run` 同樣不結束，`dispatchOpencode` 讀到錯誤列即終止並回 `errorType: 'quota'`＋`limitScope: 'key'`，見第 75 條；其他視窗到頂之字樣仍未見），用量查詢另有快取（`cacheMs`，預設 60 秒）且查詢失敗一律不擋，故呼叫端仍宜以 `timeoutMs` 封頂。`percent` 是各視窗的整數百分比，端點不給金額、不分模型，「某模型還剩幾次」須自行依官方各模型月額換算。
-- 其餘 27 個 Go 模型（2026-12-01 型錄；對話類 21 個如 kimi、grok、gpt-6-luna、claude-haiku-5-5、gemini-4-argon、hy4、hy4-flash、step-5、qwen4-max、longcat-2.5，另決策類 3 個與嵌入類 3 個）未收：付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成（2026-11-30 型錄時亦為 27 個，其中 kimi-k2.7-code、step-5-preview 已下架；2026-11-10 型錄時為 22 個，其中 glm-5.2、longcat-2.0、longcat-2.5-free 已下架）；各模型的官方月額表（未實測，依官方表）與型錄漂移紀錄見 `src/providers.mjs` 檔頭【OpenCode Go】段；需要時以 `resolveCatalogue` 的 `extraProviders` 自帶條目，形狀比照上列（`kind: 'opencode'`、`provider: 'opencode-go'`、`model: 'opencode-go/<id>'`、`envVar: 'OPENCODE_GO_KEYS'`、`config: { permission: { edit: 'deny', bash: 'ask' } }`）。
+- 其餘 28 個 Go 模型（2026-12-02 型錄；對話類 22 個如 kimi、grok、gpt-6-luna、claude-haiku-5-5、gemini-4-argon、hy4、hy4-flash、step-5、qwen4-max、longcat-2.5、beam-contributor，另決策類 3 個與嵌入類 3 個）未收：付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成；`beam-contributor` 為 2026-12-01 新出現（型錄單價 0、`go.monthly_usage` 為 null，與 `iceman-contributor-free` 同形，但 id 不帶 free、會訓練、限地區），須以已訂閱之金鑰實測才能判定費用型態與可用性（2026-12-01 型錄時為 27 個，2026-11-30 型錄時亦為 27 個，其中 kimi-k2.7-code、step-5-preview 已下架；2026-11-10 型錄時為 22 個，其中 glm-5.2、longcat-2.0、longcat-2.5-free 已下架）；各模型的官方月額表（未實測，依官方表）與型錄漂移紀錄見 `src/providers.mjs` 檔頭【OpenCode Go】段；需要時以 `resolveCatalogue` 的 `extraProviders` 自帶條目，形狀比照上列（`kind: 'opencode'`、`provider: 'opencode-go'`、`model: 'opencode-go/<id>'`、`envVar: 'OPENCODE_GO_KEYS'`、`config: { permission: { edit: 'deny', bash: 'ask' } }`）。
 
 **推理模型長提示詞回空字串／被截斷（opencode 單次輸出上限，2026-11-04 起，Gitea #78）**：
 
@@ -1240,7 +1242,7 @@ else {
 - **根因**：opencode CLI 端的單次輸出上限預設 32000 token（reasoning＋output 合計，`max_tokens ＝ min(型錄 limit.output, OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX 或 32000)`）；**不是閘道限制，也不是型錄 `limit.output`**。檔位越高、提示詞越長，reasoning 越容易把額度吃光、正文一個字都出不來。
 - **診斷**（預設格式下回應為何結束不可見，只有 session 紀錄看得到）：`opencode session list --format json` 取 sessionID（依時間，含 title／directory），再 `opencode export <sessionID>` 看 assistant 訊息之 `finish` 與 `tokens`——`finish: "length"` 且 `reasoning ＋ output` 等於上限即中。或直接用 `detectTruncation: true`（`ocgo:` 條目已開），截斷會以 `errorType: 'incomplete'`、`tokens` 回報。
 - **處置**：①本套件已預設把上限調為 128000（`outputTokenMax`，見 Options 表）；②要更大／更小以 `outputTokenMax` 或環境變數 `OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX` 設定（opt 優先於環境）；③`timeoutMs` 須給足（調高後長推理真的會跑完：3 萬字元＋high 實測 glm 382 秒、deepseek 511 秒）；④**不要**以加大 `timeoutMs` 解截斷（回應早已結束）、**不要**重試同一請求（確定性），遞補到下一個條目即可（`dispatchAiFallback` 對 `truncated` 結果預設如此）；⑤降檔位（`--variant low`）會犧牲思考強度，與「一律 high」原則衝突，僅在調高上限後實測仍不可用的模型才逐條考慮。
-- **未查證**：其餘 `ocgo:` 模型（minimax／qwen／mimo／muse／beam）於 128000 之接受度與耗時、`oc:` 免費池調高後之行為皆未實測；上列秒數與 token 量級只代表 2026-11-04 該合成提示詞。
+- **未查證**：其餘 `ocgo:` 模型（minimax／qwen／mimo／muse）於 128000 之接受度與耗時、`oc:` 免費池調高後之行為皆未實測；上列秒數與 token 量級只代表 2026-11-04 該合成提示詞。
 
 **配套工具**（皆為選用，深層引入或由聚合物件取用）：
 

@@ -71,7 +71,7 @@ describe('providers.mjs檔頭【輸出上限與截斷診斷】段', function() {
 
     it('仍未查證: 其餘ocgo模型未實測、oc:免費池未實測、content_filter不呈現為step_finish; 不得抄提案原稱之「閘道單次輸出上限」', function() {
         let r = [
-            diag.includes('其餘ocgo:模型(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor、beam-free)於128000上限之接受度與耗時未實測'),
+            diag.includes('其餘ocgo:模型(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)於128000上限之接受度與耗時未實測'), //2026-12-02 dai807: beam-free已下架, 自清單移除
             diag.includes('oc:免費池條目調高上限後之行為未實測'),
             diag.includes('content_filter: opencode不以step_finish呈現而是error事件＋離開碼1'),
             diag.includes('issue #78原稱「32,000是閘道限制(或CLI端, 未查證)」, 實測為CLI端預設'),

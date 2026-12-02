@@ -14,18 +14,7 @@
 
 > 2026-11-24 再整理(檔約 54KB,超過約 30KB 門檻;tdai4b):2026-11-13～11-21 之 Poolside 下架(dl583)、可讀性探針與金鑰型 opt 收嚴(dai492i2)、訂閱 `opencode-go` 到頂(wda158)、免費池用盡／免費層 429(wda156)、`timeoutMs` 判定單一來源與 Hydrogen 條目(da-hy)、連網守門紅燈(wda530)共六節,已逐字抽出至 `experience_20261124.md`;2026-11-19～11-23 之 tdai1、tdai1b、wsemi 1.9.69(dai492i)、tdai2、tdai2b 共五節,已逐字抽出至 `experience_20261124b.md`(節號與標題不變,只搬移,不刪內容).主檔留 tdai3 以後各節;需要久遠經驗時再調閱.
 
-## 2026-11-24 tdai3:免費池重新盤點與 agy 真防寫(排程第 341、445 項;帳本 `rulebook_opencodefree.md` R-OCFREE-2⑦、`rulebook_agyreadonly.md` R-AGY-5)
-
-- **有限度外部呼叫之作法(opencode 免費模型 ≤ 30、agy ≤ 15 次)**:先備好「證據檔＋次數守門」再呼叫——`./tmp/tdai3/lib.mjs` 之 `guard(svc)` 於每次呼叫前讀證據 JSONL 計次、達上限即拋錯,`record()` 追加一行(模型、目的、結果、耗時、檔案是否落地);所有呼叫一律經本套件之 `dispatchOpencode`／`dispatchAntigravity`(生產路徑,附帶 `--print-logs` 額度偵測與 `denied` 判別)而非手組命令列;目錄查詢與官方文件 GET 不計次但以 `counted:false` 備註.額度字樣(`quota`／`rate-limit`、agy 之 `RESOURCE_EXHAUSTED`)出現即以離開碼 3 停.失敗之呼叫(agy 第 1 次因 OAuth 刷新網路逾時)照算次數.
-- **先讀官方 Privacy 再決定能送什麼**:`tidepool-alpha-free` 之 CLI 四項實測送完後才讀到官方〈Zen〉Privacy 載明「collected data is retained and used to improve the model」(iceman 同),已無法補救(所送皆為無害固定提示詞,但違反「訓練類只送回覆」之界線精神).**下次順序:查目錄 → 讀官方 Privacy／Free models 段(`curl -sL https://opencode.ai/docs/zen/` 以 `html2txt` 去標籤後 Grep 模型名) → 才決定每個候選可送之提示詞範圍**.官方文字:hy4 為零保留不訓練;beam 保留 30 天不訓練;deepseek 零保留不訓練;其餘 stealth／NVIDIA 試用者皆為「改進模型」類.
-- **脈絡長度校準:字元／token 比隨文字而異**:本輪偽隨機英文常用字句 120 萬字元 → 伺服器回報 278235 token(扣系統提示約 3.5 萬 ≈ 4.9 字元/token);先前 OpenCode Go 實測偽隨機句約 2.96、舊測資約 2.2.**不可沿用舊比值**,先以約 1/4 上限之小尺寸呼叫校準再換算目標;`--format json` 之 `step_finish.part.tokens.total` 為伺服器回報之總 token(含系統提示).450 萬字元 → 950292(型錄上限 1048576 之 90.6%),一次命中、未需第二次修正.覆寫 `limit{context:1048576, output:8000}` 並 `outputTokenMax` 8000 令本機不先壓縮.
-- **新版 opencode 寫檔金絲雀之形狀**:1.0.109 起 `ask` 被自動拒絕回 `errorType 'denied'`(`ok:false`、stdout 空),不再是舊條目註解之「回空字串而 `ok:true`」;新條目註解與測試依新形狀記(舊條目註解未改,屬歷史實測).
-- **agy 權限引擎(官方〈Agent permissions〉頁)**:`write_file`、工作區內 `command`(終端機沙箱內)預設為「Ask(工作區內自動允許)」,headless 下 Ask 一律自動拒絕——故 `skipPermissions:false` 只擋**工作區外**;deny 優先於 ask／allow、任何模式皆擋(含 `--dangerously-skip-permissions`,實測);**只 deny `write_file` 不夠**,模型改走 shell 繞過(實測 70s 落地),`command(*)` 缺一不可.`--settings` 接內聯 JSON(本次工作階段限定、不存檔),Node `spawn` 於 Windows 傳含雙引號之 JSON 實測無須額外跳脫.被擋時模型回說明文字、`ok:true`、stdout 非空(與工作區外自動拒絕之空輸出不同)——判被擋用「檔案是否落地」.`--mode plan` 只在提示詞前加 `/plan`,不是防線.
-- **agy 登入權杖過期之診斷**:第 1 次呼叫回「Authentication required … Waiting for authentication (timeout 60s)」,`~/.gemini/antigravity-cli/cli.log` 見 `keyringAuth: loaded token … expired=true` 與 `token refresh failed due to network error: Post "https://oauth2.googleapis.com/token": dial tcp … connectex`(瞬時網路逾時,非需重新登入);數十秒後(期間 `quota-agy` 之 `/usage` 成功)重試即成.遇此訊息先看 `cli.log` 是否為網路刷新逾時,不要當成須互動登入.
-- **OS 層唯讀工作區之實驗**:`icacls <夾> /deny "<使用者>:(OI)(CI)(WD,AD,DC)"` 令本使用者無法新增／寫入／刪除,`icacls <夾> /remove:d <使用者>` 還原;**重建夾具(`rmSync`)前必先還原 ACL**,否則刪除失敗;腳本內以 `writeFileSync` 自測拒絕(`EPERM`)/還原後成功.
-- **任務書版號與實況不符**:任務書稱「完成後發布 1.0.111」,但 `npm view w-dispatch-ai time` 顯示 1.0.111 已於 2026-11-23 21:10(+8)發布、`package.json` 亦為 1.0.111;README「未發布」標題依 `unit-readmeVersions` 之提示規則須寫大於 `package.json` 版號者,故寫「預計 1.0.112」並請主控裁示.派工前以 `npm view <pkg> time` 核對最新版號.
-- **新增內建條目前先 Grep 條數字面**:條數 35 散落於 `unit-providersOpencodeFreeEntries`、`unit-providersOpencodeGoDocs`(README／`resolveProviders` JSDoc 字面)、`unit-providersOpencodeGoEntries`、`unit-patchCatalogueConfig`(`[35, []]` 形狀,`\b35\b` 才抓得到)與 README 量級感受(35／27／175／135／8.75／6.75);另有結構斷言釘條目鍵集合(`unit-agyFailShapes` 之 `Object.keys(...)`):改條目欄位前先搜.
-- **守門攔截**:`echo … >` 寫自測檔被 `bash-write` 擋、`sed -i` 被擋——改把自測寫進 `.mjs` 內、以 Edit `replace_all` 取代 `sed -i`.
+> 2026-12-02 再整理(檔約 32KB,超過約 30KB 門檻;dai807):2026-11-24 tdai3(免費池重新盤點與 agy 真防寫)一節已抽出至 `experience_20261202.md`(逐字搬移,節號與標題不變);需要時再調閱.
 
 ## 2026-11-24 tdai4:全庫遮罩改用 wsemi 共用遮罩、字樣 `***`(排程第 625 項,第 486 項之使用端;帳本 `rulebook_redact.md` R-REDACT-1～2)
 
@@ -102,3 +91,13 @@
 - **以「下一段標題字樣」為切段終點之文字守門**:`unit-providersOpencodeGoDocs` 以「【zen免費模型清單」為 Go 段終點;在 Go 段內寫了引用該段之「見檔頭【zen免費模型清單…】段」,Go 段被提前截斷而 3 案假紅.引用他段時不寫其【】標題原字樣.
 - **移除條目時,除 id 與條數外另搜「依條目序列推得之期望陣列」**:以 id、條數(10／43)Grep 改完後,受影響檔首跑仍紅 1 案——逐條檔位之期望陣列(`['high', …, null, 'high']`)不含 id 與條數字樣.移除前以被移除條目之欄位值(如其檔位)在其鄰近陣列中定位.
 - **變異之鏡像根要含 `sgud/`**:有測試讀 `sgud/state/state.md`(da762b 補測案),鏡像只複製 `src`／`test`／README 時基準即 1 案假紅;基準未全綠前不判讀變異結果.
+
+## 2026-12-02 dai807:beam-free 兩條目(Console 與 Go 路徑)因上游下架移除(帳本 R-OCGO-1⑩、R-OCGO-3⑩、R-OCFREE-2)
+
+- **同一模型常在兩條路徑各有一條**:`beam-free` 既是 `oc:opencode/`(Console 免費池)又是 `ocgo:opencode-go/`(Go 免費期),連網守門兩個同時紅;下架時兩條一併處理,並分別查 Console 型錄(`/zen/v1/models`)、Go 型錄、`opencode models --refresh` 三處(上一輪 dai799 只動 Go 路徑,順查 Console 時是該 id 仍在).
+- **「新見之同家族不同 id」要用腳本比對上一輪未收清單才看得到**:以當日型錄逐 id 對「已收（目錄）」與「上輪未收清單」,新增者只有 `beam-contributor`;任務書稱其「付費款」,型錄欄位卻是單價 0、`monthly_usage` 為 null、id 不帶 free——任務書之事實與型錄欄位不符時,以型錄欄位為準、如實寫入報告與待裁示,不照任務書之說法寫入帳本.
+- **盤點「範例」與「釘住文字」要分開搜**:除 `providers.mjs` 與條數外,範例(README、`g.mjs`、四個 JSDoc 範例)指向已下架之 id 也要換,並以掃描式測試守住(只掃「呼叫對象」寫法:`model: '…'`、`pick: […]`、`id: '…'`、物件鍵;歷史／實測／變更紀錄之字樣不在內),掃描器附四種寫法之樣本自證;其餘 `beam-free` 字樣(假 CLI 之夾具、日誌樣本、變更紀錄)是歷史或假資料,不動.
+- **以「兩份文字釘死」之守門測試多(本輪牽動 9 個測試檔)**:改動前先 Grep 測試目錄中被改之物(`beam`、條數 41／33／8、`以下8條為`、`未收之其餘27個`、`②8條`),逐檔列出再改;條數案之標題含條數字樣亦須同步(否則標題與斷言不一致).
+- **鏡像目錄(修前紅／另一配置)用 robocopy 的兩個陷阱**:`/XD dist` 會連 `node_modules/**/dist` 一起排除(mocha 報找不到 `glob/dist/…`);`/E` 會把被忽略之 `.env` 一併複製(須立即刪除並改以 `/XF .env`).`git archive HEAD` 取修前版疊於鏡像,換行與工作樹不同(`providers.mjs` 為 CRLF)對只比對單行字樣之測試無影響.
+- **帳本檔逼近 30KB 時,新增之紀錄直接寫進拆出之檔**:`rulebook_opencodego.md` 增補後 31.4KB,把整段 da762c 對應測試明細逐字搬至 `rulebook_opencodego_drift.md` 後回到 30.4KB;主檔之現行收錄範圍改寫、舊範圍逐字搬走.state 檔另開 `state_dai807.md`(per-round,承 tdai 先例),`state.md` 只加一列索引,免推過 30KB.
+- **未驗之事實要寫進條目註解與報告**:R-OCFREE-2① 之下架需兩條件(清單消失＋依條目呼叫約 2s 失敗),任務書禁呼叫模型時只滿足第一條,依任務書移除但在檔頭、帳本、README、報告四處明寫「呼叫條件未驗」,不寫成兩條件皆成立.

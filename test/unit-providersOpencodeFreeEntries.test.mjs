@@ -33,8 +33,8 @@ describe('providers之opencode免費條目增刪(2026-10-30)', function() {
     })
 
     it('以下架之id做pick者落入missing(不靜默忽略), 且不進providers', function() {
-        let r = resolveProviders(providers, { env: {}, pick: [...REMOVED, 'oc:opencode/beam-free'] })
-        assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id)], [REMOVED, ['oc:opencode/beam-free']])
+        let r = resolveProviders(providers, { env: {}, pick: [...REMOVED, 'oc:opencode/deepseek-v4.1-flash-free'] }) //2026-12-02 dai807: 在場對照由beam-free(已下架)改為deepseek-v4.1-flash-free
+        assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id)], [REMOVED, ['oc:opencode/deepseek-v4.1-flash-free']])
     })
 
     it('flint-40b-free條目: 欄位比照其餘oc:opencode免費條目(匿名useStoredAuth:false、無envVar、唯讀鎖edit:deny＋bash:ask、有high檔位故帶--variant high)', function() {
@@ -54,12 +54,11 @@ describe('providers之opencode免費條目增刪(2026-10-30)', function() {
         )
     })
 
-    it('oc:opencode/*條目之順序: 下架三條(2026-10-30)與glm-5.3-flash-free(2026-11-18)移除、flint置於deepseek之後(原glm之後)與nemotron兩條之前, 2026-11-24新增之hy4-flash-free置於deepseek之後、flint之前, 2026-11-30新增之iceman-free與seaglass-alpha-free殿後(nemotron兩條之後), 其餘相對順序不變', function() {
+    it('oc:opencode/*條目之順序: 下架三條(2026-10-30)與glm-5.3-flash-free(2026-11-18)與beam-free(2026-12-02)移除、flint置於deepseek之後(原glm之後)與nemotron兩條之前, 2026-11-24新增之hy4-flash-free置於deepseek之後、flint之前, 2026-11-30新增之iceman-free與seaglass-alpha-free殿後(nemotron兩條之後), 其餘相對順序不變', function() {
         let r = providers.filter((p) => p.id.startsWith('oc:opencode/')).map((p) => p.id)
         let rr = [
             'oc:opencode/big-pickle',
             'oc:opencode/mimo-v2.6-flash-free',
-            'oc:opencode/beam-free',
             'oc:opencode/deepseek-v4.1-flash-free',
             'oc:opencode/hy4-flash-free',
             'oc:opencode/flint-40b-free',
@@ -109,8 +108,9 @@ describe('providers之opencode免費條目裁定(2026-11-03)', function() {
         //2026-11-30 da762新增oc:opencode/iceman-free與oc:opencode/seaglass-alpha-free(使用者明示收錄, R-OCFREE-2⑧, 見下方describe)而為38(其餘條目零增刪);
         //同日da762b(主控裁示第5項)新增codex:gpt-6.2-sol、agy:gemini-4-neon-high、agy:gemini-4-carbon-high而為41(見unit-providersCodexAgyNewEntries; 其餘條目零增刪);
         //同日da762c新增ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free而為43(見unit-providersOpencodeGoNewFree; oc:／zen:條目零增刪);
-        //2026-12-01 dai799該兩條ocgo:因上游下架(官方Go型錄不列)移除而為41(oc:／zen:條目零增刪, oc:opencode/hy4-flash-free仍在)
-        assert.strict.deepEqual(r, [false, false, 41])
+        //2026-12-01 dai799該兩條ocgo:因上游下架(官方Go型錄不列)移除而為41(oc:／zen:條目零增刪, oc:opencode/hy4-flash-free仍在);
+        //2026-12-02 dai807移除oc:opencode/beam-free與ocgo:opencode-go/beam-free(兩條皆因上游下架, 見unit-providersBeamFreeRemoved)而為39
+        assert.strict.deepEqual(r, [false, false, 39])
     })
 
 })
@@ -136,21 +136,20 @@ describe('providers之opencode免費條目下架: glm-5.3-flash-free(2026-11-18)
     })
 
     it('以下架之id做pick者落入missing(不靜默忽略)且不進providers; 以patch指名此id者靜默無作用(不拋錯、不新增條目)', function() {
-        let r1 = resolveProviders(providers, { env: {}, pick: [ID, 'oc:opencode/beam-free'] })
+        let r1 = resolveProviders(providers, { env: {}, pick: [ID, 'oc:opencode/deepseek-v4.1-flash-free'] }) //2026-12-02 dai807: 在場對照改為deepseek-v4.1-flash-free(beam-free已下架)
         let r2 = resolveProviders(providers, { env: {}, patch: { [ID]: { timeoutMs: 1234 } } })
         let r3 = resolveProviders(providers, { env: {} })
         assert.strict.deepEqual(
             [r1.missing, r1.providers.map((p) => p.id), r2.providers.map((p) => p.id).includes(ID), r2.providers.length === r3.providers.length],
-            [[ID], ['oc:opencode/beam-free'], false, true],
+            [[ID], ['oc:opencode/deepseek-v4.1-flash-free'], false, true],
         )
     })
 
-    it('oc:opencode/*於glm下架後為7條(下架前8條; 2026-11-24新增hy4-flash-free後為8條; 2026-11-30新增iceman-free與seaglass-alpha-free後為10條), 依序為`opencode models opencode --refresh`清單內仍在之7個加hy4、iceman、seaglass(其餘條目零增刪)', function() {
+    it('oc:opencode/*於glm下架後為7條(下架前8條; 2026-11-24新增hy4-flash-free後為8條; 2026-11-30新增iceman-free與seaglass-alpha-free後為10條; 2026-12-02 dai807移除beam-free後為9條), 依序為`opencode models opencode --refresh`清單內仍在者(2026-12-02: 不含beam-free)加hy4、iceman、seaglass(其餘條目零增刪)', function() {
         let ocs = providers.filter((p) => p.id.startsWith('oc:opencode/')).map((p) => p.model)
         assert.strict.deepEqual(ocs, [
             'opencode/big-pickle',
             'opencode/mimo-v2.6-flash-free',
-            'opencode/beam-free',
             'opencode/deepseek-v4.1-flash-free',
             'opencode/hy4-flash-free',
             'opencode/flint-40b-free',
@@ -213,17 +212,17 @@ describe('providers之opencode免費條目收錄: hy4-flash-free(2026-11-24)', f
         })
     })
 
-    it('排序: 置於deepseek-v4.1-flash-free之後、flint-40b-free之前(官方載明零保留且不訓練者在前); 全取時為連續相鄰之10條(2026-11-24時8條, 2026-11-30殿後新增2條)', function() {
+    it('排序: 置於deepseek-v4.1-flash-free之後、flint-40b-free之前(官方載明零保留且不訓練者在前); 全取時為連續相鄰之9條(2026-11-24時8條, 2026-11-30殿後新增2條為10條, 2026-12-02 dai807移除beam-free為9條)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ID)
         let r = [i > 0 ? ids[i - 1] : null, ids[i + 1], providers.filter((p) => p.id.startsWith('oc:opencode/')).length]
-        assert.strict.deepEqual(r, ['oc:opencode/deepseek-v4.1-flash-free', 'oc:opencode/flint-40b-free', 10])
+        assert.strict.deepEqual(r, ['oc:opencode/deepseek-v4.1-flash-free', 'oc:opencode/flint-40b-free', 9])
     })
 
-    it('tidepool-alpha-free不在目錄(以id與model兩種鍵皆查無); 以其id做pick者落入missing(不靜默忽略); 內建條目共41條(iceman-free已於2026-11-30收錄; 同日da762b另增codex:gpt-6.2-sol與agy Neon、Carbon, da762c另增ocgo:兩條; 2026-12-01 dai799該ocgo:兩條因上游下架移除)', function() {
+    it('tidepool-alpha-free不在目錄(以id與model兩種鍵皆查無); 以其id做pick者落入missing(不靜默忽略); 內建條目共39條(iceman-free已於2026-11-30收錄; 同日da762b另增codex:gpt-6.2-sol與agy Neon、Carbon, da762c另增ocgo:兩條; 2026-12-01 dai799該ocgo:兩條因上游下架移除; 2026-12-02 dai807兩條beam-free因上游下架移除)', function() {
         let r1 = NOT_ADDED.map((id) => providers.some((p) => p.id === id || p.model === id.replace(/^oc:/, '') || p.model === id.replace(/^oc:opencode\//, '')))
         let r2 = resolveProviders(providers, { env: {}, pick: [...NOT_ADDED, ID] })
-        assert.strict.deepEqual([r1, r2.missing, r2.providers.map((p) => p.id), providers.length], [[false], NOT_ADDED, [ID], 41])
+        assert.strict.deepEqual([r1, r2.missing, r2.providers.map((p) => p.id), providers.length], [[false], NOT_ADDED, [ID], 39])
     })
 
     it('providers.mjs條目註解: 官方零保留與不訓練之原文、匿名CLI四項實測(簡答／推理題答對／read／寫檔金絲雀被擋)、REST 429與對照組、脈絡278235與950292答對(型錄上限之90.6%)、不覆寫limit、證據出處', function() {
@@ -316,12 +315,12 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
         })
     })
 
-    it('排序殿後: 兩條緊接nemotron-3.5-super-vl-free之後(先iceman後seaglass, 依Console清單次序), 其後即ocgo:條目; oc:opencode/*仍連續相鄰共10條', function() {
+    it('排序殿後: 兩條緊接nemotron-3.5-super-vl-free之後(先iceman後seaglass, 依Console清單次序), 其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ICE)
         let idx = providers.map((p, k) => (p.id.startsWith('oc:opencode/') ? k : -1)).filter((k) => k >= 0)
         let r = [ids[i - 1], ids[i + 1], ids[i + 2].startsWith('ocgo:'), idx.length, idx[idx.length - 1] - idx[0] + 1]
-        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', SEA, true, 10, 10])
+        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', SEA, true, 9, 9])
     })
 
     it('經resolveProviders以pick指名兩條: 皆展開(不需envVar)、missing為空; 全取時亦在providers內', function() {
@@ -334,7 +333,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
     it('providers.mjs條目註解: 官方Privacy原文(資料保留並用於改進模型)與勿送敏感內容、殿後之理由、實測與未測項、CLI目錄欄位、實測耗時; tidepool未收之註記', function() {
         let s = read('src/providers.mjs')
         let a = s.indexOf('//以下兩條2026-11-30新增(主控任務20261130113736之da762')
-        let b = s.indexOf('//══ 以下8條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條
+        let b = s.indexOf('//══ 以下7條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條
         let blk = a >= 0 && b > a ? s.slice(a, b) : ''
         let r = [
             blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('敏感內容、個人資料、專案程式碼勿走此兩條'),

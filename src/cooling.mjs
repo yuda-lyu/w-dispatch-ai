@@ -344,10 +344,10 @@ function readState(target, isStore) {
  * import { coolEntry } from './src/cooling.mjs'
  *
  * let state = { cursors: {}, cooling: {} }
- * console.log(coolEntry(state, 'oc:opencode/beam-free', { reason: 'quota', cooldownMs: 900000, now: 1000 }))
+ * console.log(coolEntry(state, 'oc:opencode/deepseek-v4.1-flash-free', { reason: 'quota', cooldownMs: 900000, now: 1000 }))
  * // => { at: 1000, n: 1, reason: 'quota', cooldownMs: 900000, until: 901000, renewed: false }
  *
- * console.log(coolEntry(state, 'oc:opencode/beam-free', { reason: 'quota', cooldownMs: 900000, now: 2000 }))
+ * console.log(coolEntry(state, 'oc:opencode/deepseek-v4.1-flash-free', { reason: 'quota', cooldownMs: 900000, now: 2000 }))
  * // => { at: 2000, n: 1, reason: 'quota', cooldownMs: 900000, until: 902000, renewed: true }
  *
  */
