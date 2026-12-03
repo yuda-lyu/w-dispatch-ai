@@ -171,7 +171,7 @@ function fromTopField(data, key, windowSeconds, scope) {
  * import getQuotaClaude from './src/quota/getQuotaClaude.mjs'
  *
  * let test = async () => {
- *     let r = await getQuotaClaude('firsemisphere2@gmail.com')
+ *     let r = await getQuotaClaude('user@example.com')
  *     console.log(r.ok, r.plan)
  *     // => true max
  *     console.log(r.windows[0].label, r.windows[0].usedPercent)

@@ -340,7 +340,7 @@ async function viaHttp(opt, codexHome, timeoutMs) {
  * import getQuotaCodex from './src/quota/getQuotaCodex.mjs'
  *
  * let test = async () => {
- *     let r = await getQuotaCodex('firsemisphere@gmail.com')
+ *     let r = await getQuotaCodex('user@example.com')
  *     console.log(r.ok, r.plan, r.source)
  *     // => true plus codex-app-server
  *     console.log(r.windows[0].label, r.windows[0].usedPercent)

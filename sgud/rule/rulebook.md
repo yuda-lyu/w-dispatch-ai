@@ -36,5 +36,6 @@
 | CLI 重試改用 wsemi `execCli` 之重試接縫、主動樹殺改用 wsemi `execProcessKillPid`(排程第 837 項,2026-12-03 da837;wsemi 1.9.95) | `sgud/rule/rulebook_retryseam.md` | R-RETRYSEAM-1～2 | 無驗證路徑(有期限或 `stopRetryIf`)與有驗證無期限而給 `stopRetryIf` 之路徑,非驗證失敗之重試交 `execCli` 自身之迴圈,以 `stopRetryIf`(截斷／重整後成功／命中／期限放不下)與 `beforeRetry`(重試逾時封頂)判定;`done.reason` 之 `'stopped'` 對應回 `'exhausted'`;`stopRetryIf`／`beforeRetry` 不轉傳;有驗證且有期限者保留接管(三項無法等價);刪除事件重現與虛擬呼叫;`dispatchOpencode` 判中之樹殺改 `execProcessKillPid(...).catch`、刪 `killProcessTree.mjs` |
 | 日期處理用 wsemi 日期函數(排程第 846 項,2026-12-04) | `sgud/rule/rulebook_date.md` | R-DATE-1 | 曆法運算與「今日」字串用 wsemi(`nowDay2str`、`isday` 等)、不自寫;不 `import`／不宣告 `dayjs`;IANA 時區換算維持 `Intl`;盤點指令與站點全集、多時區測試 `unit-dateByWsemi` |
 | 測試衛生:全套不對外發請求、守門案不隨本機負載(排程第 846 項補輪,2026-12-04) | `sgud/rule/rulebook_testhyg.md` | R-TESTHYG-1～2 | 每個測試檔接 `netGuard()`;連網守門以 `WDA_ONLINE_TESTS=1` 開啟;起真實 CLI 之子行程另守;守門案注入時鐘／取樣或寫明前提後略過 |
+| 公開庫與發布包不含個人 email／帳號名(第 863 項,2026-12-04) | `sgud/rule/rulebook_privmail.md` | R-PRIVMAIL-1 | 範例與文件用保留網域示意值、行註解不寫帳號名、唯 `SECURITY.md` 聯絡方式 1 處保留、改 JSDoc 後重產 `docs/`;盤點測試 `unit-noPersonalEmail`(掃描器 `test/tools/personalEmailScanForTest.mjs`) |
 
 引用說明:程式碼註解與測試中之「帳本R-XXX-N」仍指上表對應檔內同編號之節.

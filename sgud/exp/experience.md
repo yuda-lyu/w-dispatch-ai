@@ -103,3 +103,9 @@
 - **批次在測試檔插入程式碼,不能以「最後一行 `import`」定位**:假 CLI 之原始碼字串樣板內也有行首 `import`,插進樣板後整批測試以「假 CLI 無輸出」失敗;只認檔首連續之匯入區(`test/tools/importHeaderForTest.mjs`).
 - **守門只管本行程**:真實 CLI 子行程之外連要另以記錄用代理量(`opencode run` 預設向 `models.opencode.ai` 取型錄).
 - **負載敏感以替身決定性重現**:預載模組改 `os.cpus`／慢 `tasklist`／假 CLI 延遲啟動,改前紅、改後綠,不對機器加壓.改前版若在守門中等待,行程要到等待上限(10 分鐘)才退出.
+
+## 2026-12-04 範例與註解不含個人 email(帳本 `rulebook_privmail.md` R-PRIVMAIL-1)
+
+- **本機實跑所得之帳號會被順手寫進 `@example` 與檔頭實測註解**,再由 `docs/` 與發布包帶出;只盤「@ 加郵件網域」抓不到單獨的帳號名,要另以改前版取出帳號名、對工作樹比對一次.
+- **重產 `docs/` 只跑 `script.txt` 之清空、jsdoc、rollup、複製 dist 四步**(其後之列會 commit、push、deploy,不可整檔執行);只改註解時 `dist/` 逐位不變,`docs/` 除目標行外只有各頁之產製時間戳.
+- **掃描夾具之 email 以字串相接組出**,否則測試檔自己被掃到.

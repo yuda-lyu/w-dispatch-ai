@@ -69,3 +69,5 @@
 | 2026-12-04 | 自有套件 | 提案:測試期間外連守門供各套件共用 | `test` 指令固定且不用 `.mocharc` 時,mocha 平行模式之根層鉤子只能逐檔接線;本套件之守門(攔 `net.Socket.prototype.connect`、違規使檔失敗、匯入區盤點)可收入測試工具類自有套件,免各套件各寫 | `test/tools/netGuardForTest.mjs`、`test/tools/importHeaderForTest.mjs`、`test/unit-netGuard.test.mjs` |
 | 2026-12-04 | 全域技能 | dispatch-opencode(或 role-coder-for-test 之外部 CLI 節) | `opencode run` 即使用本機自訂 provider 仍向 `models.opencode.ai` 取型錄;離線測試須設 `OPENCODE_DISABLE_MODELS_FETCH=1`、`OPENCODE_DISABLE_AUTOUPDATE=1` | opencode 1.19.6;記錄用代理:未設時每次 3 次 CONNECT,設後 0 次 |
 | 2026-12-04 | 全域技能 | role-coder-for-test §10(變異之判讀) | 建議明列「變異批次先跑未改之基準須全綠」:基準已有紅案時,每個變異都因同一案被判「殺死」而是假結果 | 本輪首批變異之基準紅 1 案(鏡像內路徑解析錯),14 項全顯示殺死,其中數項實由該案造成;修路徑重跑後逐項由目標案殺死 |
+| 2026-12-04 | 全域設定 | §14 公開庫限制(現只列 `sgud/` 不得含帳號資訊) | 建議擴及原始碼註解、JSDoc `@example`、`docs/` 與發布包:一律用保留網域示意值,不帶本機帳號／email(含單獨之帳號名);以本機帳號實跑寫範例者最易漏 | 本輪:三個查詢函數之 `@example` 與一段實測註解帶本機帳號,經 jsdoc 進 `docs/`,隨公開庫與發布包散布(帳本 R-PRIVMAIL-1) |
+| 2026-12-04 | 自有套件 | w-package-tools | 「公開庫不含個人 email」之盤點(@ 加常見郵件網域、解 HTML 實體與 `%40`、只回「檔:行」不回值)可抽為共用工具,供各公開套件之測試或建置步驟取用,免各自複寫 | 本套件 `test/tools/personalEmailScanForTest.mjs` |
