@@ -46,8 +46,10 @@ import { readAttemptHints, retryFits, capByHints, createCutTracker } from './att
 //   要完全一致須由本層逐次呼叫execCli(maxRetries 0)並複製其不重試判準——遞補層有期限時已由本層接管(見下【期限約束重試】), 無期限時仍為上述已知差異。
 //
 // 【期限約束重試(2026-11-11 da402／di402; 帳本R-COOL-4)】遞補層有期限(budgetMs)時經內部鍵attemptHints傳{ deadlineAt, minAttemptMs, entryTimeoutMs }(見attemptDeadline.mjs):
-//   ①本層接管重試: 交execCli之maxRetries為0, 由本層逐次呼叫並沿用execCli之不重試判準(以其觀察事件done之reason: 'spawn'／'enoent'／'code2'不重試, 'exhausted'可重試)
-//     與間隔公式(retryDelayMs×已嘗試次數, 上限15000ms)——修前無驗證路徑之重試在wsemi execCli內部而不看期限(探測P7: budgetMs 1500、牆鐘3327、3次請求), 本層接管而不擴充wsemi;
+//   ①非驗證失敗之重試受期限約束——修前無驗證路徑之重試在wsemi execCli內部而不看期限(探測P7: budgetMs 1500、牆鐘3327、3次請求):
+//     無驗證路徑經execCli之重試接縫(2026-12-03 da837起, 見下【重試接縫】; 原為本層逐次呼叫execCli〔maxRetries 0〕之接管迴圈);
+//     有驗證路徑本層接管: 交execCli之maxRetries為0, 由本層逐次呼叫並沿用execCli之不重試判準(以其觀察事件done之reason: 'spawn'／'enoent'／'code2'不重試, 'exhausted'可重試)
+//     與間隔公式(retryDelayMs×跨驗證輪次之累計嘗試次數, 上限15000ms), 每次重試前重新守門(不改用接縫之理由見【重試接縫】④);
 //   ②每次重試之逾時以期限封頂, 「剩餘 − 退避 < minAttemptMs」即不再重試(驗證重試亦同); 無驗證路徑之重試不重新守門(同修前execCli內部重試之已知限制);
 //   ③封頂之標記: 最後一次嘗試以逾時結束(TIMEOUT開頭或validate timed out)且其逾時由遞補層期限決定(< entryTimeoutMs, 且非呼叫端自給之spawnGate.deadlineAt早於遞補層期限所致——兩者取早後由誰決定即依誰判)、
 //     先前之重試沒有以足額逾時者, 結果加cutByDeadline與appliedTimeoutMs, 由遞補層裁定是否為budget-cut(見dispatchAiFallback檔頭【封頂逾時】)。
@@ -86,13 +88,28 @@ import { readAttemptHints, retryFits, capByHints, createCutTracker } from './att
 //   該次嘗試之stderr已見主要請求之免費池用盡／免費層429錯誤列並已樹狀終止子行程, 見opencodeLimit.mjs)。每次execCli結果出來後判定, 真即該次結果為最終結果:
 //   不再依maxRetries重試、不做暫時性重試、不驗證(子行程於終止前自行以0結束者亦不等驗證, 原樣回傳由轉接器改標為失敗——驗證可能永不落定, 外審terra #1)。
 //   呼叫端之maxRetries以castCountOr(iseint count, 與execCli判定相同)判定, 非有效次數(Infinity、'0x10'、超過4294967295等)視為0而不重試、不接管(外審terra #11; 2026-11-22 排程第446項: 驗證路徑之重試迴圈亦同, 修前Infinity使驗證近乎無限重試);
-//   暫時性重試輪之失敗不再接管重試(修前其為單獨一次execCli呼叫; 外審terra #12); stopRetryIf在場時暫時性錯誤之判定不看stderr之日誌列(外審terra #13)。wsemi之execCli內部重試無法中途喊停(被終止之子行程離開碼為1, 屬其可重試者),
-//   故給了stopRetryIf且maxRetries>0時, 本層接管非驗證失敗之重試(交execCli之maxRetries為0, 沿用其不重試判準與間隔公式, 同【期限約束重試】之接管):
-//   無驗證路徑沿用接管迴圈(觀察事件序列與execCli自身之重試迴圈相同; 無期限時各次重試沿用首次之逾時、不重新守門, 同execCli內部重試);
-//   有驗證路徑之非驗證失敗重試於迴圈內進行; 無期限(僅因stopRetryIf而接管, stopOnly)時逐項比照修前之execCli內部重試: 以「一次execCli呼叫」為虛擬呼叫,
-//   虛擬呼叫內先用完maxRetries才考慮暫時性重試(修前順序; 有期限者沿既有之「暫時性重試先、接管重試後」)、間隔以虛擬呼叫內之次數計、不重新守門、
-//   觀察事件序列相同(attempt之n累計、重試前補發retry、虛擬呼叫結束時補發單一done)——2026-11-15外審agy-hydrogen #5／#6指出初版之順序與事件序列異於修前, 已改。
-//   maxRetries為0(預設)或未給stopRetryIf者與修前逐位元相同; 未命中之一般失敗在無期限時亦與修前相同(以上述比照)。回調拋錯視為否。
+//   暫時性重試輪之失敗不再重試(修前其為單獨一次execCli呼叫; 外審terra #12); stopRetryIf在場時暫時性錯誤之判定不看stderr之日誌列(外審terra #13)。
+//   給了stopRetryIf且maxRetries>0時, 非驗證失敗之重試經execCli之重試接縫判停(見下【重試接縫】; wsemi 1.9.94以前之execCli內部重試無法中途喊停〔被終止之子行程離開碼為1, 屬其可重試者〕,
+//   2026-11-15至2026-12-02由本層接管〔交execCli之maxRetries為0、逐次呼叫並重現其觀察事件〕): 無驗證路徑之各次重試沿用首次之逾時、不重新守門(同execCli內部重試);
+//   有驗證路徑無期限時以一次execCli呼叫(maxRetries之剩餘次數)先用完非驗證失敗之重試, 之後才考慮暫時性重試(修前順序; 有期限者沿既有之「暫時性重試先、接管重試後」)、
+//   間隔以該次呼叫內之次數計、不重新守門——即修前之execCli內部重試(2026-11-15外審agy-hydrogen #5／#6所要求之順序與事件序列, 由execCli原生提供)。
+//   maxRetries為0(預設)或未給stopRetryIf者與修前逐位元相同。回調為同步判定: 拋錯、回傳Promise或非true皆視為否。
+//
+// 【重試接縫(2026-12-03 da837; wsemi 1.9.95之execCli之opt.stopRetryIf／opt.beforeRetry; 對照表: wsemi第835項報告〈w-dispatch-ai改用對照〉)】
+//   ①何時用: 無驗證路徑且maxRetries>0且(遞補層有期限或給了stopRetryIf); 有驗證路徑無期限而給了stopRetryIf時之每次execCli呼叫(暫時性重試輪除外)。其餘路徑不帶接縫, 與修前逐位元相同。
+//   ②stopRetryIf(execCli於某次嘗試失敗而將重試時、retry事件與等待之前呼叫): 對該次結果套shape(重整與截斷裁定), 截斷(incomplete)、重整後為成功、本層stopRetryIf命中、
+//     或「剩餘 − 退避(info.delayMs) < minAttemptMs」(有期限時)即中止, 以該次結果為最終結果; 同時記該次之逾時與結果供封頂標記(首次之callerBound沿用守門, 重試輪為false);
+//     中止之該次已套過shape, 結束後沿用(reshapeResult每次嘗試只套一次, 同修前之接管)。
+//     本層自用鍵之可觀察差異(對呼叫端之結果與事件無影響; 外審neon #4): stopRetryIf與reshapeResult收到之結果其attempts為execCli至今之累計(修前接管各次為1; 使用端皆不讀此欄);
+//     未經接縫中止之最後一次嘗試, 其done事件先於reshapeResult(修前接管為後; 同非接縫路徑之既有順序); 接縫之間隔以本層判定之retryDelayMs交execCli(同有驗證路徑),
+//     故呼叫端給了無效之retryDelayMs且debug為true時, execCli不再對原值印警告(修前接管交原值而印)。
+//   ③beforeRetry(僅有期限; 等待之後、啟動之前): 回{ timeoutMs: 以期限封頂之逾時(capByHints) }, 不重新守門(同execCli內部重試)。
+//   ④保留之接管(有驗證且有期限; 對照表12b): 不改用接縫, 因三項無法由接縫等價取得——退避以跨驗證輪次之累計次數計(execCli以該次呼叫內之次數計, 接縫不能縮短其等待);
+//     修前每次重試為獨立之execCli呼叫, 呼叫端所見為每次attempt 1／done 1而無retry事件(改用接縫須在onTrace刪retry、重編attempt、補發done, 即本輪刪除之事件重現);
+//     「先判暫時性重試、後接管重試」之順序與每次重試前之守門(可中止回ABORTED)須以stopRetryIf中止後再由本層續跑——皆須重建原接管之機制, 故保留(逐位元相同)。
+//   ⑤觀察事件: 由execCli原生發出(attempt之n累計、重試前retry{ n, ms }、只一則done); 經接縫中止時execCli之done之reason為'stopped', 本層於onTrace包裝內對應回'exhausted'
+//     (修前之接管於同一情形, 其逐次呼叫〔maxRetries 0〕之done為'exhausted'), 呼叫端所見不變。
+//   ⑥呼叫端給之opt.stopRetryIf為本層自用鍵(同修前); opt.beforeRetry亦為本層自用鍵, 不轉傳execCli(wsemi 1.9.94無此鍵, 修前無作用; 轉傳則於非接縫路徑生效而改變重試, 呼叫端不得藉之干預)。
 //
 // 【失敗診斷與成功欄位(2026-11-08 da110, Gitea #110; 規則與實查見failureDiag.mjs檔頭)】本層於每個最終結果(withGate)統一補:
 //   ①失敗(errorType 'exec'或'timeout', 即非零離開、訊號結束、逾時)加errorDetail{ exitCode, stderrTail, stdoutTail? }, 且execCli原生error形狀(`Exit code N`、`Signal: X`、`TIMEOUT after Ns`)
@@ -390,9 +407,6 @@ async function runExecCli(exe, args, opt = {}) {
         let h = callHookSync(() => stopFn(r))
         return h.state === 'value' && h.value === true
     }
-    //takeover: 本層接管非驗證失敗之重試(遞補層有期限, 或給了stopRetryIf); 僅maxRetries>0時有差別
-    //(maxRetries於下方以iseint count判定; 無效者為0, 不接管、不重試——無期限之接管〔僅stopRetryIf所致〕與修前「交execCli自理」相同, 外審terra #11之Infinity近乎無限重試亦由同一判定一併消除)
-    let takeover = hints !== null || stopFn !== null
     //canTransient: stopRetryIf在場(本轉接器自動補--print-logs)時, stderr之日誌列不算暫時性錯誤之依據(同修前, 日誌原在日誌檔; 外審terra #13)
     let canTransient = (r) => trOn && !trUsed && isTransientFailure(r, trFastMs, stopFn !== null) && !isStop(r) && !stopNow() && budgetOk()
 
@@ -441,6 +455,45 @@ async function runExecCli(exe, args, opt = {}) {
         }
     }
 
+    //createSeam: 交execCli之重試接縫(見檔頭【重試接縫】); tmo0／cb0為首次嘗試之逾時與封頂標記之callerBound, track為是否記封頂標記(有驗證路徑之接縫無期限, 不記)
+    //回傳{ opt(併入execCli之設定), held(stopRetryIf中止時該次之shape結果, 未中止為null), noteLast(記最後一次嘗試; 已於stopRetryIf記過者不重記) }
+    let createSeam = (tmo0, cb0, track) => {
+        let curTmo = tmo0
+        let curCb = cb0
+        let held = null
+        let seamOpt = {
+            stopRetryIf: async (rf, info) => {
+                let s = await shape({ ...rf }) //rf為execCli之凍結複本, 以淺層副本交重整(同修前接管所見之可寫物件)
+                let r = s.fail !== null ? s.fail : s.r
+                if (track) {
+                    cut.note(curTmo, r, curCb)
+                }
+                //判停順序同修前之接管: 截斷、重整後為成功、stopRetryIf命中、期限內放不下「退避＋一次最低嘗試」
+                let stop = s.fail !== null || r.ok === true || isStop(r) || !retryFits(hints, get(info, 'delayMs', 0))
+                if (stop) {
+                    held = s
+                }
+                return stop
+            },
+        }
+        if (hints !== null) {
+            seamOpt.beforeRetry = () => {
+                curTmo = capByHints(timeoutMs, hints) //重試之逾時以遞補層期限封頂(於等待之後, 同修前接管之時點)
+                curCb = false
+                return { timeoutMs: curTmo }
+            }
+        }
+        return {
+            opt: seamOpt,
+            held: () => held,
+            noteLast: (r) => {
+                if (track && held === null) {
+                    cut.note(curTmo, r, curCb)
+                }
+            },
+        }
+    }
+
     let validator = buildValidator(get(opt, 'validate', null))
     let base = { ...opt, env: envValue, validate: undefined, timeoutMs }
     delete base.spawnGate
@@ -452,6 +505,7 @@ async function runExecCli(exe, args, opt = {}) {
     delete base.diagSecrets
     delete base.attemptHints
     delete base.stopRetryIf
+    delete base.beforeRetry //本層自用之重試接縫鍵(見檔頭【重試接縫】⑥), 呼叫端給的不轉傳execCli
 
     //maxRetries、retryDelayMs, 無效回退與execCli相同之預設(0、5000)
     //maxRetries為次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1; 與execCli自身之判定相同),
@@ -475,16 +529,8 @@ async function runExecCli(exe, args, opt = {}) {
     }
     let userTrace = get(base, 'onTrace', null)
 
-    //接管重試(無驗證路徑, 見檔頭【期限約束重試】)時, 呼叫端之觀察回調所見之事件序列與execCli自身之重試迴圈相同(外審terra F13):
-    //attempt之n為累計次數、重試前補發retry { n, ms }、各次之done暫存不轉、結束時以累計次數補發一則done
-    let traceTakeover = false
-    let traceBase = 0
-    let heldDone = null
-    let emitUser = (ev) => {
-        if (isfun(userTrace)) {
-            callHookSync(() => userTrace(Object.freeze(ev))) //補發之事件: 拋錯與回傳值皆忽略(同execCli之觀察回調契約)
-        }
-    }
+    //觀察回調: 擷取器於每次spawn重置、記下done之reason(有驗證且有期限之接管據以沿用execCli之不重試判準); 其餘事件原樣交呼叫端,
+    //唯經重試接縫中止時execCli之done之reason為'stopped', 對應回修前之'exhausted'(見檔頭【重試接縫】⑤)
     base.onTrace = (ev) => {
         let t = get(ev, 'type', '')
         if (t === 'spawn') {
@@ -496,12 +542,8 @@ async function runExecCli(exe, args, opt = {}) {
         if (!isfun(userTrace)) {
             return
         }
-        if (traceTakeover && t === 'attempt') {
-            return userTrace(Object.freeze({ ...ev, n: traceBase + get(ev, 'n', 1) }))
-        }
-        if (traceTakeover && t === 'done') {
-            heldDone = ev
-            return
+        if (t === 'done' && lastDone === 'stopped') {
+            return userTrace(Object.freeze({ ...ev, reason: 'exhausted' }))
         }
         return userTrace(ev)
     }
@@ -510,52 +552,21 @@ async function runExecCli(exe, args, opt = {}) {
         if (g0.aborted) {
             return getErrorResult('ABORTED', 'aborted')
         }
-        let s0 = null
-        let r0 = null
-        if (!takeover || maxRetries === 0) {
 
-            //無期限且無stopRetryIf(或不重試): 同修前, 非驗證之失敗與其重試由execCli自理
-            s0 = await shape(await execCli(exe, args, { ...base, timeoutMs: g0.tmo }))
-            r0 = s0.fail !== null ? s0.fail : s0.r
+        //無期限且無stopRetryIf(或不重試): 同修前, 非驗證之失敗與其重試由execCli自理;
+        //有期限(或給了stopRetryIf)且maxRetries>0: 經重試接縫(見檔頭【重試接縫】)——每次重試之逾時以期限封頂、「剩餘 − 退避 < minAttemptMs」即不再重試, stopRetryIf命中即停;
+        //重試不重新守門(同execCli內部重試之已知限制); 無期限時各次重試沿用首次之逾時
+        let seam = (hints !== null || stopFn !== null) && maxRetries > 0 ? createSeam(g0.tmo, g0.callerBound, true) : null
+        //接縫路徑之間隔以本層判定之retryDelayMs交execCli(同修前接管以此值計間隔; 呼叫端之值經原型鏈或getter取得者, 展開之base不含或與之不同, 外審neon #3; 同有驗證路徑)
+        let rRaw0 = await execCli(exe, args, { ...base, timeoutMs: g0.tmo, ...(seam !== null ? { ...seam.opt, retryDelayMs } : {}) })
+        let s0 = seam !== null && seam.held() !== null ? seam.held() : await shape(rRaw0)
+        let r0 = s0.fail !== null ? s0.fail : s0.r
+        if (seam === null) {
             cut.note(g0.tmo, r0, g0.callerBound)
         }
         else {
-
-            //有期限(或給了stopRetryIf)且maxRetries>0: 本層接管重試(execCli之maxRetries 0, 沿用其不重試判準與間隔公式), 每次重試之逾時以期限封頂、「剩餘 − 退避 < minAttemptMs」即不再重試;
-            //重試不重新守門(同修前execCli內部重試之已知限制); stopRetryIf命中即停(見檔頭【命中即不重試】); 無期限時各次重試沿用首次之逾時(同execCli內部重試)
-            let usedA = 0
-            let tmo = g0.tmo
-            let cb = g0.callerBound
-            traceTakeover = true
-            traceBase = 0
-            heldDone = null
-            for (;;) {
-                lastDone = null
-                s0 = await shape(await execCli(exe, args, { ...base, timeoutMs: tmo, maxRetries: 0 }))
-                r0 = s0.fail !== null ? s0.fail : s0.r
-                usedA += get(r0, 'attempts', 1)
-                traceBase = usedA
-                cut.note(tmo, r0, cb)
-                if (r0.ok === true || s0.fail !== null || lastDone !== 'exhausted' || usedA > maxRetries || isStop(r0)) {
-                    break
-                }
-                let d = Math.min(retryDelayMs * usedA, MAX_RETRY_DELAY_MS)
-                if (!retryFits(hints, d)) {
-                    break
-                }
-                emitUser({ type: 'retry', n: usedA + 1, ms: d })
-                await delay(d)
-                if (hints !== null) {
-                    tmo = capByHints(timeoutMs, hints)
-                    cb = false
-                }
-            }
-            traceTakeover = false
-            if (heldDone !== null) {
-                emitUser({ ...heldDone, n: usedA })
-                heldDone = null
-            }
-            r0 = { ...r0, attempts: usedA }
+            seam.noteLast(r0)
+            r0 = { ...r0, attempts: get(rRaw0, 'attempts', 1) } //attempts取execCli之累計(重整結果不保證帶此欄, 同修前之接管)
         }
 
         //暫時性錯誤: 等延遲、再過守門、單獨再跑一次(execCli之maxRetries 0; execCli自理之重試已用完), 結果之attempts為兩段之和
@@ -587,36 +598,13 @@ async function runExecCli(exe, args, opt = {}) {
 
     let used = 0 //計入maxRetries預算之嘗試次數(暫時性重試之嘗試不計入, 另記於trAtt)
     let trPending = false //下一輪為暫時性重試(單獨一次嘗試, 不佔預算)
-    let gi = null
-    let skipGate = false //下一輪為無期限之接管重試(僅stopRetryIf所致): 同execCli內部重試, 不重新守門、沿用本輪之守門結果
-    //stopOnly: 僅因stopRetryIf而接管(無期限)——須與修前「execCli內部重試」逐項相同: 一次execCli呼叫(虛擬呼叫)內先用完maxRetries才考慮暫時性重試、
-    //重試間隔以該虛擬呼叫內之次數計、不重新守門、觀察事件序列相同(attempt之n於虛擬呼叫內累計、重試前補發retry、虛擬呼叫結束時補發單一done; 同路徑A之traceTakeover)
-    let stopOnly = hints === null && stopFn !== null && maxRetries > 0
-    let vcN = 0 //本虛擬呼叫已嘗試次數(僅stopOnly)
-    let flushVc = () => {
-        if (!stopOnly) {
-            return
-        }
-        if (heldDone !== null) {
-            emitUser({ ...heldDone, n: vcN })
-            heldDone = null
-        }
-        vcN = 0
-    }
-    if (stopOnly) {
-        traceTakeover = true
-        heldDone = null
-    }
     for (;;) {
 
-        //守門(每次驗證重試前亦重新守門; execCli自理之非驗證失敗重試不在此列, 見cliSpawnGate.mjs檔頭)
-        if (!skipGate || gi === null) {
-            gi = await enterGate()
-            if (gi.aborted) {
-                return withGate({ ...getErrorResult('ABORTED', 'aborted'), attempts: used + trAtt })
-            }
+        //守門(每次驗證重試、暫時性重試與有期限之接管重試前皆重新守門; execCli呼叫內之非驗證失敗重試不在此列, 見cliSpawnGate.mjs檔頭)
+        let gi = await enterGate()
+        if (gi.aborted) {
+            return withGate({ ...getErrorResult('ABORTED', 'aborted'), attempts: used + trAtt })
         }
-        skipGate = false
         let tmo = trPending ? Math.min(gi.tmo, capByDeadline(gi.ed)) : gi.tmo //暫時性重試輪另以期限封頂(同路徑A)
         let cb = gi.callerBound || (trPending && hints !== null && gi.ed.callerBound) //暫時性重試輪之封頂不論守門是否運作皆含呼叫端期限, 標記同依取早後之來源(外審terra #03)
         if (hints !== null && (used > 0 || trPending)) {
@@ -627,15 +615,11 @@ async function runExecCli(exe, args, opt = {}) {
             }
         }
 
-        //子進程(本次至多maxRetries-used次重試, 由execCli自理非驗證之失敗與其重試; 暫時性重試輪只跑一次);
-        //有期限時本層接管非驗證失敗之重試(execCli之maxRetries 0, 沿用其不重試判準), 令每次重試皆受期限約束
+        //子進程: 無期限時本次至多maxRetries-used次重試由execCli自理非驗證之失敗與其重試(給了stopRetryIf者經重試接縫判停, 見檔頭【重試接縫】); 暫時性重試輪只跑一次;
+        //有期限時本層接管非驗證失敗之重試(execCli之maxRetries 0, 沿用其不重試判準), 令每次重試皆受期限約束(不改用接縫之理由見檔頭【重試接縫】④)
+        let seam = !trPending && hints === null && stopFn !== null ? createSeam(tmo, cb, false) : null
         lastDone = null
-        traceBase = vcN //stopOnly: attempt之n於虛擬呼叫內累計(traceTakeover僅stopOnly時為true)
-        let rRaw = await execCli(exe, args, { ...base, timeoutMs: tmo, maxRetries: (trPending || takeover) ? 0 : maxRetries - used, retryDelayMs })
-        if (stopOnly) {
-            vcN += get(rRaw, 'attempts', 1)
-        }
-        let wasTr = trPending //本輪為暫時性重試(修前為單獨一次execCli呼叫, 其失敗不再接管重試; 外審terra #12)
+        let rRaw = await execCli(exe, args, { ...base, timeoutMs: tmo, maxRetries: (trPending || hints !== null) ? 0 : maxRetries - used, retryDelayMs, ...(seam !== null ? seam.opt : {}) })
         if (trPending) {
             trAtt += get(rRaw, 'attempts', 1)
             trPending = false
@@ -643,23 +627,13 @@ async function runExecCli(exe, args, opt = {}) {
         else {
             used += get(rRaw, 'attempts', 1)
         }
-        let sh = await shape(rRaw)
+        let sh = seam !== null && seam.held() !== null ? seam.held() : await shape(rRaw)
         let r = sh.r
         if (!r.ok) {
             cut.note(tmo, r, cb)
 
-            //本層接管之非驗證失敗重試是否可行(execCli判準: 可重試、尚有次數; 且stopRetryIf未命中)
-            let tkAvail = takeover && !(stopOnly && wasTr) && sh.fail === null && lastDone === 'exhausted' && used <= maxRetries && !isStop(r)
-
-            //stopOnly: 同修前execCli內部重試——虛擬呼叫內先用完maxRetries(不重新守門、間隔以虛擬呼叫內次數計、補發retry事件), 之後才考慮暫時性重試
-            if (stopOnly && tkAvail) {
-                let d = Math.min(retryDelayMs * vcN, MAX_RETRY_DELAY_MS)
-                emitUser({ type: 'retry', n: vcN + 1, ms: d })
-                await delay(d)
-                skipGate = true
-                continue
-            }
-            flushVc()
+            //有期限時本層接管之非驗證失敗重試是否可行(execCli判準: 可重試、尚有次數; 且stopRetryIf未命中)
+            let tkAvail = hints !== null && sh.fail === null && lastDone === 'exhausted' && used <= maxRetries && !isStop(r)
 
             //暫時性錯誤: 等延遲後回迴圈頂(再過守門)單獨再跑一次; shouldStop於等待中成立則回原失敗
             if (sh.fail === null && canTransient(r)) {
@@ -674,8 +648,8 @@ async function runExecCli(exe, args, opt = {}) {
                 }
             }
 
-            //有期限時本層接管之非驗證失敗重試(既有, R-COOL-4): 「剩餘 − 退避 ≥ minAttemptMs」才重試, 回迴圈頂再過守門(stopOnly之接管已於上方處理)
-            if (hints !== null && tkAvail) {
+            //有期限時本層接管之非驗證失敗重試(既有, R-COOL-4): 「剩餘 − 退避 ≥ minAttemptMs」才重試, 回迴圈頂再過守門
+            if (tkAvail) {
                 let d = Math.min(retryDelayMs * used, MAX_RETRY_DELAY_MS)
                 if (retryFits(hints, d)) {
                     await delay(d)
@@ -684,7 +658,6 @@ async function runExecCli(exe, args, opt = {}) {
             }
             return withGate(cut.mark(attachErrorType({ ...r, attempts: used + trAtt })))
         }
-        flushVc() //成功(或截斷)即虛擬呼叫結束: 先補發done, 再截斷判定與驗證(同修前execCli於回傳前發done)
 
         //stopRetryIf命中而子行程於終止前自行以0結束: 即為最終結果, 不等驗證(驗證可能永不落定而耗滿逾時; 由轉接器改標為失敗, 外審terra #1)
         if (isStop(r)) {

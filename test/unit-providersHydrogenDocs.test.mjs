@@ -79,7 +79,8 @@ describe('agy:gemini-4-hydrogen-high條目註解與文件', function() {
             for (let f of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
                 let rel = `${dir}/${f.name}`
                 if (f.isDirectory()) {
-                    if (f.name !== 'node_modules' && f.name !== '_tmp' && f.name !== 'pics') {
+                    //test/tmp(假CLI之產物, 不入版控、不隨包)亦略過: 並行之他測試於其中建刪檔案, 掃描時列得到而讀時已刪即ENOENT(2026-12-03 da837全套偶發1次)
+                    if (f.name !== 'node_modules' && f.name !== '_tmp' && f.name !== 'tmp' && f.name !== 'pics') {
                         walk(rel)
                     }
                 }

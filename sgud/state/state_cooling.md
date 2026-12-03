@@ -32,6 +32,6 @@
 1. CA 階段(w-knowledge-capture):`reservedAiCallOf`、`captureCallMsOf` 多席、`callJson` 歸類、健康層只觀察、免費池經 `coolEntry`、評比分類;依賴本套件新版並同一發布窗(主控派工)。
 2. 額度閘等候以剩餘預算截斷時,用量查詢於背景續跑(結果照常快取;`subGateDecide` 可能於本次回傳後寫 state)——已知、未處理(設計之「用量查詢之逾時以剩餘預算封頂」以截斷等候實作,見修正報告需裁示)。
 3. ~~呼叫端自給之 `spawnGate.deadlineAt` 優先於遞補層期限~~:已處理(d417,兩者取早,R-COOL-5)。**待裁示**:同形之 `minAttemptMs`／`shouldStop` 仍物件優先(R-COOL-5 第 5 點:呼叫端自給 `shouldStop` 時遞補層之中止請求不中止守門等待;呼叫端較小之 `minAttemptMs` 令守門截止較遲),是否同改取嚴(`shouldStop` 以「或」合併、`minAttemptMs` 取較大者)。
-4. 無驗證路徑之 CLI 接管重試不重新守門(同修前 execCli 內部重試之已知限制);agy stdin 路徑之版本探測與主程序各計逾時(既有)。
+4. 無驗證路徑之 CLI 重試不重新守門(同修前 execCli 內部重試之已知限制;2026-12-03 da837 起改由 execCli 之重試接縫執行,見 `state_retryseam.md`);agy stdin 路徑之版本探測與主程序各計逾時(既有)。
 5. 跨行程同時寫同一狀態檔仍互相覆寫(單行程假設不變);`createFileStore` 之簽章比對(mtime＋大小)察覺不到等長同時刻之行程外改寫。
 6. 帳本 `rulebook_cooling.md`〈已知限制與待裁示〉為上列之單一來源。

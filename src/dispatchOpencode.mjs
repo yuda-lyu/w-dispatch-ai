@@ -19,7 +19,7 @@ import getTrace from 'wsemi/src/getTrace.mjs'
 import { addUpstream, addErrorDetail, finishOf, maskDiag, upstreamClassOf } from './failureDiag.mjs'
 import { readOpencodeUpstream, UPSTREAM_MAX } from './opencodeUpstream.mjs'
 import { logFlagsToAdd, printLogsOn, createLimitWatch, upstreamFromLines } from './opencodeLimit.mjs'
-import killProcessTree from './killProcessTree.mjs'
+import execProcessKillPid from 'wsemi/src/execProcessKillPid.mjs'
 import { createDenyWatch } from './opencodeDeny.mjs'
 import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 
@@ -77,8 +77,9 @@ import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.
 //     置於固定旗標之後、extraArgs之前; 呼叫端不必知道這些旗標。不採「讀日誌檔」: 日誌檔為多行程共用之累積檔, 同模型並行時無從歸屬(會誤殺), stderr為本行程專屬。
 //   ②逐行監看stderr(跨區塊之行於收到換行時才判; 頂層key=value解析), 主要請求之錯誤列(agent欄存在且非title——標題用小模型之附帶請求同時段常見同字樣, 其失敗不代表主要請求失敗;
 //     mode欄存在時須為primary; providerID為opencode; 訂閱opencode-go只認其到頂之專屬字樣, 見下)含`Free usage limit reached`, 或modelID以`-free`結尾且含
-//     `Rate limit exceeded`(按量模型之429無實例, 不判), 或providerID為opencode-go且含`OpenCode Go usage limit reached`(訂閱到頂)即發觀察事件'limit-stop' { kind, pid }(經opt.onTrace)並樹狀終止該次子行程(Windows: execFile taskkill /F /T /PID, windowsHide;
-//     其他平台: execFile ps列舉後由深至淺SIGKILL, ps不可用時只終止根; 限制見killProcessTree.mjs檔頭), 等終止完成後回傳(使用端實測: 判中約3.1秒、終止後3.2～4.3秒回失敗)。
+//     `Rate limit exceeded`(按量模型之429無實例, 不判), 或providerID為opencode-go且含`OpenCode Go usage limit reached`(訂閱到頂)即發觀察事件'limit-stop' { kind, pid }(經opt.onTrace)並樹狀終止該次子行程(wsemi之execProcessKillPid, 1.9.95起——Windows: spawn taskkill /pid N /T /F, windowsHide、不經shell;
+//     其他平台: spawn ps -A -o pid=,ppid=列舉後由深至淺SIGKILL, ps不可用時只對根發出; 2026-12-03 da837起, 原為本套件自寫之killProcessTree.mjs), 失敗(行程已不存在等)不外拋,
+//     等終止完成後回傳(使用端實測: 判中約3.1秒、終止後3.2～4.3秒回失敗)。限制: 列舉與終止之間新生、或已脫離父子關係之行程不在樹內; 非Windows路徑本套件未於真實Linux／macOS實測。
 //     判準細節見opencodeLimit.mjs檔頭。
 //   ③結果: 免費池用盡 → ok:false、errorType 'quota'、failureKind 'no-credit'; 429 → errorType依既有判定(被終止之子行程為非零離開, 即'exec')、failureKind 'rate-limit';
 //     皆帶failureDetail(遮蔽後之原因, 至多200字元)與errorDetail.upstream(該錯誤列之原因), error為`Exit code 1 [Free usage limit]: <stderr尾段>`／`Exit code 1 [rate limit]: …`
@@ -191,7 +192,7 @@ let OWN_KEYS = ['exe', 'model', 'key', 'provider', 'useStoredAuth', 'agent', 'co
 let LIMIT_DETAIL_MAX = 200
 
 
-//等待樹狀終止完成之上限(毫秒): taskkill本身另有15秒逾時(killProcessTree.mjs), 此為最後防線
+//等待樹狀終止完成之上限(毫秒): wsemi之execProcessKillPid對taskkill不設逾時(POSIX之ps另有15秒逾時), 此為等待之上限(終止本身於背景照常進行)
 let KILL_WAIT_MS = 20000
 
 
@@ -614,7 +615,7 @@ async function dispatchOpencode(prompt, opt = {}) {
                     limTrace('limit-stop', { kind: h.kind, pid: pidNow })
                 }
                 if (pidNow !== null) {
-                    killP = killProcessTree(pidNow)
+                    killP = execProcessKillPid(pidNow).catch(() => {}) //終止失敗(行程已不存在、權限不足等)不外拋: 子行程若仍未結束, execCli之逾時樹殺為最後防線
                 }
             },
         })
