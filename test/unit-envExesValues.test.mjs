@@ -18,6 +18,9 @@ import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import { checkSafeOpts, readEnvOpt, readExesOpt, checkObjOpt, checkArrOpt } from '../src/readSafeOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-envExesValues.test.mjs — env各變數之值、exes各kind之值、resolveProviders／resolveCatalogue之pick／patch「給了而無效即拒絕」(排程第553項之主控裁定; 帳本R-SAFEOPT-1規則11; dspec〈輸入參數之檢測機制〉§11、K4、K9)

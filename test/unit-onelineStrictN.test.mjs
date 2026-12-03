@@ -7,6 +7,9 @@ import { oneline } from '../src/wkf/logAiOutcome.mjs'
 import { maskApiKeys } from '../src/redactText.mjs'
 import strictStrTruncate, { getState } from './tools/strictStrTruncateForTest.mjs'
 import { N_CASES, RAW, FLAT, expectedOf } from './tools/onelineCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-onelineStrictN.test.mjs — logAiOutcome.mjs之oneline自行檢查截斷字數n(2026-11-02 r3da; 帳本R-LOG-2)

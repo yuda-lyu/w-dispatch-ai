@@ -1,6 +1,9 @@
 import assert from 'assert'
 import budgetFor from '../src/budgetFor.mjs'
 import dfTimeoutMs from '../src/dfTimeoutMs.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('budgetFor', function() {

@@ -8,6 +8,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeTruncation.test.mjs — dispatchOpencode之輸出上限注入與截斷偵測(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)

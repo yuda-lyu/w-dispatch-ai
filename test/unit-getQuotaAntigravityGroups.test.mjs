@@ -1,6 +1,9 @@
 import assert from 'assert'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //帳本: CLAUDE_rulebook.md「agy型錄與額度結構變動之適應…」R-QUOTA-1、R-QUOTA-2

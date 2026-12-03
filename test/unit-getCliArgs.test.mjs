@@ -1,5 +1,8 @@
 import assert from 'assert'
 import getCliArgs from '../src/getCliArgs.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('getCliArgs', function() {

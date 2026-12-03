@@ -4,6 +4,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import castTimerMs from '../src/castTimerMs.mjs'
 import { CASES, DF } from './tools/timeoutCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-castTimerMs.test.mjs — castTimerMs(timeoutMs之單一判定件)與src內timeoutMs判定站點之盤點(2026-11-13 da-hy, 排程第438項; 帳本R-TIMEOUT-1、G17)

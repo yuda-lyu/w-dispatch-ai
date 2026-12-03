@@ -4,6 +4,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchClaudeFailureKind.test.mjs — dispatchClaude(API金鑰在場)之失敗細分類與「沒額度」REST交叉確認(2026-10-25 dispatch-run01)

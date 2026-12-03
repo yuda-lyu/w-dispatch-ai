@@ -11,6 +11,9 @@ import createUsageCounter from '../src/wkf/createUsageCounter.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('工作流層與遞補層之注入函數(回傳形態)', function() {

@@ -8,6 +8,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import * as subQuotaGate from '../src/subQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //規格(主控任務20261130113736之da762b, 主控裁示第5項; 使用者2026-11-30把B類外審之遞補鏈改為codex gpt-6.2-sol(effort max)→agy gemini-4-neon-high→agy claude-opus-5-5-high→agy gemini-4-hydrogen-high):

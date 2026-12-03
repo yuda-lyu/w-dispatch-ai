@@ -6,6 +6,9 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchApiOpenaiCompat', function() {

@@ -1,6 +1,9 @@
 import assert from 'assert'
 import { safeValidate, safeValidateAsync } from '../src/checkTruncation.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('checkTruncation', function() {

@@ -15,6 +15,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //cls, 結果之stderr分類: validate拋錯(含reject)為'threw'、逾時為'timeout'、其餘''

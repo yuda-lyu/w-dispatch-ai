@@ -5,6 +5,9 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure } from '../src/subQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // 規格來源: Gitea semi/opensrcOper#116(使用端建議: 訂閱額度帳在帳號切換後仍擋到原重置時刻)與主控派工單da116:

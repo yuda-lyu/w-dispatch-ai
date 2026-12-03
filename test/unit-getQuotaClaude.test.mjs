@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url'
 import assert from 'assert'
 import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //產物落test/tmp/(同fakeCliForTest慣例), 測試結束清除

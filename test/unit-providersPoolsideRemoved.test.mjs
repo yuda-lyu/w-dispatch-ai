@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import readEnvFile from '../src/readEnvFile.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersPoolsideRemoved.test.mjs — 內建providers移除Poolside laguna兩條目(2026-11-21, 主控任務20261121154013之dl583; 帳本R-PROVIDERS-1)

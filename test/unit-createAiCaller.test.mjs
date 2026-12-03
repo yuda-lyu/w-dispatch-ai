@@ -9,6 +9,9 @@ import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mj
 import providersAll from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForCallerTest from './tools/fakeServerForCallerTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-createAiCaller.test.mjs — 原始遞補呼叫器(2026-11-01 da40, Gitea #40; 帳本R-CALLER-1)

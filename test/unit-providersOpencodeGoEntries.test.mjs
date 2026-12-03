@@ -3,7 +3,11 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
+import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersOpencodeGoEntries.test.mjs — 內建providers之OpenCode Go條目(CLI類; Gitea #65, 2026-11-03 da65; 帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1)
@@ -213,6 +217,16 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
             fake.clean()
         })
 
+        //Go條目預設有用量閘(quotaGate, 帳本R-SPAWNGATE-2): 以假讀者代替官方用量端點, 全套不外連(帳本R-TESTHYG-1); 回低用量(不擋), 記錄被查之金鑰
+        let fakeGate = (asked) => ({
+            state: createQuotaGateState(),
+            usage: async ({ key }) => {
+                asked.push(key)
+                let w = { percent: 1, status: 'ok', resetsAt: '2026-12-31T00:00:00.000Z' }
+                return { ok: true, usage: { rolling: w, weekly: w, monthly: w } }
+            },
+        })
+
         it('金鑰以OPENCODE_AUTH_CONTENT注入 {"opencode-go":{type:api,key}}, argv為 run --agent build -m opencode-go/<id> --format json [--variant](--format json為detectTruncation所加, 2026-11-04 da78)', async function() {
             let rr = resolveProviders(providers, {
                 env: { OPENCODE_GO_KEYS: 'oc_sk_go_test_key' },
@@ -220,8 +234,10 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 exes: { opencode: fake.exe },
             })
             let rs = []
+            let asked = []
+            let quotaGate = fakeGate(asked)
             for (let p of rr.providers) {
-                let r = await dispatchAiFallback('hello', { providers: [p] })
+                let r = await dispatchAiFallback('hello', { providers: [p], quotaGate })
                 let o = fake.lastReport() //2026-11-24 tdai4b: 結果之stdout已遮蔽注入之金鑰(帳本R-REDACT-3), 改讀假CLI之側通道報告
                 rs.push([
                     r.ok,
@@ -237,6 +253,7 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 [true, 'ocgo:opencode-go/glm-5.3-flash', ['run', '--agent', 'build', '-m', 'opencode-go/glm-5.3-flash', '--format', 'json', '--print-logs', '--log-level', 'ERROR', '--variant', 'high'], { 'opencode-go': { type: 'api', key: 'oc_sk_go_test_key' } }, perm, 'hello'],
                 [true, 'ocgo:opencode-go/mimo-v2.6-flash', ['run', '--agent', 'build', '-m', 'opencode-go/mimo-v2.6-flash', '--format', 'json', '--print-logs', '--log-level', 'ERROR'], { 'opencode-go': { type: 'api', key: 'oc_sk_go_test_key' } }, perm, 'hello'],
             ])
+            assert.strict.deepEqual(asked, ['oc_sk_go_test_key']) //同一把金鑰之用量查詢走注入之讀者, 第2條目取快取
         })
 
         it('多把金鑰逐把輪替: 第1把失敗(假CLI回Invalid API key)時換第2把, 且兩把都以opencode-go為provider鍵', async function() {
@@ -246,12 +263,14 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 exes: { opencode: fake.exe },
                 patch: { 'ocgo:opencode-go/deepseek-v4.1-flash': { extraArgs: ['--fake-fail-key=oc_sk_bad_one'] } },
             })
-            let r = await dispatchAiFallback('hi', { providers: rr.providers })
+            let asked = []
+            let r = await dispatchAiFallback('hi', { providers: rr.providers, quotaGate: fakeGate(asked) })
             let o = fake.lastReport() //結果之stdout已遮蔽注入之金鑰, 讀側通道報告(第2把之呼叫)
             assert.strict.deepEqual(
                 [r.ok, JSON.parse(o.env.OPENCODE_AUTH_CONTENT), r.tried.length],
                 [true, { 'opencode-go': { type: 'api', key: 'oc_sk_good_two' } }, 2],
             )
+            assert.strict.deepEqual(asked, ['oc_sk_bad_one', 'oc_sk_good_two']) //逐把送出前各查一次用量(注入之讀者)
         })
 
     })

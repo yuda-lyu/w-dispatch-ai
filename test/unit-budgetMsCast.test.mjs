@@ -3,6 +3,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createAiCaller from '../src/createAiCaller.mjs'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-budgetMsCast — budgetMs之兩類宣告經三入口之行為(執行期剩餘時間 vs 設定值)

@@ -7,6 +7,9 @@ import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersOpencodeGoNewFree.test.mjs — OpenCode Go 方案之兩條免費期條目: 2026-11-30 da762c 收錄、2026-12-01 dai799 因上游下架移除(帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1⑩)

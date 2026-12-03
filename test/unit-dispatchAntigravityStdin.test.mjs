@@ -6,6 +6,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import { clearAgyStdinSupportCache } from '../src/checkAgyStdinSupport.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //帳本: sgud/rule/rulebook_agy.md「R-AGY-4 提示詞傳法(promptVia)與stdin路徑之判成敗」(Gitea #94)

@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersConsoleEndpoint.test.mjs — OpenCode Console(原Zen)路徑對齊官方(2026-11-03 da63; Gitea #63; 帳本R-CONSOLE-1)

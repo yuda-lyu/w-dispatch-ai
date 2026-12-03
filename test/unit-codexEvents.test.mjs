@@ -3,6 +3,9 @@ import fs from 'fs'
 import path from 'path'
 import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-codexEvents.test.mjs — codex帶`--json`時結果保留命令事件(raw、commands; 比照agy之raw)(排程第448項③; 帳本R-CODEX-2)

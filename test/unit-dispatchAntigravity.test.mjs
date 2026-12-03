@@ -3,6 +3,9 @@ import dispatchAntigravity from '../src/dispatchAntigravity.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import spawnFailCases, { envUnreadableOpt } from './tools/spawnFailCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchAntigravity', function() {

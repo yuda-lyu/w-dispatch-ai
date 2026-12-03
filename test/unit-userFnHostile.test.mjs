@@ -17,6 +17,9 @@ import createUsageCounter from '../src/wkf/createUsageCounter.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import { revoked, captureUnhandled } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // 第三方獨立審(2026-10-16, opus/sol/deepseek)所補之格: 回傳形態與呼叫端物件之邊界、終止路徑、對稱性與時限

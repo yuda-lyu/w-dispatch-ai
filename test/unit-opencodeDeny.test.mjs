@@ -7,6 +7,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import parseOpencodeEvents from '../src/parseOpencodeEvents.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeDeny.test.mjs — opencode `ask`被自動拒絕而結束工作階段(離開碼仍為0)之專用errorType與continue_loop_on_deny注入選項(排程第454項; 帳本R-OCDENY-1)

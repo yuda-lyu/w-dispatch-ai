@@ -7,6 +7,9 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-runExecCliRetrySeam.test.mjs — runExecCli之非驗證失敗重試: 改用wsemi execCli之重試接縫後, 對呼叫端之可觀察行為不變(2026-12-03 da837; 帳本rulebook_retryseam.md R-RETRYSEAM-1、R-RETRYSEAM-2)

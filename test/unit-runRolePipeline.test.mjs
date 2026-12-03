@@ -1,6 +1,9 @@
 import assert from 'assert'
 import runRolePipeline from '../src/wkf/runRolePipeline.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('runRolePipeline', function() {

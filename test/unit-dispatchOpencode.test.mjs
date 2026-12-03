@@ -3,6 +3,9 @@ import path from 'path'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import spawnFailCases, { envUnreadableOpt } from './tools/spawnFailCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchOpencode', function() {

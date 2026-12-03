@@ -1,6 +1,9 @@
 import assert from 'assert'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //假agy: 依MODE決定--version與-p /usage之行為; 帶--log-file時寫入含applyAuthResult之log

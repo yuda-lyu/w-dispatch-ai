@@ -3,6 +3,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createAiCaller from '../src/createAiCaller.mjs'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-coolOptionsWiring — 新選項(cooldownGrowth、cooldownMaxMs、coolAfterFails、envDown)之三入口接線

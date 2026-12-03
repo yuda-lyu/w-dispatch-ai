@@ -4,6 +4,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // 規格來源: Gitea semi/opensrcOper#116建議4與主控派工單da116:

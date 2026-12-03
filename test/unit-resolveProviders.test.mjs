@@ -1,6 +1,9 @@
 import assert from 'assert'
 import resolveProviders from '../src/resolveProviders.mjs'
 import providersAll from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('resolveProviders', function() {

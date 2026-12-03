@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchClaudeKey.test.mjs — dispatchClaude以Anthropic API金鑰計費(opt.key)之規格測試
@@ -664,6 +667,12 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
         //CLI類限流/額度字樣不內建簽章(見dispatchAiFallback檔頭), 由呼叫端經coolDetect注入; 此處示範README建議之字樣
         let events = []
         let coolDetect = (r) => /credit balance is too low|rate_limit_error|usage limit/i.test(`${r.stdout} ${r.stderr}`)
+        //「沒額度」字樣會觸發REST交叉確認(帳本R-ANTHROPIC-5): 以假fetch代替官方端點(回401, 同假金鑰打真端點之結果), 全套不外連(帳本R-TESTHYG-1)
+        let probes = []
+        let fakeFetch = async (url, init) => {
+            probes.push([String(url), init.headers['x-api-key']])
+            return new Response(JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }), { status: 401, headers: { 'content-type': 'application/json' } })
+        }
         let r = await dispatchAiFallback('abc', {
             providers: [{
                 id: 'claude-api:test2',
@@ -671,6 +680,7 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
                 exe: fake.exe,
                 keys: ['sk-ant-api03-BADBAD-2222', KEY],
                 extraArgs: ['--fake-fail-key=BADBAD', '--fake-fail-text=Credit balance is too low'],
+                fetch: fakeFetch,
             }],
             cooldownMs: 60000,
             coolDetect,
@@ -679,6 +689,7 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
         let o = [r.ok, r.keyIndex, events.filter((e) => e.type === 'cooled').map((e) => [e.providerId, e.keyIndex])]
         let oo = [true, 1, [['claude-api:test2', 0]]]
         assert.strict.deepEqual(o, oo)
+        assert.strict.deepEqual(probes, [['https://api.anthropic.com/v1/messages', 'sk-ant-api03-BADBAD-2222']]) //交叉確認只對失敗之第1把、走注入之fetch
     })
 
     //── 2026-10-25 dispatch-run03: 父session連結變數(主控實測: 於Claude Code工作階段內呼叫時apiKeySource=none) ──

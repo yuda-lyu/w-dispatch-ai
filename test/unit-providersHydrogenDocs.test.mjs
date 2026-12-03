@@ -2,6 +2,9 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersHydrogenDocs.test.mjs — agy:gemini-4-hydrogen-high條目註解與文件守門(2026-11-13 da-hy, Gitea #137)

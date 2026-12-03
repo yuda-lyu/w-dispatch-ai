@@ -1,5 +1,8 @@
 import assert from 'assert'
 import parseIndexList from '../src/wkf/parseIndexList.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-parseIndexList.test.mjs — 編號清單解析(2026-11-01 da40, Gitea #40; 帳本R-PARSE-1)

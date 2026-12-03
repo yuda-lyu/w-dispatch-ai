@@ -12,6 +12,9 @@ import providersAll from '../src/providers.mjs'
 import { checkSafeOpts, readPatchOpt, checkConfigOpt } from '../src/readSafeOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-patchCatalogueConfig.test.mjs — patch逐id之值、resolveCatalogue之catalogue、dispatchOpencode之config「給了而無效即拒絕」(排程第601項tdai2b之主控裁定; 帳本R-SAFEOPT-1規則11; dspec〈輸入參數之檢測機制〉§11、K4、K9)

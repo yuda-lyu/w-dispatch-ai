@@ -1,5 +1,8 @@
 import assert from 'assert'
 import { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence, parseJsonLines } from '../src/failureKind.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-failureKind.test.mjs — failureKind細分類(REST與CLI)之判定規則

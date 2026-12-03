@@ -1,5 +1,8 @@
 import assert from 'assert'
 import toQuotaResult from '../src/quota/toQuotaResult.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('toQuotaResult', function() {

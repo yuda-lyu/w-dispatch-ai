@@ -1,6 +1,9 @@
 import assert from 'assert'
 import fetchQuotaJson from '../src/quota/fetchQuotaJson.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('fetchQuotaJson', function() {

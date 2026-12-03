@@ -9,6 +9,9 @@ import providersAll from '../src/providers.mjs'
 import callAiWithFallback, { buildChain } from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-probeSites.test.mjs — 「借判斷函數拋錯」之防線改為明確可讀性探針之站點直測(帳本R-USERFN-4之站點表)

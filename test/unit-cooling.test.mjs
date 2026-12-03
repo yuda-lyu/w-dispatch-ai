@@ -3,6 +3,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { coolEntry, coolingOf, streakOf } from '../src/cooling.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-cooling — 匯出之coolEntry／coolingOf／streakOf(供知識管線之免費池與健康摘要以同一規則寫讀)

@@ -1,5 +1,8 @@
 import assert from 'assert'
 import castPintOr from '../src/castPintOr.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('castPintOr', function() {

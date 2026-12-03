@@ -1,5 +1,8 @@
 import assert from 'assert'
 import { parseLogFields, parseGoLimit, classifyLimitLine, printLogsOn, logFlagsToAdd, createLimitWatch, upstreamFromLines, LINE_MAX, KEEP_LINES } from '../src/opencodeLimit.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeLimit.test.mjs — opencode免費池用盡／免費層429之錯誤列判讀(wda156, Gitea #156; 帳本R-OCLIMIT-1)與訂閱(opencode-go)到頂之判讀(wda158, Gitea #158; 帳本R-OCLIMIT-2)

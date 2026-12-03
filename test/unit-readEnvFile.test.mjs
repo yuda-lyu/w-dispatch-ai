@@ -3,6 +3,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import assert from 'assert'
 import readEnvFile from '../src/readEnvFile.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //產物落test/tmp/(同fakeCliForTest慣例), 測試結束清除

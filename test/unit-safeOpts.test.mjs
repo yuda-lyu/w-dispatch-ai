@@ -23,6 +23,9 @@ import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-safeOpts.test.mjs — 影響安全或計費之純量opt「給了而無效即拒絕」(排程第553項; 帳本R-SAFEOPT-1; dspec〈輸入參數之檢測機制〉§11安全相關opt為K3之例外、K9)

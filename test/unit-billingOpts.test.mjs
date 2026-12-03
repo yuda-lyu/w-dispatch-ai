@@ -15,6 +15,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { checkSafeOpts, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, ANTHROPIC_EFFORTS } from '../src/readSafeOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-billingOpts.test.mjs — 影響計費之opt「給了而無效即拒絕」(排程第553項之主控裁定; 帳本R-SAFEOPT-1規則11; dspec〈輸入參數之檢測機制〉§11「影響下單數量或金額之opt視同安全相關opt」、K4、K9)

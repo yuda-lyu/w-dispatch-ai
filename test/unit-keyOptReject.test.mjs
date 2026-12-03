@@ -13,6 +13,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { readKey, readKeys } from '../src/readKeyOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-keyOptReject.test.mjs — 金鑰型opt(key、keys)「給了而無效即拒絕」之規格測試(帳本R-KEYOPT-1)

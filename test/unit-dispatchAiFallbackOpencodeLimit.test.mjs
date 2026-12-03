@@ -3,6 +3,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchAiFallbackOpencodeLimit.test.mjs — 遞補層遇opencode免費池用盡／免費層429之處置(wda156, Gitea #156; 帳本R-OCLIMIT-1)

@@ -4,6 +4,9 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersAnthropicEntries.test.mjs — 內建 Anthropic 條目(claude-api:×3、anthropic:×3)經 resolveProviders → dispatchAiFallback 之整合行為

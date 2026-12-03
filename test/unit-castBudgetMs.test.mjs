@@ -1,5 +1,8 @@
 import assert from 'assert'
 import castBudgetMs from '../src/castBudgetMs.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-castBudgetMs — 執行期剩餘時間(budgetMs)之正規化

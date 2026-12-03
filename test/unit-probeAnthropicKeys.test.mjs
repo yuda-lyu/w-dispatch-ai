@@ -1,6 +1,9 @@
 import assert from 'assert'
 import probeAnthropicKeys, { probeAnthropicKey, readLimitHeaders } from '../src/probeAnthropicKeys.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-probeAnthropicKeys.test.mjs — probeAnthropicKeys(金鑰探測)之規格測試(2026-10-25 dispatch-run01)

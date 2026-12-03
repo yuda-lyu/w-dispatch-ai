@@ -4,6 +4,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import resolveCatalogue, { mergeCatalogue, timeoutPatch } from '../src/resolveCatalogue.mjs'
 import providersAll from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-resolveCatalogue.test.mjs — 目錄展開(mergeCatalogue／timeoutPatch／resolveCatalogue; 2026-11-01 da40, Gitea #40)

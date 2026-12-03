@@ -3,6 +3,9 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //規格(任務wda-run01, 2026-10-28): 內建providers新增codex:gpt-6.1-terra——

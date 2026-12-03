@@ -1,6 +1,9 @@
 import assert from 'assert'
 import { awaitUserFn, callHookSync } from '../src/callUserFn.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('callUserFn', function() {

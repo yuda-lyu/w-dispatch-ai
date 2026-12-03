@@ -2,6 +2,9 @@ import assert from 'assert'
 import filterOpencodeFree, { isFreeText, parseModelIds } from '../src/filterOpencodeFree.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-filterOpencodeFree.test.mjs — filterOpencodeFree(以`opencode models`過濾目錄之opencode免費條目)之規格測試(2026-10-30 run01; 帳本R-OCFREE-1)

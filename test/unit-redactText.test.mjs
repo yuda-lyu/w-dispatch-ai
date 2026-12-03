@@ -1,5 +1,8 @@
 import assert from 'assert'
 import redactText, { secretHeaderValues, maskApiKeys, redactApiKeyText, redactDeep, createStreamRedactor, API_KEY_PATTERN, DIAG_PATTERNS } from '../src/redactText.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-redactText.test.mjs — 本套件對wsemi共用遮罩之單一入口(src/redactText.mjs)之規格測試

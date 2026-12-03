@@ -1,6 +1,9 @@
 import assert from 'assert'
 import os from 'os'
 import parseOpencodeEvents, { errorMessageOf } from '../src/parseOpencodeEvents.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-parseOpencodeEvents.test.mjs — `opencode run --format json`事件流之解析(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)

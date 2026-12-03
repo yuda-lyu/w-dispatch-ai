@@ -1,6 +1,9 @@
 import assert from 'assert'
 import dispatchAi from '../src/dispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchAi', function() {

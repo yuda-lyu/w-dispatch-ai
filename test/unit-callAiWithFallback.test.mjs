@@ -2,6 +2,9 @@ import assert from 'assert'
 import callAiWithFallback, { buildChain, NO_SIDE_EFFECT } from '../src/wkf/callAiWithFallback.mjs'
 import noSideEffectPrefix from '../src/wkf/noSideEffectPrefix.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('callAiWithFallback', function() {

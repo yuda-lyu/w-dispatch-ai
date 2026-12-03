@@ -1,5 +1,8 @@
 import assert from 'assert'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-makeArrayCoverageValidator.test.mjs — 逐項編號之JSON陣列涵蓋率驗證器(2026-11-01 da40, Gitea #40; 帳本R-PARSE-1)

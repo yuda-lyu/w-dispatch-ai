@@ -4,6 +4,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { DIAG_PATTERNS as DIAG_PATTERNS_FD } from '../src/failureDiag.mjs'
 import { API_KEY_PATTERN, DIAG_PATTERNS } from '../src/redactText.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-redactSites.test.mjs — 全庫遮罩站點之盤點式測試(2026-11-24 tdai4、tdai4b; 帳本R-REDACT-1、R-REDACT-2、R-REDACT-3)

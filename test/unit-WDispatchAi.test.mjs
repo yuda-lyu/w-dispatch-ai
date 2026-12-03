@@ -27,6 +27,9 @@ import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mj
 import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('WDispatchAi', function() {

@@ -6,6 +6,9 @@ import crypto from 'crypto'
 import { fileURLToPath } from 'url'
 import cliSpawnGate, { resolveSpawnGate, createGateState, createCountCli, createCpuSampler, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket } from '../src/cliSpawnGate.mjs'
 import { createWorld, settleAll } from './tools/spawnGateWorldForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //hashOf, 預約票檔名之images雜湊(同src之算法: images小寫排序以|相接取sha1前10碼)

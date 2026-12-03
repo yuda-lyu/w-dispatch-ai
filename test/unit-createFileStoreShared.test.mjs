@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFileStore from '../src/wkf/createFileStore.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-createFileStoreShared — 同一行程同一檔案共用一個狀態物件(並行之呼叫不再各持舊快照整份寫回)

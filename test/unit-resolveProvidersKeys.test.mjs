@@ -2,6 +2,9 @@ import assert from 'assert'
 import resolveProviders from '../src/resolveProviders.mjs'
 import splitKeys from '../src/splitKeys.mjs'
 import providers from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-resolveProvidersKeys.test.mjs — `*_KEYS`環境變數之分隔符處理(2026-10-25 dispatch-run01)

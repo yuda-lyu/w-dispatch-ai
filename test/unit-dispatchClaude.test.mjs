@@ -3,6 +3,9 @@ import dispatchClaude from '../src/dispatchClaude.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import spawnFailCases, { envUnreadableOpt } from './tools/spawnFailCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchClaude', function() {

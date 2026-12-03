@@ -6,6 +6,9 @@ import { spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // api-opencodeOutputCap.test.mjs — 真實opencode CLI × 本機假OpenAI相容服務: 輸出上限(max_tokens)之來源與注入、截斷偵測(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)
@@ -20,6 +23,22 @@ import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTok
 //
 // 【環境不足時略過(pending)而非通過】本檔需要本機已安裝opencode CLI, 且該CLI能載入@ai-sdk/openai-compatible(首次可能需連網安裝); 煙霧呼叫失敗時略過並印出原因。
 //   「CLI可用卻與規格不符」一律紅燈。
+//
+// 【CLI子行程不得對外連線(帳本R-TESTHYG-1)】opencode run預設會向models.opencode.ai取型錄(實測每次3次CONNECT)。子行程環境關閉型錄抓取與自動更新,
+//   並把代理指向本檔之記錄用代理(一律403、不轉送): 煙霧通過後, 代理收到任何請求即於收尾失敗。
+
+
+//子行程之離線環境(OPENCODE_DISABLE_*為opencode之環境旗標; 迴環不經代理)
+let offlineEnv = (proxyUrl) => ({
+    OPENCODE_DISABLE_MODELS_FETCH: '1',
+    OPENCODE_DISABLE_AUTOUPDATE: '1',
+    HTTP_PROXY: proxyUrl,
+    HTTPS_PROXY: proxyUrl,
+    http_proxy: proxyUrl,
+    https_proxy: proxyUrl,
+    NO_PROXY: '127.0.0.1,localhost',
+    no_proxy: '127.0.0.1,localhost',
+})
 
 
 let FD_TMP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'opencodeOutputCap')
@@ -33,6 +52,10 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
     let port = 0
     let seen = [] //{ model, max_tokens, hasTools }
     let savedEnv
+    let proxy = null
+    let proxyUrl = ''
+    let proxied = [] //CLI子行程嘗試之外部請求
+    let smokeOk = false
 
     //model名即行為: ok* → stop; len-text → length且有部分文字; len-empty → length且無文字
     let handler = (req, res) => {
@@ -88,7 +111,7 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
                 provider: { fakeprov: { npm: '@ai-sdk/openai-compatible', name: 'Fake', options: { baseURL: `http://127.0.0.1:${port}/v1`, apiKey: 'fake' }, models } },
                 permission: { edit: 'deny', bash: 'ask' },
             },
-            env: { ...process.env, XDG_DATA_HOME: path.join(FD_TMP, 'xdg'), ...envExtra },
+            env: { ...process.env, XDG_DATA_HOME: path.join(FD_TMP, 'xdg'), ...offlineEnv(proxyUrl), ...envExtra },
             timeoutMs: 120000,
             spawnGate: false,
             ...rest,
@@ -115,13 +138,26 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
         server = http.createServer(handler)
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
         port = server.address().port
+        proxy = http.createServer((req, res) => {
+            proxied.push(`${req.method} ${req.url}`)
+            res.writeHead(403)
+            res.end()
+        })
+        proxy.on('connect', (req, sock) => {
+            proxied.push(`CONNECT ${req.url}`)
+            sock.on('error', () => {})
+            sock.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+        })
+        await new Promise((resolve) => proxy.listen(0, '127.0.0.1', resolve))
+        proxyUrl = `http://127.0.0.1:${proxy.address().port}`
 
         //煙霧呼叫: CLI須能載入自訂provider並打到本機假服務
         let smoke = await capOf('ok-384k')
         if (!smoke.t.ok || smoke.n === 0) {
-            console.log(`[略過] opencode無法使用本機假服務(可能需連網安裝provider套件): ok=${smoke.t.ok}, code=${smoke.t.code}, error=${smoke.t.error}, stderr=${String(smoke.t.stderr).slice(0, 200)}`)
+            console.log(`[略過] opencode無法使用本機假服務(可能需先連網安裝provider套件一次): ok=${smoke.t.ok}, code=${smoke.t.code}, error=${smoke.t.error}, 代理收到=${JSON.stringify(proxied.slice(0, 5))}, stderr=${String(smoke.t.stderr).slice(0, 200)}`)
             this.skip()
         }
+        smokeOk = true
     })
 
     after(async function() {
@@ -131,11 +167,18 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
         if (server) {
             await new Promise((resolve) => server.close(resolve))
         }
+        if (proxy) {
+            proxy.closeAllConnections()
+            await new Promise((resolve) => proxy.close(resolve))
+        }
         fs.rmSync(FD_TMP, { recursive: true, force: true })
         try {
             fs.rmdirSync(path.dirname(FD_TMP))
         }
         catch {}
+        if (smokeOk) {
+            assert.strict.deepEqual(proxied, [], 'opencode CLI子行程嘗試了對外請求(代理已擋下)')
+        }
     })
 
     it('A2: 預設 → 請求之max_tokens為套件預設(型錄output 384000較大時)', async function() {

@@ -1,10 +1,14 @@
 import assert from 'assert'
 import providers from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard(process.env.WDA_ONLINE_TESTS === '1' ? { allow: ['opencode.ai'] } : {})
 
 
 // api-providersOpencodeGo.test.mjs — 目錄之OpenCode Go條目 ⊆ 官方Go型錄 之連網守門(2026-11-03 da65, Gitea #65; 帳本R-OCGO-1⑥)
 //
-// 【本檔需要連網】只GET https://opencode.ai/inference/go/v1/models (官方Go頁〈Models〉節所載之公開清單, 匿名可查; 不帶金鑰、不呼叫任何模型、不耗額度)。
+// 【本檔需要連網; 預設不跑】全套測試不對外發請求(帳本R-TESTHYG-1), 本檔只在環境變數 WDA_ONLINE_TESTS=1 時執行, 否則略過(pending)。
+//   只GET https://opencode.ai/inference/go/v1/models (官方Go頁〈Models〉節所載之公開清單, 匿名可查; 不帶金鑰、不呼叫任何模型、不耗額度)。
 //   與純單元案(test/unit-providersOpencodeGoEntries.test.mjs)分開: 本檔結果隨官方當日狀態而變, 屬「漂移守門」——
 //   紅燈意謂目錄收了已不在Go型錄之model(下架或改名), 須依帳本R-OCGO-1重查後自目錄移除, 不是程式缺陷。
 //
@@ -21,6 +25,11 @@ describe('providers之Go條目與官方Go型錄之對照(連網守門)', functio
     let ids = []
 
     before(async function() {
+        let ONLINE = process.env.WDA_ONLINE_TESTS === '1'
+        if (!ONLINE) {
+            console.log('[略過] 連網守門預設不跑; 要比對當日官方型錄請設環境變數 WDA_ONLINE_TESTS=1')
+            this.skip()
+        }
         let res = null
         try {
             res = await fetch('https://opencode.ai/inference/go/v1/models', { signal: AbortSignal.timeout(45000) })

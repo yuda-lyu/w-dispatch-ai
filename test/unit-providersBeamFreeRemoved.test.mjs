@@ -4,6 +4,9 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersBeamFreeRemoved.test.mjs — beam-free 之兩條目因上游下架自內建目錄移除(2026-12-02 dai807; 帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1⑩、rulebook_opencodefree.md R-OCFREE-2①)

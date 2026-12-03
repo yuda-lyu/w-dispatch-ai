@@ -1,5 +1,8 @@
 import assert from 'assert'
 import parseAgyStream from '../src/parseAgyStream.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //帳本: sgud/rule/rulebook_agy.md「R-AGY-4」; 事件形狀為agy 1.5.2於2026-11-07之實測形狀(init、step_update、末行result)

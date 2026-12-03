@@ -1,6 +1,9 @@
 import assert from 'assert'
 import { probeReadable, readCallerObj } from '../src/callUserFn.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-probeReadable.test.mjs — 可讀性探針(probeReadable)與readCallerObj之規格測試(帳本R-USERFN-4)

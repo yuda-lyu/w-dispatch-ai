@@ -13,6 +13,9 @@ import runExecCli from '../src/runExecCli.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-failureDiagCli.test.mjs — CLI轉接器失敗時帶回原因、opencode日誌對時擷取、成功結果帶finish與outputChars (da110, Gitea #110)

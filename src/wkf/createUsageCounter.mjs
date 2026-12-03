@@ -3,6 +3,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
+import nowDay2str from 'wsemi/src/nowDay2str.mjs'
 import castCountOr from '../castCountOr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
@@ -68,14 +69,10 @@ function createUsageCounter(opt = {}) {
         file = path.join(dir, isestr(name) ? name : 'ai-usage.json')
     }
 
-    let dfGetDate = () => {
-        let d = new Date()
-        let p2 = (n) => String(n).padStart(2, '0')
-        return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
-    }
+    //預設日期為wsemi nowDay2str: 主機本機時區之今日'YYYY-MM-DD'(帳本R-DATE-1)
     let getDateIn = get(opt, 'getDate', null)
     if (!isfun(getDateIn)) {
-        getDateIn = dfGetDate
+        getDateIn = nowDay2str
     }
     //getDate為同步契約: 拋錯或回傳Promise(承接其rejection)皆退用預設——檔頭「執行期之記帳與查詢則不throw」;
     //回傳值須為非空字串或有限數值(作為日期鍵), 其餘(物件、已撤銷之Proxy等轉鍵時會執行使用者程式碼者)亦退用預設
@@ -83,7 +80,7 @@ function createUsageCounter(opt = {}) {
         let h = callHookSync(() => getDateIn())
         let v = h.value
         let usable = h.state === 'value' && ((typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v)))
-        return usable ? v : dfGetDate()
+        return usable ? v : nowDay2str()
     }
 
     //keepDays, 次數類: iseint count且至少1才採用(用轉換值), 其餘視為未給用14(帳本R-COUNT-1)

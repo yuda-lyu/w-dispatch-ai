@@ -1,5 +1,8 @@
 import assert from 'assert'
 import getErrorType, { attachErrorType, isSpawnFail } from '../src/getErrorType.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('getErrorType', function() {

@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url'
 import { execFileSync, spawnSync } from 'child_process'
 import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-codexRefsClean.test.mjs — 派工結束後清除Codex於目標repo新留下之refs/codex/*(排程第388項②; 帳本R-CODEX-3)

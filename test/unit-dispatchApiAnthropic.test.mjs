@@ -3,6 +3,9 @@ import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchApiAnthropic.test.mjs — dispatchApiAnthropic(kind: api-anthropic)之規格測試

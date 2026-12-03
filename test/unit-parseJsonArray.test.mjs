@@ -2,6 +2,9 @@ import assert from 'assert'
 import parseJsonArray from '../src/wkf/parseJsonArray.mjs'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-parseJsonArray.test.mjs — 嚴格版JSON陣列解析(2026-11-01 da40, Gitea #40; 帳本R-PARSE-1)

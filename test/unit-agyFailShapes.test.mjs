@@ -3,6 +3,9 @@ import dispatchAntigravity from '../src/dispatchAntigravity.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //帳本: CLAUDE_rulebook.md「agy型錄與額度結構變動之適應…」R-AGY-1、R-AGY-3

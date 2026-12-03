@@ -2,6 +2,9 @@ import assert from 'assert'
 import dispatchAiFallbackRaw from '../src/dispatchAiFallback.mjs'
 import { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //mkStore, 逐次呼叫獨立之記憶體store(遞補層預設之游標存於行程內共用狀態, 同id之測試會互相影響游標)

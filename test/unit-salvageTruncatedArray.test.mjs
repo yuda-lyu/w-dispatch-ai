@@ -1,5 +1,8 @@
 import assert from 'assert'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('salvageTruncatedArray', function() {

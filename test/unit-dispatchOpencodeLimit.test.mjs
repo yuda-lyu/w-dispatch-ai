@@ -4,6 +4,9 @@ import assert from 'assert'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchOpencodeLimit.test.mjs — 免費池用盡／免費層429時樹狀終止並回可判讀之errorType(wda156, Gitea #156; 帳本R-OCLIMIT-1)

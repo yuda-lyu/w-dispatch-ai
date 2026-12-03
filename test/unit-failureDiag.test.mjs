@@ -10,6 +10,9 @@ import getDiagSecrets from 'wsemi/src/getDiagSecrets.mjs'
 import getErrorType from '../src/getErrorType.mjs'
 import { learnQuotaFromFailure, resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-failureDiag.test.mjs — CLI失敗診斷之純函數(尾段、遮罩、原始error還原、上游分類、日誌擷取)與「不改變既有分類」之釘住(da110, Gitea #110)

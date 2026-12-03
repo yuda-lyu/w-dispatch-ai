@@ -2,6 +2,9 @@ import assert from 'assert'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // 規格來源: Gitea semi/opensrcOper#93(使用端建議)與主控派工單ke340:

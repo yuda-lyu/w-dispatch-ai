@@ -1,6 +1,9 @@
 import assert from 'assert'
 import toQuotaLabel from '../src/quota/toQuotaLabel.mjs'
 import toQuotaScopedLabel from '../src/quota/toQuotaScopedLabel.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('toQuotaLabel', function() {

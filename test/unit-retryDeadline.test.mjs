@@ -6,6 +6,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-retryDeadline — 期限約束一切重試(REST四家與CLI之無驗證／有驗證兩路徑)

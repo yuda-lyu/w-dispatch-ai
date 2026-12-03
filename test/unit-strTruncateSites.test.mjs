@@ -2,6 +2,9 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-strTruncateSites.test.mjs — src內對wsemi strTruncate之呼叫站點盤點(2026-11-02 r3da; 帳本R-LOG-2)

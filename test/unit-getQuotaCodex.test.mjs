@@ -5,6 +5,9 @@ import assert from 'assert'
 import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //產物落test/tmp/(同fakeCliForTest慣例), 測試結束清除

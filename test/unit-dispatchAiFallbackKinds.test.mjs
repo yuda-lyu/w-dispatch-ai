@@ -7,6 +7,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchAiFallbackKinds.test.mjs — dispatchAiFallback依failureKind之處置(2026-10-25 dispatch-run01)

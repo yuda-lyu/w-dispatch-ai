@@ -1,5 +1,8 @@
 import assert from 'assert'
 import getErrorResult from '../src/getErrorResult.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('getErrorResult', function() {

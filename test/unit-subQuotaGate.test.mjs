@@ -6,6 +6,9 @@ import { resolveSubQuotaGate, agyGroupOf, itemsOf, toSnapshot, learnQuotaFromFai
 import * as subQuotaGateNs from '../src/subQuotaGate.mjs'
 import { judgeGoUsage, createQuotaGateState, stateOf } from '../src/goQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // 規格來源: Gitea semi/opensrcOper#93 與主控派工單ke340(見unit-quotaGateSubscription.test.mjs檔頭); 本檔測純函數與內部件(不連網、不跑子行程)。
@@ -49,6 +52,15 @@ describe('claudeLimitUntilOf: Claude Code官方額度訊息之重置時刻', fun
         let now = Date.UTC(2027, 2, 10)
         assert.strict.deepEqual(claudeLimitUntilOf('hit your weekly limit · resets Mar 14, 2:30am (America/New_York)', now), null)
         assert.strict.deepEqual(claudeLimitUntilOf('hit your weekly limit · resets Mar 14, 3am (America/New_York)', now), '2027-03-14T07:00:00.000Z')
+    })
+
+    it('夏令重疊(同一牆上時間出現兩次)取其一: 撥慢後偏移為負之America/New_York取較早, 偏移為零之Europe/London與為正之Australia/Sydney取較晚(claudeLimitUntil.mjs檔頭【時間推算】)', function() {
+        let got = [
+            claudeLimitUntilOf('hit your weekly limit · resets Nov 7, 1:30am (America/New_York)', Date.UTC(2027, 10, 6)), //05:30Z(EDT)／06:30Z(EST)
+            claudeLimitUntilOf('hit your weekly limit · resets Oct 31, 1:30am (Europe/London)', Date.UTC(2027, 9, 30)), //00:30Z(BST)／01:30Z(GMT)
+            claudeLimitUntilOf('hit your weekly limit · resets Apr 4, 2:30am (Australia/Sydney)', Date.UTC(2027, 3, 3)), //15:30Z(AEDT)／16:30Z(AEST)
+        ]
+        assert.strict.deepEqual(got, ['2027-11-07T05:30:00.000Z', '2027-10-31T01:30:00.000Z', '2027-04-03T16:30:00.000Z'])
     })
 
     it('跨年: 12月30日讀到「Jan 2, 3am」取次年(未來最近者); 一般情形取本年', function() {

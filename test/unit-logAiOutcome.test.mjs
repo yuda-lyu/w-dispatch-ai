@@ -1,5 +1,8 @@
 import assert from 'assert'
 import logAiOutcome, { createAiEventLogger, OUTCOME_TEXT } from '../src/wkf/logAiOutcome.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-logAiOutcome.test.mjs — 結果日誌渲染(logAiOutcome／createAiEventLogger／OUTCOME_TEXT; 2026-11-01 da40, Gitea #40; 帳本R-LOG-1)

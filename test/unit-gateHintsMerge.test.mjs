@@ -3,6 +3,9 @@ import path from 'path'
 import runExecCli from '../src/runExecCli.mjs'
 import cliSpawnGate, { resolveSpawnGate, createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-gateHintsMerge.test.mjs — 守門其餘同形之取嚴(排程第422項; 帳本R-COOL-5第5、6點; 承排程第417項「deadlineAt取較早」)

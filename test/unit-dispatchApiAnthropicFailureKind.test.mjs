@@ -2,6 +2,9 @@ import assert from 'assert'
 import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchApiAnthropicFailureKind.test.mjs — dispatchApiAnthropic失敗結果之failureKind細分類(2026-10-25 dispatch-run01)

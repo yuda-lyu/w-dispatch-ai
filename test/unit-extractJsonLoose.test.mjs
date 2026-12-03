@@ -1,5 +1,8 @@
 import assert from 'assert'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('extractJsonLoose', function() {

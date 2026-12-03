@@ -4,6 +4,9 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeAuthOpts.test.mjs — dispatchOpencode影響計費路徑或放寬權限之opt「給了而無效即拒絕」(排程第553項之裁示②; 帳本R-SAFEOPT-1規則9; dspec〈輸入參數之檢測機制〉§11、K9)

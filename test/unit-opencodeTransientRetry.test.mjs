@@ -5,6 +5,9 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import runExecCli, * as runExecCliNs from '../src/runExecCli.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeTransientRetry.test.mjs — opencode 暫時性錯誤(本機資料庫鎖競爭「database is locked」)之同家重試一次(帳本R-SPAWNGATE-5; Gitea #85)

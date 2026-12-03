@@ -6,6 +6,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { coolEntry, coolingOf, applyCool, coolCfgOf } from '../src/cooling.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-coolRenewed — 條目層 cooled 事件與 coolEntry 回傳之布林欄 renewed(寫入前已在有效視窗內＝視窗內之重申)

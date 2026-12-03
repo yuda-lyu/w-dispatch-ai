@@ -15,6 +15,9 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import delayProxyForTest from './tools/delayProxyForTest.mjs'
 import { CASES, PAIRS, DF, TIMER_MAX } from './tools/timeoutCasesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-timeoutEntrances.test.mjs — timeoutMs各入口之判定一致(2026-11-13 da-hy, 排程第438項; 帳本R-TIMEOUT-1、G17)

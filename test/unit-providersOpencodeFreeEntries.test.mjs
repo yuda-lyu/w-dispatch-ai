@@ -4,6 +4,9 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersOpencodeFreeEntries.test.mjs — 內建providers之opencode免費條目增刪(2026-10-30 run01; 帳本R-OCFREE-2)

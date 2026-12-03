@@ -2,6 +2,9 @@ import assert from 'assert'
 import logAiOutcome, { createAiEventLogger } from '../src/wkf/logAiOutcome.mjs'
 import createAiCaller from '../src/createAiCaller.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-execShellContract.test.mjs — 與執行殼(w-task-runner 0.1.0)原行為契約之字面對照(2026-11-01 da42, Gitea #42; 帳本R-AISHELL-5)

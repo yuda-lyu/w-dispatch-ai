@@ -4,6 +4,9 @@ import dispatchApiOpenaiResponses from '../src/dispatchApiOpenaiResponses.mjs'
 import dispatchApiTypesafeSystemone from '../src/dispatchApiTypesafeSystemone.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchApiRestRedact.test.mjs — 三家REST轉接器(api-openai-compat、api-openai-responses、api-typesafe-systemone)之錯誤路徑金鑰遮蔽

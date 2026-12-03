@@ -2,6 +2,9 @@ import assert from 'assert'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import { castOutputTokenMax } from '../src/outputTokenMax.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersOutputCap.test.mjs — 目錄內條目之outputTokenMax／detectTruncation欄位守門(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)

@@ -2,6 +2,9 @@ import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { DEFAULT_OUTPUT_TOKEN_MAX, OUTPUT_TOKEN_MAX_ENV } from '../src/outputTokenMax.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeOutputCapDocs.test.mjs — 輸出上限與截斷診斷之檔頭／README 文字守門(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)

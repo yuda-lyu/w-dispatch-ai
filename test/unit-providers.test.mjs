@@ -2,6 +2,9 @@ import assert from 'assert'
 import keys from 'lodash-es/keys.js'
 import providers from '../src/providers.mjs'
 import adapters from '../src/adapters.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('providers', function() {

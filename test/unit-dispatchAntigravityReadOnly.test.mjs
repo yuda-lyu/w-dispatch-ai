@@ -8,6 +8,9 @@ import providers from '../src/providers.mjs'
 import { checkSafeOpts } from '../src/readSafeOpt.mjs'
 import { clearAgyStdinSupportCache } from '../src/checkAgyStdinSupport.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //帳本: sgud/rule/rulebook_agyreadonly.md「R-AGY-5 agy 真防寫:readOnly 以 --settings 帶 permissions.deny」(排程第445項, 2026-11-24 tdai3)

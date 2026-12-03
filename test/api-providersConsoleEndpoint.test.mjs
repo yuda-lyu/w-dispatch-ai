@@ -1,10 +1,14 @@
 import assert from 'assert'
 import providers from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard(process.env.WDA_ONLINE_TESTS === '1' ? { allow: ['opencode.ai'] } : {})
 
 
 // api-providersConsoleEndpoint.test.mjs — 目錄經opencode.ai之REST條目 與 官方〈Models〉頁端點欄 逐條相符之連網守門(2026-11-03 da63; 帳本R-CONSOLE-1)
 //
-// 【本檔需要連網】只GET官方文件頁 https://opencode.ai/v2/docs/console/models/ (HTML, 約58KB; 不呼叫任何模型、不耗額度、不帶金鑰)。
+// 【本檔需要連網; 預設不跑】全套測試不對外發請求(帳本R-TESTHYG-1), 本檔只在環境變數 WDA_ONLINE_TESTS=1 時執行, 否則略過(pending)。
+//   只GET官方文件頁 https://opencode.ai/v2/docs/console/models/ (HTML, 約58KB; 不呼叫任何模型、不耗額度、不帶金鑰)。
 //   與純單元案(test/unit-providersConsoleEndpoint.test.mjs)分開: 本檔結果隨官方文件當日狀態而變, 屬「漂移守門」——
 //   紅燈意謂官方端點欄與條目之 baseURL＋kind 路徑不一致(或文件已不列該model), 須依providers.mjs檔頭〈收錄zen:條目前之檢核〉重查, 不是程式缺陷。
 //
@@ -40,6 +44,11 @@ describe('providers與官方〈Models〉頁端點欄之對照(連網守門)', fu
     let text = ''
 
     before(async function() {
+        let ONLINE = process.env.WDA_ONLINE_TESTS === '1'
+        if (!ONLINE) {
+            console.log('[略過] 連網守門預設不跑; 要比對官方端點欄請設環境變數 WDA_ONLINE_TESTS=1')
+            this.skip()
+        }
         let res = null
         try {
             res = await fetch('https://opencode.ai/v2/docs/console/models/', { signal: AbortSignal.timeout(45000) })

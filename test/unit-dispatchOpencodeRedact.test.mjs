@@ -2,6 +2,9 @@ import assert from 'assert'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchOpencodeRedact.test.mjs — dispatchOpencode之結果與回調遮蔽OPENCODE_AUTH_CONTENT所含之金鑰

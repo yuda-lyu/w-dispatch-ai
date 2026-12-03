@@ -6,6 +6,9 @@ import { fileURLToPath } from 'url'
 import cliSpawnGate, { resolveSpawnGate, createGateState, writeTicket } from '../src/cliSpawnGate.mjs'
 import runExecCli from '../src/runExecCli.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-cliSpawnGateMinGap.test.mjs — 放行最小間隔 minGapMs(帳本R-SPAWNGATE-4; Gitea #85)
@@ -14,7 +17,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 //   spawnGate:false 者不受影響; 等待在臨界區內使同行程 FIFO 依序錯開; 不計入 timeoutMs 但計入 deadlineAt; 跨行程以既有預約票之時刻為準;
 //   trace 增 'gap-wait'。預設值 1500 之依據為量測(帳本R-SPAWNGATE-4): 冷啟動資料庫時併發啟動之首個實例約在啟動後1.0～1.2秒失敗, 間隔1500ms者3/3成功。
 // 同步方式: 注入之 now／sleep(假時鐘, sleep 只推進時鐘)與 onTrace 事件, 不以固定等待(dspec〈計時器相關函數之觀察回調與測試〉)。
-//   唯一使用真實計時器者為「不計入timeoutMs」一案(須經真實子進程與真實 timeoutMs), 以寬裕倍數斷言。
+//   「不計入timeoutMs」一案經真實子進程與真實 timeoutMs, 守門時鐘仍為假時鐘: 虛擬等待遠大於 timeoutMs, 而 timeoutMs 遠大於子進程耗時。
 
 
 //hashOf, 預約票檔名之images雜湊(同src之算法)
@@ -420,7 +423,8 @@ describe('放行最小間隔 minGapMs(R-SPAWNGATE-4; Gitea #85)', function() {
         })
     })
 
-    describe('不計入timeoutMs(真實子進程與真實計時器; 以寬裕倍數斷言)', function() {
+    //守門之等待以假時鐘推進(不真實等待): 原以真實900ms間隔配700ms timeoutMs, 高負載時假CLI本身跑不完700ms即誤紅(帳本R-TESTHYG-1)
+    describe('不計入timeoutMs(真實子進程與真實timeoutMs; 守門時鐘注入假時鐘)', function() {
 
         let fake = null
         before(function() {
@@ -432,13 +436,13 @@ describe('放行最小間隔 minGapMs(R-SPAWNGATE-4; Gitea #85)', function() {
             }
         })
 
-        it('第2個呼叫等間隔900ms、timeoutMs僅700ms: 仍成功(逾時自spawn起算), gateWaitedMs ≥ 800 > timeoutMs', async function() {
-            let sg = { maxCli: false, ramUsedMax: false, cpuMax: false, minGapMs: 900, state: createGateState(), ticketDir: false, images: ['opencode.exe'] }
-            let go = () => runExecCli(fake.exe, ['--fake-sleep=1'], { spawnGateKind: 'opencode', spawnGate: sg, input: 'abc', timeoutMs: 700 })
+        it('第2個呼叫等間隔600000ms(假時鐘)、timeoutMs僅120000ms: 仍成功(逾時自spawn起算), gateWaitedMs為600000 > timeoutMs', async function() {
+            let clock = fakeClock(1000)
+            let sg = { maxCli: false, ramUsedMax: false, cpuMax: false, minGapMs: 600000, gateWaitMaxMs: 10000000, now: clock.now, sleep: clock.sleep, state: createGateState(), ticketDir: false, images: ['opencode.exe'] }
+            let go = () => runExecCli(fake.exe, ['--fake-sleep=1'], { spawnGateKind: 'opencode', spawnGate: sg, input: 'abc', timeoutMs: 120000 })
             let rs = await Promise.all([go(), go()])
-            assert.strict.deepEqual(rs.map((r) => r.ok), [true, true])
-            let waited = Math.max(...rs.map((r) => r.gateWaitedMs ?? 0))
-            assert.strict.deepEqual(waited >= 800, true)
+            assert.strict.deepEqual(rs.map((r) => r.ok), [true, true]) //若把守門等待算入timeoutMs, 第2個呼叫之剩餘逾時≤0而失敗
+            assert.strict.deepEqual(rs.map((r) => r.gateWaitedMs ?? 0).sort((a, b) => a - b), [0, 600000])
         })
     })
 })

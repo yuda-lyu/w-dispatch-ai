@@ -5,6 +5,9 @@ import { resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
 import { resolveQuotaGate } from '../src/goQuotaGate.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-msParamsG17.test.mjs — 其餘毫秒設定之判定(2026-11-13 da-hy, 排程第438項之「同類毫秒參數」; 帳本R-TIMEOUT-1、主控G17)

@@ -5,6 +5,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import NO_SIDE_EFFECT from '../src/wkf/noSideEffectPrefix.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //共用題目: 兩題, 用於檢核「每題皆有答案」

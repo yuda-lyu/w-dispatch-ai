@@ -1,6 +1,9 @@
 import assert from 'assert'
 import fromCodexUsageHttp from '../src/quota/fromCodexUsageHttp.mjs'
 import { FIXTURE_CODEX_USAGE } from './tools/fakeServerForQuotaTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('fromCodexUsageHttp', function() {

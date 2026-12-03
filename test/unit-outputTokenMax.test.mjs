@@ -1,5 +1,8 @@
 import assert from 'assert'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX, castOutputTokenMax, applyOutputTokenMax } from '../src/outputTokenMax.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-outputTokenMax.test.mjs — opencode輸出上限環境變數之決定與注入(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)

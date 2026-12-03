@@ -16,6 +16,9 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-envExesReject.test.mjs — 四家CLI(runExecCli)、resolveProviders／resolveCatalogue之env、exes「給了而非物件即拒絕」(排程第553項之裁示②; 帳本R-SAFEOPT-1規則10; dspec〈輸入參數之檢測機制〉§11、K9)

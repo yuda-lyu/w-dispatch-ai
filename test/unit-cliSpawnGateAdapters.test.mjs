@@ -1,4 +1,8 @@
+import fs from 'fs'
+import path from 'path'
 import assert from 'assert'
+import { spawnSync } from 'child_process'
+import { fileURLToPath } from 'url'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import dispatchCodex from '../src/dispatchCodex.mjs'
@@ -8,6 +12,13 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import runExecCli from '../src/runExecCli.mjs'
 import { createGateState, defaultImages } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
+
+
+let FD_TEST = path.dirname(fileURLToPath(import.meta.url))
+let RUNNER_TRUE = path.join(FD_TEST, 'tools', 'spawnGateTrueRunnerForTest.mjs')
 
 
 // 規格來源: Gitea #67 §1.2(四個CLI轉接器於spawn前呼叫守門; 每次嘗試都呼叫)、§1.1-4(等待不計入該次timeoutMs)、§1.1-6(spawnGate開關與覆寫, 走遞補層時放opt或條目)、
@@ -138,8 +149,8 @@ describe('cliSpawnGate之接點: 四個CLI轉接器(R-SPAWNGATE-1)', function() 
                 assert.strict.deepEqual(timeline.includes('cli:spawn'), false)
             })
 
-            it('無效之spawnGate值(字串、數字)視為未給; 假CLI預設不守門而照常執行', async function() {
-                for (let v of ['x', 5, null, [], true]) {
+            it('無效之spawnGate值(字串、數字、陣列)視為未給; 假CLI預設不守門而照常執行', async function() {
+                for (let v of ['x', 5, null, []]) { //true是文件載明之有效值(取預設且不比對exe), 另案於下
                     let r = await fn('abc', { exe: fake.exe, spawnGate: v })
                     assert.strict.deepEqual(r.ok, true)
                 }
@@ -161,6 +172,25 @@ describe('cliSpawnGate之接點: 四個CLI轉接器(R-SPAWNGATE-1)', function() 
                 let r2 = await fn('abc', { exe: fake.exe, spawnGate: { maxCli: 2, countCli: spy, sampleCpu: spy, sampleRam: spy, state: createGateState(), ticketDir: false } })
                 assert.strict.deepEqual([kind, r2.ok, calls], [kind, true, 1]) //只數行程(RAM與CPU門檻預設關)
             }
+        })
+
+        it('spawnGate: true取預設門檻且不比對exe(JSDoc「true取預設且不受exe比對限制」): 假CLI之opencode照守(數行程、取RAM與CPU)而放行, 未給時同一假CLI不守; 其餘三家預設無限制項故true亦不守', function() {
+            //true無法帶注入鍵, 故於獨立子行程把取樣來源(os.cpus／freemem／totalmem、tasklist／ps)換成固定值: 不隨本機實際負載而變(帳本R-TESTHYG-1)
+            this.timeout(120000)
+            let fdTmp = path.join(FD_TEST, '_tmp', 'spawnGateTrue')
+            fs.rmSync(fdTmp, { recursive: true, force: true })
+            fs.mkdirSync(fdTmp, { recursive: true })
+            let r = spawnSync(process.execPath, [RUNNER_TRUE, fake.exe, fdTmp], { encoding: 'utf8', windowsHide: true, timeout: 90000 })
+            fs.rmSync(fdTmp, { recursive: true, force: true })
+            assert.strict.deepEqual([r.status, r.stderr], [0, ''])
+            let row = (kind, given, gated) => ({ kind, given, ok: true, failOpen: false, counted: gated, ramSampled: gated, cpuSampled: gated })
+            assert.strict.deepEqual(JSON.parse(r.stdout), [
+                row('opencode', 'none', false),
+                row('opencode', true, true),
+                row('claude', true, false),
+                row('codex', true, false),
+                row('antigravity', true, false),
+            ])
         })
     })
 

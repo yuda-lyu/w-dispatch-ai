@@ -1,6 +1,9 @@
 import assert from 'assert'
 import runFanoutPipeline from '../src/wkf/runFanoutPipeline.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('runFanoutPipeline', function() {

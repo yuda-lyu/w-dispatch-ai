@@ -3,6 +3,9 @@ import dispatchAiFallback, * as fallbackNs from '../src/dispatchAiFallback.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchAiFallbackBudgetCut — 封頂逾時budget-cut、提前返回帶quotaExhausted、預算檢查先於額度閘

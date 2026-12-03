@@ -3,6 +3,9 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { parseReadmeHeads, cmpVer, checkReadmeHeads } from './tools/readmeVersionsForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-readmeVersions.test.mjs — README〈行為變更紀錄〉各條標題之版號檢查(排程第345項)

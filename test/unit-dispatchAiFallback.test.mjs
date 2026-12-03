@@ -3,6 +3,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //getInjectedKey, 由假CLI之側通道報告(fake.lastReport(), 須於下一次呼叫前取)解出本次注入之金鑰;

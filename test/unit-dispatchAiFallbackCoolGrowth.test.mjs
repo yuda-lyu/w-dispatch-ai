@@ -6,6 +6,9 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFileStore from '../src/wkf/createFileStore.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchAiFallbackCoolGrowth — 冷卻紀錄{ at, n, reason }與冷卻加長(Gitea #130)

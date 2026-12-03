@@ -2,6 +2,9 @@ import assert from 'assert'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-dispatchAiFallbackEnvDownWait — 環境歸因envDown之等待不以剩餘預算封頂(上限5秒), 且工作流callAiWithFallback之回傳帶出envDown

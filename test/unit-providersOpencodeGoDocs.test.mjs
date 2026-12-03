@@ -2,6 +2,9 @@ import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-providersOpencodeGoDocs.test.mjs — OpenCode Go 之檔頭／條目註解／README 文字守門(Gitea #65, 2026-11-03 da65; 帳本 sgud/rule/rulebook_opencodego.md R-OCGO-1、R-OCGO-3)

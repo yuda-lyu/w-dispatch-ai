@@ -1,6 +1,9 @@
 import assert from 'assert'
 import opencodeGoUsage from '../src/opencodeGoUsage.mjs'
 import fakeServerForGoUsageTest, { W_OK } from './tools/fakeServerForGoUsageTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 // unit-opencodeGoUsage.test.mjs — OpenCode Go 用量查詢(Gitea #65, 2026-11-03 da65; 帳本 sgud/rule/rulebook_opencodego.md R-OCGO-2)

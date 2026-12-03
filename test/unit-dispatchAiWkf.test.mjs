@@ -3,6 +3,9 @@ import keys from 'lodash-es/keys.js'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import { NO_SIDE_EFFECT } from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 describe('dispatchAiWkf', function() {

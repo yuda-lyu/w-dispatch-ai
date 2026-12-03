@@ -3,6 +3,9 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import netGuard from './tools/netGuardForTest.mjs'
+
+netGuard()
 
 
 //loadCastCountOr, 動態匯入被測件: 修前此模組不存在時只使判定件之3案紅燈(站點盤點之案讀原始碼檔而以斷言紅燈, 可逐案統計且有摘要行)
