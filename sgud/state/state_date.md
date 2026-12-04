@@ -4,16 +4,17 @@
 
 ## 一、版本與未發布之改動
 
-- 未發布(預計 1.0.136;1.0.135 已發布;README 第 112 條;排程第 846 項,2026-12-04):`createUsageCounter` 預設日期改 `nowDay2str`、`claudeLimitUntil` 之日期是否存在改 `isday`、`wsemi` `^1.9.97`;`dist` 已重建;不宣告 `dayjs`.
+- 已發布:第 846 項(`createUsageCounter` 預設日期改 `nowDay2str`、`claudeLimitUntil` 之日期是否存在改 `isday`;README 第 112 條;含於 npm 1.0.137).
+- 未發布(預計 1.0.138;1.0.137 已發布;README 第 114 條;排程第 866 項,2026-12-04):`claudeLimitUntil` 之牆上時間換算與粗算選年改 wsemi `time2msTZ`／`addDay`(刪除 `zoneWall`、二次迭代、回驗、`Date.UTC`、`isday` 前置、`try/catch`)、`wsemi` `^1.9.98`;`dist` 已重建(`docs/` 未重產,由發布流程產製);不宣告 `dayjs`.
 
 ## 二、功能現況(對應帳本與測試)
 
 | 功能 | 帳本 | 測試 |
 |---|---|---|
-| 日期處理用 wsemi(今日字串、日期存在性;IANA 時區換算仍用 `Intl`) | `rulebook_date.md` R-DATE-1 | `test/unit-dateByWsemi.test.mjs`、`test/tools/dateTzRunnerForTest.mjs`;回歸 `unit-createUsageCounter`、`unit-subQuotaGate` |
+| 日期處理用 wsemi(今日字串、IANA 時區之牆上時間換算) | `rulebook_date.md` R-DATE-1 | `test/unit-dateByWsemi.test.mjs`、`test/tools/dateTzRunnerForTest.mjs`;回歸 `unit-createUsageCounter`、`unit-subQuotaGate`、`unit-quotaGateSubscription` |
 
 ## 三、已知待辦
 
 - (已裁示接受)隨 wsemi 升版,以 async generator 函數或已撤銷之函數 Proxy 為回呼者改按函數處理(README 第 112 條③).
-- 夏令重疊之牆上時間:檔頭與測試已照現行行為(依偏移正負取較早或較晚,R-DATE-1 第 8 點);裁示原文為「取較早」,實際只對負偏移時區成立——是否改行為為一律取較早,待裁示.
-- 已知限制(全域 `dayjs` 外掛、年份 0～99 之粗算選年):見 `rulebook_date.md` R-DATE-1 第 7 點.
+- 夏令重疊之牆上時間:依偏移正負取較早或較晚(R-DATE-1 第 8 點;2026-12-04 主控裁示行為不改).
+- 已知限制(年份小於 1 之現在、`time2msTZ` 之轉換次數前提、UTC 時刻可超出 9999 年):見 `rulebook_date.md` R-DATE-1 第 7 點.

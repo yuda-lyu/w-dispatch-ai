@@ -1,5 +1,6 @@
 import isestr from 'wsemi/src/isestr.mjs'
-import isday from 'wsemi/src/isday.mjs'
+import addDay from 'wsemi/src/addDay.mjs'
+import time2msTZ from 'wsemi/src/time2msTZ.mjs'
 
 
 // claudeLimitUntil.mjs — 由Claude Code官方額度訊息解析重置時刻(內部模組; Gitea #93; 帳本R-SPAWNGATE-6)
@@ -10,12 +11,14 @@ import isday from 'wsemi/src/isday.mjs'
 //   codex／antigravity之額度字樣本套件未見過, 不內建(由呼叫端經opt.quotaUntilOf注入, 見dispatchAiFallback.mjs)。
 //   此為與failureKind.mjs「對claude官方字樣之例外」同理之唯一內建字樣: 官方字串、版本間穩定度未知, 解析不到時只是少一次入帳。
 //
-// 【時間推算】括號內時區以Intl推算偏移(含夏令時間, 二次迭代並回驗牆上時間; 不存在之本地時刻〔夏令空窗〕回null)。
+// 【時間推算】括號內時區之牆上時間以wsemi time2msTZ換算為絕對時刻(含夏令時間; 本檔不自寫偏移推算與曆法; 帳本R-DATE-1)。
+//   不存在之本地時刻(夏令空窗、整日被跳過之日)回null: time2msTZ之'reject'回null而'compatible'與'later'同值(皆往後推)即空窗。
 //   夏令重疊(同一牆上時間出現兩次)時回其中之一: 撥慢後之UTC偏移為負之時區(America/*等)取較早之時刻, 零或正者(歐洲、澳洲等)取較晚之時刻
-//   (偏移由「牆上時間當UTC」起算所致; 帳本R-DATE-1)。
-//   所載日期是否存在以wsemi isday判定(帳本R-DATE-1; 年份超出0000～9999者回null)。
+//   (帳本R-DATE-1)。
+//   無效時區名、不存在之日期(如2月30日)、所載日期之年份超出0000～9999者, time2msTZ回null, 本檔亦回null。
 //   年份未載: 在{本年前一年, 本年, 次年}中取「不早於現在(減約兩天寬限)」之最近年份, 以跨年(12月底讀到1月初)正確; 年份只憑日期粗算選定, 不因該年該時刻不存在(夏令間隙)而改推次年;
 //   若所載時刻精確換算後落在現在之前(剛過去約兩天內的過時文字或時鐘誤差)或不存在, 回null(不往次年推, 免把已過期的訊息變成封鎖約一年再被截斷為8天的帳)。
+//   現在之年份小於1者回null(前一年不可表示, 略過之會誤取次年)。
 // 【上限】回傳值最晚為現在加capMs(預設8天; 週額度重置最遠7天), 逾者截斷。
 
 
@@ -30,54 +33,33 @@ let DEFAULT_CAP_MS = 8 * 86400000
 let STALE_MS = 50 * 3600000
 
 
-/**
- * 取某絕對時刻在某時區之牆上時間與UTC之差(毫秒; 牆上時間當UTC算減去實際時刻)
- *
- * @param {Number} utcMs 輸入絕對時刻毫秒
- * @param {String} tz 輸入IANA時區名(無效時Intl拋RangeError)
- * @returns {Object} 回傳物件{ offset, wall }，offset為偏移毫秒，wall為牆上時間欄位{ y, mo, d, h, mi }
- */
-function zoneWall(utcMs, tz) {
-    let dtf = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
-    let p = {}
-    for (let x of dtf.formatToParts(new Date(utcMs))) {
-        p[x.type] = x.value
-    }
-    let y = Number(p.year)
-    let mo = Number(p.month)
-    let d = Number(p.day)
-    let h = Number(p.hour) % 24
-    let mi = Number(p.minute)
-    let s = Number(p.second)
-    let asUtc = Date.UTC(y, mo - 1, d, h, mi, s)
-    return { offset: asUtc - Math.floor(utcMs / 1000) * 1000, wall: { y, mo, d, h, mi } }
-}
+//兩位補零(月、日、時、分)
+let pad2 = (v) => String(v).padStart(2, '0')
+
+//年、月欄位組日字串; 年超出0000～9999者組出之字串不合格式, 由wsemi函數判無效
+let dayStr = (y, mo, d) => `${String(y).padStart(4, '0')}-${pad2(mo)}-${pad2(d)}`
 
 
 /**
- * 某時區之牆上時間轉絕對時刻(不存在之本地時刻回NaN; 夏令重疊時取其一, 見檔頭【時間推算】)
+ * 某時區之牆上時間轉絕對時刻(不存在之本地時刻回null; 夏令重疊時取其一, 見檔頭【時間推算】)
  *
- * @param {Number} y 輸入年
- * @param {Number} mo 輸入月(1起)
- * @param {Number} d 輸入日
- * @param {Number} h 輸入時(0~23)
- * @param {Number} mi 輸入分
+ * @param {String} wall 輸入牆上時間字串'YYYY-MM-DDTHH:mm:ss'
  * @param {String} tz 輸入IANA時區名
- * @returns {Number} 回傳絕對時刻毫秒，無法換算回傳NaN
+ * @returns {Number|null} 回傳絕對時刻毫秒，日期或時區無效、時刻不存在回傳null
  */
-function wallToUtc(y, mo, d, h, mi, tz) {
-    let day = `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    if (!isday(day)) {
-        return NaN //如2月30日
+function wallToUtc(wall, tz) {
+    let u = time2msTZ(wall, tz, { disambiguation: 'reject' })
+    if (u !== null) {
+        return u //唯一
     }
-    let guess = Date.UTC(y, mo - 1, d, h, mi, 0)
-    let t1 = guess - zoneWall(guess, tz).offset
-    let t2 = guess - zoneWall(t1, tz).offset
-    let w = zoneWall(t2, tz).wall
-    if (w.y !== y || w.mo !== mo || w.d !== d || w.h !== h || w.mi !== mi) {
-        return NaN //夏令時間間隙等: 該牆上時間不存在
+    //以下為夏令空窗、夏令重疊或日期／時區無效
+    let c = time2msTZ(wall, tz) //未給disambiguation即'compatible'
+    let l = time2msTZ(wall, tz, { disambiguation: 'later' })
+    if (c === l) {
+        return null //空窗('compatible'與'later'同為往後推)或無效(兩者皆null)
     }
-    return t2
+    //夏令重疊: c較早、l較晚; l之UTC偏移 = 牆上時間當UTC - l, 零或正取l, 負取c
+    return l <= time2msTZ(wall, 'UTC') ? l : c
 }
 
 
@@ -88,7 +70,7 @@ function wallToUtc(y, mo, d, h, mi, tz) {
  * @param {Number|Date} [now=Date.now()] 輸入「現在」(毫秒或Date)，供年份推定與上限截斷
  * @param {Object} [opt={}] 輸入設定物件
  * @param {Number} [opt.capMs=691200000] 輸入上限毫秒(8天)，逾者截斷為現在加上限
- * @returns {String|null} 回傳重置時刻ISO字串；不符實見字樣、時區無效、時刻不存在、落在剛過去36小時內時回傳null
+ * @returns {String|null} 回傳重置時刻ISO字串；不符實見字樣、日期或時區無效、時刻不存在、所載時刻剛過去(約兩天內，見檔頭【時間推算】)時回傳null
  * @example
  *
  * import claudeLimitUntilOf from './src/claudeLimitUntil.mjs'
@@ -120,23 +102,26 @@ function claudeLimitUntilOf(text, now = Date.now(), opt = {}) {
     }
     let h = (h12 % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0)
     let tz = m[6].trim()
+    let hms = `T${pad2(h)}:${pad2(mi)}:00`
 
-    try {
-        //年份: 先以「牆上時間當UTC」粗算選年(不依賴時區換算是否成功, 免因夏令間隙等使該年失效而被推到次年), 取不早於「現在減容忍」之最近年份, 再精確換算
-        let y0 = new Date(nowMs).getUTCFullYear()
-        let y = [y0 - 1, y0, y0 + 1].find((yy) => Date.UTC(yy, mo - 1, d, h, mi) >= nowMs - STALE_MS)
-        if (y === undefined) {
-            return null
-        }
-        let t = wallToUtc(y, mo, d, h, mi, tz)
-        if (!Number.isFinite(t) || t < nowMs) {
-            return null //時刻不存在, 或落在剛過去(過時文字／時鐘誤差): 不猜
-        }
-        return new Date(Math.min(t, nowMs + capMs)).toISOString()
+    //年份: 先以「牆上時間當UTC」粗算選年(不依賴時區換算是否成功, 免因夏令間隙等使該年失效而被推到次年), 取不早於「現在減容忍」之最近年份, 再精確換算
+    let y0 = new Date(nowMs).getUTCFullYear()
+    if (!(y0 >= 1)) {
+        return null //前一年不可表示(超出Date範圍之now為NaN)
     }
-    catch {
-        return null //時區名無效(Intl拋RangeError)等
+    //粗算: 自當月1日加(d - 1)日, 日超出當月者依曆法進位(如平年之2月29日以3月1日比較, 其後精確換算判不存在); 超出9999年者不入選
+    let y = [y0 - 1, y0, y0 + 1].find((yy) => {
+        let rough = time2msTZ(`${addDay(dayStr(yy, mo, 1), d - 1)}${hms}`, 'UTC')
+        return rough !== null && rough >= nowMs - STALE_MS
+    })
+    if (y === undefined) {
+        return null
     }
+    let t = wallToUtc(`${dayStr(y, mo, d)}${hms}`, tz)
+    if (t === null || t < nowMs) {
+        return null //日期、時區無效或時刻不存在, 或落在剛過去(過時文字／時鐘誤差): 不猜
+    }
+    return new Date(Math.min(t, nowMs + capMs)).toISOString()
 }
 
 

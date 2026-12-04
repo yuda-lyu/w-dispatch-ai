@@ -9,10 +9,14 @@ import netGuard from './tools/netGuardForTest.mjs'
 netGuard()
 
 
-// 規格來源: 第846項(日期處理改用wsemi; 帳本R-DATE-1)。
+// 規格來源: 第846項(日期處理改用wsemi; 帳本R-DATE-1)、第866項(牆上時間換算改wsemi time2msTZ)。
 //   S1 createUsageCounter未給getDate(或getDate不可用)時之日期鍵 = 主機本機時區之今日, 格式'YYYY-MM-DD'(createUsageCounter之JSDoc「預設隨系統時區」「()=>'YYYY-MM-DD'」; wsemi nowDay2str)
-//   S2 claudeLimitUntilOf: 不存在之日期回null(claudeLimitUntil.mjs檔頭「不猜」; 日曆判定用wsemi isday), 年份超出0000～9999回null(wsemi日期函數之範圍)
+//   S2 claudeLimitUntilOf: 不存在之日期回null(claudeLimitUntil.mjs檔頭「不猜」), 年份超出0000～9999回null(wsemi日期函數之範圍)
 //   S3 claudeLimitUntilOf之結果只依訊息內之IANA時區, 與主機時區無關
+//   S4 夏令空窗回null, 夏令重疊依撥慢後之UTC偏移取其一: 負取較早、零或正取較晚(claudeLimitUntil.mjs檔頭【時間推算】)
+//   S5 西元1～100年之「現在」照常換算(改前因Date.UTC將0～99年對映為19xx而回null); 「現在」之年份小於1者回null(檔頭【時間推算】)
+//   S6 年份未載之粗算以「牆上時間當UTC」比較「現在減50小時」(檔頭【時間推算】、STALE_MS註解), 與時區偏移無關; 所載時刻早於現在回null、等於現在照回; 前一年之時刻尚未到者照回
+//   S7 1970年以前之歷史轉換(改前改後不同, 改後合檔頭【時間推算】): 單次由正偏移撥慢為負偏移之重疊取較早; 不足1分鐘之空窗回null
 // 多時區以子行程env.TZ指定, 並斷言getTimezoneOffset()與整日跳過之特徵確已生效(不用shell之TZ=前綴)。
 
 
@@ -150,27 +154,117 @@ describe('日期處理改用wsemi(第846項)', function() {
         assert.strict.deepEqual(got, ['0500-06-02T17:00:00.000Z', '9999-12-30T19:00:00.000Z', null])
     })
 
-    it('S3: claudeLimitUntilOf之結果與主機時區無關(含主機於該日整日跳過之Pacific/Apia)', function() {
+    //S4之案: [訊息所載, 現在(UTC), 期望]; 期望值依各時區之轉換規則手算
+    let DST_CASES = [
+        //America/New_York: 撥快2027-03-14 2am→3am(空窗); 撥慢2027-11-07 2am→1am(撥慢後-05:00, 取較早)
+        ['Mar 14, 2:30am (America/New_York)', utc(2027, 3, 10), null],
+        ['Nov 7, 1:30am (America/New_York)', utc(2027, 11, 4), '2027-11-07T05:30:00.000Z'],
+        //America/Havana: 撥慢2027-11-07 1am→0am(撥慢後-05:00, 取較早)
+        ['Nov 7, 12:30am (America/Havana)', utc(2027, 11, 4), '2027-11-07T04:30:00.000Z'],
+        //America/Santiago: 撥慢2027-04-03 24:00→23:00(撥慢後-04:00, 取較早)
+        ['Apr 3, 11:30pm (America/Santiago)', utc(2027, 4, 1), '2027-04-04T02:30:00.000Z'],
+        //Atlantic/Azores: 撥快2027-03-28 0am→1am(空窗); 撥慢2027-10-31 1am→0am(+00:00→-01:00, 撥慢後為負, 取較早)
+        ['Mar 28, 12:30am (Atlantic/Azores)', utc(2027, 3, 25), null],
+        ['Oct 31, 12:30am (Atlantic/Azores)', utc(2027, 10, 28), '2027-10-31T00:30:00.000Z'],
+        //Europe/London、Europe/Dublin: 撥慢2027-10-31後為+00:00(取較晚)
+        ['Oct 31, 1:30am (Europe/London)', utc(2027, 10, 28), '2027-10-31T01:30:00.000Z'],
+        ['Oct 31, 1:30am (Europe/Dublin)', utc(2027, 10, 28), '2027-10-31T01:30:00.000Z'],
+        //Australia/Sydney: 撥慢2027-04-04後為+10:00(取較晚)
+        ['Apr 4, 2:30am (Australia/Sydney)', utc(2027, 4, 1), '2027-04-03T16:30:00.000Z'],
+        //Australia/Lord_Howe(夏令只差30分): 撥慢後+10:30(取較晚); 撥快2027-10-03 2:00→2:30
+        ['Apr 4, 1:45am (Australia/Lord_Howe)', utc(2027, 4, 1), '2027-04-03T15:15:00.000Z'],
+        ['Oct 3, 2:15am (Australia/Lord_Howe)', utc(2027, 10, 1), null],
+        ['Oct 3, 2:30am (Australia/Lord_Howe)', utc(2027, 10, 1), '2027-10-02T15:30:00.000Z'],
+        //Pacific/Chatham: 撥慢2027-04-04後為+12:45(取較晚)
+        ['Apr 4, 3am (Pacific/Chatham)', utc(2027, 4, 1), '2027-04-03T14:15:00.000Z'],
+    ]
+
+    //S5之案
+    let EARLY_CASES = [
+        ['Jun 2, 5pm (UTC)', utc(50, 6, 1), '0050-06-02T17:00:00.000Z'],
+        ['Jun 2, 5pm (America/New_York)', utc(50, 6, 1), '0050-06-02T21:56:02.000Z'], //地方平時-04:56:02
+        ['Jun 2, 5pm (Asia/Taipei)', utc(99, 6, 1), '0099-06-02T08:54:00.000Z'], //地方平時+08:06
+        ['Jan 2, 5pm (UTC)', utc(1, 1, 1), '0001-01-02T17:00:00.000Z'],
+        ['Jun 2, 5pm (UTC)', utc(100, 6, 1), '0100-06-02T17:00:00.000Z'], //前一年99曾被對映為1999
+        ['Jun 2, 5pm (UTC)', utc(101, 6, 1), '0101-06-02T17:00:00.000Z'],
+        ['Jan 2, 5pm (UTC)', utc(0, 1, 1), null], //現在之年份0
+        ['Jun 2, 5pm (UTC)', utc(-1, 6, 1), null],
+        ['Dec 31, 5pm (UTC)', utc(1, 1, 1), null], //前一年(0000年)之12月31日剛過去: 過時, 不推到次年
+        ['Dec 31, 5pm (UTC)', utc(0, 1, 1), null], //現在之年份0: 前一年不可表示
+        //1970年以前之現在(毫秒為負): 無效時區、不存在之日期、夏令空窗仍回null
+        ['Jun 2, 5pm (Not/AZone)', utc(50, 6, 1), null],
+        ['Jun 31, 5pm (UTC)', utc(50, 6, 1), null],
+        ['Apr 27, 2:30am (America/New_York)', utc(1969, 4, 25), null], //1969-04-27 2am→3am
+    ]
+
+    let limitText = (s) => `hit your weekly limit · resets ${s}`
+    let runCases = (cases) => cases.map(([s, nowMs]) => [s, claudeLimitUntilOf(limitText(s), nowMs)])
+    let wantCases = (cases) => cases.map(([s, , want]) => [s, want])
+
+    it('S3: claudeLimitUntilOf之結果與主機時區無關(含主機於該日整日跳過之Pacific/Apia、夏令重疊與空窗、年份未滿四位)', function() {
+        let cases = [
+            ['Nov 9, 5pm (Asia/Taipei)', utc(2026, 11, 6, 4), '2026-11-09T09:00:00.000Z'],
+            ['Dec 30, 5pm (Asia/Taipei)', utc(2011, 12, 29), '2011-12-30T09:00:00.000Z'],
+            ['Dec 30, 5pm (Pacific/Apia)', utc(2011, 12, 29), null], //該牆上時間於Pacific/Apia不存在
+            ['Feb 29, 5pm (UTC)', utc(2028, 2, 25), '2028-02-29T17:00:00.000Z'],
+            ...DST_CASES,
+            ...EARLY_CASES,
+        ]
+        //首案之後另加一案取6月之主機偏移, 用以確認TZ已生效
         let jobs = [
-            { kind: 'limit', nowMs: utc(2026, 11, 6, 4), text: 'You\'ve hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)' },
-            { kind: 'limit', nowMs: utc(2011, 12, 29), text: 'hit your weekly limit · resets Dec 30, 5pm (Asia/Taipei)' },
-            { kind: 'limit', nowMs: utc(2011, 12, 29), text: 'hit your weekly limit · resets Dec 30, 5pm (Pacific/Apia)' },
-            { kind: 'limit', nowMs: utc(2027, 3, 10), text: 'hit your weekly limit · resets Mar 14, 2:30am (America/New_York)' },
-            { kind: 'limit', nowMs: utc(2028, 2, 25), text: 'hit your weekly limit · resets Feb 29, 5pm (UTC)' },
+            { kind: 'limit', nowMs: utc(2027, 6, 1), text: '' },
+            ...cases.map(([s, nowMs]) => ({ kind: 'limit', nowMs, text: limitText(s) })),
         ]
-        let want = [
-            '2026-11-09T09:00:00.000Z',
-            '2011-12-30T09:00:00.000Z',
-            null, //該牆上時間於Pacific/Apia不存在
-            null, //夏令間隙
-            '2028-02-29T17:00:00.000Z',
+        //[主機時區, 2027-06-01之getTimezoneOffset, 2011-12-30之本機日]
+        let hosts = [
+            ['UTC', 0, 30],
+            ['Asia/Taipei', -480, 30],
+            ['America/New_York', 240, 30],
+            ['Europe/London', -60, 30],
+            ['Australia/Lord_Howe', -630, 30],
+            ['Pacific/Apia', -780, 31],
         ]
-        let zones = ['UTC', 'Asia/Taipei', 'America/New_York', 'Pacific/Apia']
-        let got = zones.map((tz) => {
+        let got = hosts.map(([tz]) => {
             let r = runInZone(tz, jobs)
-            return [tz, r.skipDay, r.jobs.map((x) => x.value)]
+            return [tz, r.jobs[0].offset, r.skipDay, r.jobs.slice(1).map((x, i) => [cases[i][0], x.value])]
         })
-        assert.strict.deepEqual(got, zones.map((tz) => [tz, tz === 'Pacific/Apia' ? 31 : 30, want]))
+        assert.strict.deepEqual(got, hosts.map(([tz, offset, skipDay]) => [tz, offset, skipDay, wantCases(cases)]))
+    })
+
+    it('S4: 夏令空窗回null; 重疊時撥慢後偏移為負之時區取較早、零或正者取較晚(含30分夏令、跨零偏移、午夜轉換)', function() {
+        assert.strict.deepEqual(runCases(DST_CASES), wantCases(DST_CASES))
+    })
+
+    it('S5: 西元1～100年之現在照常換算(含含秒之地方平時); 現在之年份小於1回null', function() {
+        assert.strict.deepEqual(runCases(EARLY_CASES), wantCases(EARLY_CASES))
+    })
+
+    it('S6: 年份未載之粗算以牆上時間當UTC與「現在減50小時」比較, 偏移-11與+14之時區同一界線', function() {
+        let edge = utc(2026, 11, 9, 17) + 50 * 3600000 //所載牆上時間當UTC + 50小時
+        let nextCapped = new Date(edge + 1 + 8 * 86400000).toISOString() //過界1毫秒: 取次年, 再截斷於現在加8天
+        let got = ['Pacific/Pago_Pago', 'Pacific/Kiritimati'].map((z) => [
+            claudeLimitUntilOf(limitText(`Nov 9, 5pm (${z})`), edge),
+            claudeLimitUntilOf(limitText(`Nov 9, 5pm (${z})`), edge + 1),
+        ])
+        assert.strict.deepEqual(got, [[null, nextCapped], [null, nextCapped]])
+        //1月1日讀到「Dec 31」: 取前一年而為剛過去之過時文字, 回null(不推到本年年底)
+        assert.strict.deepEqual(claudeLimitUntilOf(limitText('Dec 31, 5pm (UTC)'), utc(2027, 1, 1)), null)
+        //同為前一年之日期, 所在時區尚未到者照回(2027-01-01T02:00Z時洛杉磯仍在2026-12-31)
+        assert.strict.deepEqual(claudeLimitUntilOf(limitText('Dec 31, 11pm (America/Los_Angeles)'), utc(2027, 1, 1, 2)), '2027-01-01T07:00:00.000Z')
+        //所載時刻等於現在照回, 早於現在1毫秒即回null
+        assert.strict.deepEqual(
+            [utc(2026, 11, 9, 17), utc(2026, 11, 9, 17) + 1].map((now) => claudeLimitUntilOf(limitText('Nov 9, 5pm (UTC)'), now)),
+            ['2026-11-09T17:00:00.000Z', null])
+    })
+
+    it('S7: 歷史轉換——單次由正偏移撥慢為負偏移之重疊取較早; 不足1分鐘之空窗回null(改前取較晚、回不存在之時刻)', function() {
+        let got = [
+            //Pacific/Kwajalein: 1969-09-30T13:00Z由+11:00撥慢為-12:00, 撥慢後偏移為負
+            claudeLimitUntilOf(limitText('Sep 30, 1pm (Pacific/Kwajalein)'), utc(1969, 9, 28)),
+            //Pacific/Tongatapu: 1945-09-09 23:59:59跳至09-10 00:00:48(地方平時改制), 00:00:00不存在
+            claudeLimitUntilOf(limitText('Sep 10, 12am (Pacific/Tongatapu)'), utc(1945, 9, 8)),
+        ]
+        assert.strict.deepEqual(got, ['1969-09-30T02:00:00.000Z', null])
     })
 
 })

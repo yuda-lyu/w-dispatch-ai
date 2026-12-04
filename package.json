@@ -1,9 +1,9 @@
 {
   "name": "w-dispatch-ai",
-  "version": "1.0.137",
+  "version": "1.0.138",
   "main": "dist/w-dispatch-ai.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.97"
+    "wsemi": "^1.9.98"
   },
   "devDependencies": {
     "w-package-tools": "^1.1.34"

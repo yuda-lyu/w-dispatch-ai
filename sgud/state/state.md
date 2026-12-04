@@ -32,7 +32,7 @@
 | 2026-12-03 da837(排程第 837 項;wsemi 1.9.95:CLI 非驗證失敗重試改用 `execCli` 之 `stopRetryIf`／`beforeRetry` 接縫、`dispatchOpencode` 判中之樹殺改用 `execProcessKillPid`;刪 `killProcessTree.mjs`) | `sgud/state/state_retryseam.md` | 未發布(預計 1.0.135;README 第 111 條;帳本 R-RETRYSEAM-1～2):對呼叫端行為不變(`done.reason` 之 `'stopped'` 對應回 `'exhausted'`;呼叫端之 `beforeRetry` 不轉傳);有驗證且有期限之路徑保留接管(三項無法等價);新測試 `unit-runExecCliRetrySeam`(26 案)、變異 21／21 殺死、全套 2377 passing／1 pending;待辦:POSIX 樹殺屬 wsemi 未實測、docs 殘留頁、下游技能清單(主控) |
 | 2026-12-04 補輪:測試衛生(排程第 846 項) | `sgud/rule/rulebook_testhyg.md` | 全套不對外發請求(每檔 `netGuard()`);連網守門改 `WDA_ONLINE_TESTS=1` 才跑(偵測上游下架須明示開啟);守門案不隨本機負載;README 第 113 條 |
 | 2026-12-04 JSDoc 範例與行註解不含個人 email／帳號名(第 863 項) | `sgud/rule/rulebook_privmail.md` | 未發布:三個 `getQuota*` 範例改 `user@example.com`、agy 檔頭註解去帳號名、`docs/` 已重產(`dist/` 逐位不變);新測試 `unit-noPersonalEmail`(4 案);行為無改動(README 無需增列) |
-| 2026-12-04 日期處理用 wsemi 日期函數(排程第 846 項) | `sgud/state/state_date.md` | 未發布(預計 1.0.136;README 第 112 條;帳本 R-DATE-1):`nowDay2str`／`isday` 取代自寫、`wsemi` `^1.9.97`、dist 已重建 |
+| 2026-12-04 日期處理用 wsemi 日期函數(排程第 846、866 項) | `sgud/state/state_date.md` | 846 已發布(1.0.137);866 未發布(預計 1.0.138;README 第 114 條;帳本 R-DATE-1):`claudeLimitUntil` 之時區換算改 `time2msTZ`、`wsemi` `^1.9.98`、dist 已重建 |
 | 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` | 2026-11-01 da40／da42(Gitea #40／#42):自專案端執行殼移入之 8 個匯出與契約字面;2026-11-02 da52:逐次 `budgetMs`;r3da:`oneline` 與 `strTruncate` 站點 |
 
 ### da762／da762b(2026-11-30;原 `state_da762.md` 併入)
