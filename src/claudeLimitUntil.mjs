@@ -1,4 +1,5 @@
 import isestr from 'wsemi/src/isestr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import addDay from 'wsemi/src/addDay.mjs'
 import time2msTZ from 'wsemi/src/time2msTZ.mjs'
 
@@ -83,11 +84,13 @@ function claudeLimitUntilOf(text, now = Date.now(), opt = {}) {
     if (!isestr(text)) {
         return null
     }
-    let nowMs = now instanceof Date ? now.getTime() : Number(now)
-    if (!Number.isFinite(nowMs)) {
+    //now須為Date或有效數字(isenum; null等視為無效, 不當成0), capMs須為有效正數(數字字串亦可)
+    let nowRaw = now instanceof Date ? now.getTime() : now
+    if (!isenum(nowRaw)) {
         return null
     }
-    let capMs = Number.isFinite(opt?.capMs) && opt.capMs > 0 ? opt.capMs : DEFAULT_CAP_MS
+    let nowMs = Number(nowRaw)
+    let capMs = isenum(opt?.capMs, { gt: 0 }) ? Number(opt.capMs) : DEFAULT_CAP_MS
 
     let m = LIMIT_RE.exec(text)
     if (!m) {

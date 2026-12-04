@@ -1,6 +1,8 @@
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
+import isbol from 'wsemi/src/isbol.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import { probeReadable, errMsg } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import { castOutputTokenMax } from './outputTokenMax.mjs'
@@ -88,7 +90,7 @@ function readBoolOpt(v, name) {
     if (!given(v)) {
         return { value: null, err: '' }
     }
-    if (v === true || v === false) {
+    if (isbol(v)) {
         return { value: v, err: '' }
     }
     return { value: null, err: bad(name, 'a boolean', v) }
@@ -258,7 +260,7 @@ function checkObjValues(v, name, vals) {
         ? (x) => x === undefined || x === null || isestr(x)
         : vals === 'obj'
             ? (x) => x === undefined || x === null || isobj(x)
-            : (x) => x === undefined || typeof x === 'string'
+            : (x) => x === undefined || isstr(x)
     let want = vals === 'exe' ? 'non-empty strings' : vals === 'obj' ? 'objects' : 'strings'
     let n = 0
     let first = ''
@@ -418,7 +420,7 @@ function readEnumOpt(v, name, list) {
     if (v === undefined || v === null || v === '') {
         return { value: null, err: '' }
     }
-    if (typeof v === 'string' && list.includes(v)) {
+    if (isstr(v) && list.includes(v)) {
         return { value: v, err: '' }
     }
     return { value: null, err: `${name} must be one of ${list.join(', ')} when given (got ${typeof v}); an invalid ${name} is rejected instead of silently falling back to the default` }
@@ -501,7 +503,7 @@ function checkConfigOpt(v, name = 'config') {
     if (!p.ok) {
         return `${name} is not JSON-serializable: ${p.reason}`
     }
-    if (typeof v === 'string') {
+    if (isstr(v)) {
         return ''
     }
     if (typeof v === 'object' && p.tag === '[object Object]') {

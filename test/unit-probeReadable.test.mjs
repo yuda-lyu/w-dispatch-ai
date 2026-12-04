@@ -46,6 +46,29 @@ let HOSTILE = {
 
 describe('probeReadable(可讀性探針)', function() {
 
+    it('原因為固定詞彙(wsemi chkReadable; 2026-12-04排程第896項D1): 不帶原例外訊息(其內可能含機密值), 標籤與自有鍵之讀取各有其詞彙', function() {
+        //規格: 帳本R-USERFN-4(第896項改): 不可讀之原因取chkReadable之固定詞彙, 不回顯值、不帶原例外訊息
+        let secret = 'sk-ant-api03-SECRET-IN-ERROR-0123456789'
+        let tagBoom = Object.defineProperty({}, Symbol.toStringTag, {
+            get: () => {
+                throw new Error(secret)
+            },
+        })
+        let keysBoom = new Proxy({}, {
+            ownKeys: () => {
+                throw new Error(secret)
+            },
+        })
+        let rows = [tagBoom, keysBoom, revoked()].map((v) => probeReadable(v, 'headers').msg)
+        assert.strict.deepEqual(rows, [
+            'headers is not readable: tag is unreadable',
+            'headers is not readable: keys are unreadable',
+            'headers is not readable: tag is unreadable',
+        ])
+        let c = readCallerObj(keysBoom, 'env')
+        assert.strict.deepEqual([c.ok, c.msg], [false, 'env is not readable: keys are unreadable'])
+    })
+
     it('敵意值(已撤銷之Proxy、Symbol.toStringTag拋錯、ownKeys陷阱拋錯、get陷阱拋錯): 皆不拋錯、回ok為false並帶\'<name> is not readable: <原因>\'', function() {
         //規格: 帳本R-USERFN-4——不可讀者回錯誤訊息供站點以params回報; 探針本身不拋錯
         let rows = []

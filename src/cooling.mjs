@@ -1,7 +1,7 @@
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import isenum from 'wsemi/src/isenum.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import castPintOr from './castPintOr.mjs'
 import { callHookSync } from './callUserFn.mjs'
 
@@ -53,9 +53,8 @@ let FIXED_REASONS = new Set(['quota', 'budget'])
  */
 function coolCfgOf(o) {
     let cooldownMs = castPintOr(o?.cooldownMs, 0)
-    let g = o?.cooldownGrowth
-    let gn = isenum(g) ? Number(typeof g === 'string' ? g.trim() : g) : NaN //數字類收數字字串(K7)
-    let growth = (Number.isFinite(gn) && gn >= 1) ? gn : DEFAULT_GROWTH
+    //倍率: ≥1之有效數字(數字字串亦可, K7), 其餘取預設; 判定與取值交wsemi getOptReader之rd.num。呼叫端物件之讀法不變(含繼承鍵), 故讀值後另組一般物件供讀取
+    let growth = getOptReader('w-dispatch-ai cooling', { cooldownGrowth: o?.cooldownGrowth }).num('cooldownGrowth', DEFAULT_GROWTH, { min: 1 })
     let maxMs = castPintOr(o?.cooldownMaxMs, DEFAULT_COOLDOWN_MAX_MS)
     if (maxMs < cooldownMs) {
         maxMs = cooldownMs

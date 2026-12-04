@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
 
 
 // quotaJudge.mjs — 用量門檻之共用判定件(內部模組; OpenCode Go〔goQuotaGate.mjs〕與訂閱類〔subQuotaGate.mjs〕共用; Gitea #93; 帳本R-SPAWNGATE-6)
@@ -30,13 +31,13 @@ function judgeWindowItems(items) {
         let m = get(it, 'max', null)
         let pct = get(it, 'percent', null)
         let hasPct = pct !== null && pct !== undefined && isenum(pct)
-        let overLimit = m !== null && hasPct && Number(typeof pct === 'string' ? pct.trim() : pct) >= m
+        let overLimit = m !== null && hasPct && cdbl(pct) >= m
         let stated = get(it, 'limited', false) === true
         if (overLimit || stated) {
             let rs = get(it, 'resetsAt', null)
             windows.push({
                 name: it.name,
-                percent: hasPct ? Number(typeof pct === 'string' ? pct.trim() : pct) : null,
+                percent: hasPct ? cdbl(pct) : null,
                 resetsAt: isestr(rs) ? rs : null,
                 limited: stated,
             })

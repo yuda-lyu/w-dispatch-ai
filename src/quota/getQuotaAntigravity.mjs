@@ -1,4 +1,3 @@
-import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
@@ -6,7 +5,11 @@ import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
+import sep from 'wsemi/src/sep.mjs'
+import fsReadText from 'wsemi/src/fsReadText.mjs'
+import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import strCompareForVersion from 'wsemi/src/strCompareForVersion.mjs'
 import castTimerMs from '../castTimerMs.mjs'
@@ -15,6 +18,7 @@ import { isSpawnFail } from '../getErrorType.mjs'
 import toQuotaLabel from './toQuotaLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 
 
 // getQuotaAntigravity.mjs — 查詢Antigravity(Google側, agy CLI)帳號之當前額度
@@ -54,10 +58,6 @@ let DEFAULT_EXE = 'agy'
 let DEFAULT_TIMEOUT_MS = 60000
 let MIN_VERSION = '1.1.11'
 let INSTALL_HINT = 'see https://antigravity.google/docs/cli/ for install and login' //未能啟動時之指引, 版本把關與agyPrint共用
-
-
-//十進位數字字串(含正負號、小數、科學記號與前後空白); 非此形式之字串(如'0x10'、'0o7'、'0b1')視為未知
-let DECIMAL = /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i
 
 
 //各窗口字串對應之秒數; 未列者以正則解析Nh/Nd, 皆不成則null(標籤退回桶名)
@@ -115,17 +115,13 @@ function fromBucket(g, b) {
         return null
     }
 
-    //usedPercent, 由剩餘比例反推; 文件載明可能為數值或字串故一律轉數值, 字串只接受十進位形式('0x10'等經Number會被當成數值而假造比例);
-    //Infinity(字串'Infinity'或JSON之1e400)亦通過isnum, 而cdbl(toFinite)會把它換成MAX_VALUE, 推得-Infinity經夾值變成「剩餘100%」(-1e400則假造用罄), 故以原值判有限, 非有限視為未知;
-    //有限但越界者(1.7、1e306、-0.2)先夾至0~1再換算, 免極大值使(1-v)*10^4溢位而與1.7之結果不一致
+    //usedPercent, 由剩餘比例反推; 文件載明可能為數值或字串, 只採有效數字(wsemi isenum: 有限之十進位數字或其字串; '0x10'、'Infinity'、1e400、下溢為0之'1e-400'皆視為未知,
+    //免假造「剩餘100%」或「已用100%」); 有限但越界者(1.7、1e306、-0.2)先夾至0~1再換算, 免極大值使(1-v)*100溢位而與1.7之結果不一致
     let rf = get(b, 'remaining_fraction', null)
     let usedPercent = null
-    if (isnum(rf) && (typeof rf !== 'string' || DECIMAL.test(rf))) {
-        let v = Number(rf)
-        if (Number.isFinite(v)) {
-            v = Math.min(1, Math.max(0, v))
-            usedPercent = Math.round((1 - v) * 100 * 100) / 100
-        }
+    if (isenum(rf)) {
+        let v = Math.min(1, Math.max(0, Number(rf)))
+        usedPercent = Math.round((1 - v) * 100 * 100) / 100 //不用wsemi round: 理由同toQuotaWindow之remainingPercent
     }
 
     //scope與label, 群組名為範圍; 窗口秒數可推得時標籤為「5小時(Gemini Models)」, 否則退回桶名
@@ -183,7 +179,7 @@ async function agyPrint(exe, cmd, o) {
     let r = await execCli(exe, args, { timeoutMs: o.timeoutMs, cwd: o.cwd })
 
     //stdout最後一行非空者為JSON
-    let last = String(get(r, 'stdout', '')).trim().split('\n').map((s) => s.trim()).filter((s) => s !== '').pop() || ''
+    let last = sep(String(get(r, 'stdout', '')), '\n').pop() || ''
     let j = null
     try {
         j = JSON.parse(last)
@@ -265,6 +261,13 @@ async function getQuotaAntigravity(email = '', opt = {}) {
     //emailWant
     let emailWant = isestr(email) ? email : ''
 
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
+    let ro = readOwnOpt('w-dispatch-ai getQuotaAntigravity', opt, ['exe', 'cwd', 'timeoutMs', 'checkVersion', 'withCredits'], ['timeoutMs'])
+    if (ro.err !== '') {
+        return toQuotaResult('antigravity', { emailWant, source, durationMs: Date.now() - t0, error: ro.err, errorType: 'params' })
+    }
+    opt = ro.o
+
     //exe與cwd: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而換執行檔)
     let rexe = readStrOpt(get(opt, 'exe', null), 'exe')
     let rcwd = readStrOpt(get(opt, 'cwd', null), 'cwd')
@@ -315,7 +318,7 @@ async function getQuotaAntigravity(email = '', opt = {}) {
                 errorType: errorTypeV,
             })
         }
-        version = String(get(rv, 'stdout', '')).trim().split('\n')[0]
+        version = sep(String(get(rv, 'stdout', '')), '\n')[0] || '' //首個非空行(CRLF之行尾\r一併去除)
 
         //strCompareForVersion可直接餵--version原始輸出; 解析不出三段版本號回null, 一律視為不達門檻
         let cmp = strCompareForVersion(version, MIN_VERSION)
@@ -340,12 +343,8 @@ async function getQuotaAntigravity(email = '', opt = {}) {
         //usage
         ru = await agyPrint(exe, '/usage', { timeoutMs, cwd, logFile })
 
-        //email, 自log取得(agy於認證後寫入applyAuthResult行)
-        let log = ''
-        try {
-            log = fs.readFileSync(logFile, 'utf8')
-        }
-        catch (err) {}
+        //email, 自log取得(agy於認證後寫入applyAuthResult行); 讀不到(fsReadText回error)視為空字串
+        let log = fsReadText(logFile).success || ''
         let m = log.match(/applyAuthResult: email=([^,\s]+), authMethod=(\w+)/)
         if (m) {
             emailHave = m[1]
@@ -365,10 +364,7 @@ async function getQuotaAntigravity(email = '', opt = {}) {
 
     }
     finally {
-        try {
-            fs.unlinkSync(logFile)
-        }
-        catch (err) {}
+        fsDeleteFileSafe(logFile) //不拋錯(不存在亦為成功); 被短暫占用時自行重試
     }
 
     if (!ru.ok) {

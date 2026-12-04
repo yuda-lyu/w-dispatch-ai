@@ -124,7 +124,6 @@ describe('src內次數類判定站點之盤點(R-COUNT-1)', function() {
             }
         }
         let want = {
-            'buildValidator.mjs': 1, //驗證規則min:N
             'dispatchAiFallback.mjs': 1, //coolAfterFails
             'dispatchApiAnthropic.mjs': 1, //maxRetries
             'dispatchApiOpenaiCompat.mjs': 1,

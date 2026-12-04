@@ -3,6 +3,7 @@ import includes from 'lodash-es/includes.js'
 import adapters from './adapters.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import { withOutputInfo } from './failureDiag.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 /**
@@ -49,7 +50,7 @@ async function dispatchAi(kind, prompt, opt = {}) {
 
     //check kind, 須為對照表既有鍵名, 不可用物件取值判斷, 否則'constructor'等原型鍵會誤判為有效
     //kind以typeof判型、訊息不對物件類呼叫String(toString拋錯或已撤銷之Proxy會再拋而reject)
-    if (typeof kind !== 'string' || kind === '' || !includes(ks, kind)) {
+    if (!isstr(kind) || kind === '' || !includes(ks, kind)) {
         let shown = (kind === null || (typeof kind !== 'object' && typeof kind !== 'function')) ? String(kind) : `[${typeof kind}]`
         return getErrorResult(`unknown ai kind: "${shown}" (available: ${ks.join(', ')})`)
     }

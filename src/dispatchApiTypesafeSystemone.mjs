@@ -3,12 +3,11 @@ import isobj from 'wsemi/src/isobj.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import delay from 'wsemi/src/delay.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import castCountOr from './castCountOr.mjs'
 import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
-import buildValidator from './buildValidator.mjs'
+import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
@@ -17,7 +16,8 @@ import { secretHeaderValues, redactApiKeyText, redactDeep } from './redactText.m
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { safeValidateAsync } from './checkTruncation.mjs'
 import describeNonJsonBody from './describeNonJsonBody.mjs'
-import { readAttemptHints, retryFits, capByHints, createCutTracker } from './attemptDeadline.mjs'
+import { readAttemptHints } from './attemptDeadline.mjs'
+import retryRestCall from './retryRestCall.mjs'
 
 
 // dispatchApiTypesafeSystemone.mjs — 以fetch直呼TypeSafe AI之System One API(POST /v1/systemone)
@@ -71,7 +71,6 @@ let DEFAULT_BASE_URL = 'https://api.typesafe.ai/v1'
 let DEFAULT_MODEL = 'jev-latest'
 let DEFAULT_TIMEOUT_MS = dfTimeoutMs //全套件統一預設300000
 let DEFAULT_RETRY_DELAY_MS = 5000
-let MAX_RETRY_DELAY_MS = 15000
 
 
 //optTruncate, 裁切失敗結果之內容時於刪節號後標註原始總長度(同execCli)
@@ -390,7 +389,7 @@ async function dispatchApiTypesafeSystemone(prompt, opt = {}) {
     let retryDelayMs = castPintOr(get(opt, 'retryDelayMs', null), DEFAULT_RETRY_DELAY_MS)
 
     //validator
-    let validator = buildValidator(get(opt, 'validate', null))
+    let validator = buildOutputValidator(get(opt, 'validate', null))
 
     //url, baseURL尾端斜線正規化後接上端點
     let url = baseURL.replace(/\/+$/, '') + '/systemone'
@@ -430,46 +429,18 @@ async function dispatchApiTypesafeSystemone(prompt, opt = {}) {
     //secrets, 錯誤路徑須遮蔽之機密值: 全部機密標頭值(Authorization、呼叫端自給之x-api-key等; Content-Type與Accept-Encoding除外)與key本身(伺服器常回顯去掉Bearer前綴之本體)
     let secrets = [...secretHeaderValues(headers), ...(isestr(key) ? [key] : [])]
 
-    let lastResult = null
-    let totalAttempts = 0
-
-    //遞補層之期限提示(內部鍵attemptHints, 見attemptDeadline.mjs): 有期限時重試受期限約束, 最後一次逾時由期限決定者標記cutByDeadline; 未給者與修前相同
-    let hints = readAttemptHints(opt)
-    let cut = createCutTracker(hints)
-
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-
-        //delay, 重試間隔隨次數遞增, 上限15000ms(同execCli); 有期限時「剩餘 − 退避 < minAttemptMs」即不再重試
-        if (attempt > 0) {
-            let d = Math.min(retryDelayMs * attempt, MAX_RETRY_DELAY_MS)
-            if (!retryFits(hints, d)) {
-                break
-            }
-            await delay(d)
-        }
-
-        //重試之逾時以期限封頂(首次已由遞補層封頂)
-        let tmo = attempt > 0 ? capByHints(timeoutMs, hints) : timeoutMs
-        lastResult = await callOnce(url, headers, bodyText, ids, tmo, validator, secrets)
-        cut.note(tmo, lastResult)
-        totalAttempts = attempt + 1
-
-        if (lastResult.ok) {
-            lastResult.attempts = totalAttempts
-            return lastResult
-        }
-
-        //不可重試: 4xx(429除外)為客戶端錯誤, 重試無意義
-        let c = lastResult.code
-        if (isnum(c) && c >= 400 && c < 500 && c !== 429) {
-            break
-        }
-
-    }
-
-    lastResult.attempts = totalAttempts
-
-    return cut.mark(lastResult)
+    //重試(wsemi pmRetry; 次數、間隔、期限約束與封頂標記見retryRestCall.mjs); 下列失敗不可重試, 重試只會再送一次必敗(或再燒一次)之請求
+    return retryRestCall((tmo) => callOnce(url, headers, bodyText, ids, tmo, validator, secrets), {
+        maxRetries,
+        retryDelayMs,
+        timeoutMs,
+        hints: readAttemptHints(opt), //遞補層之期限提示(內部鍵attemptHints, 見attemptDeadline.mjs); 未給者無期限約束
+        isFinal: (r) => {
+            //4xx(429除外)為客戶端錯誤, 重試無意義
+            let c = r.code
+            return isnum(c) && c >= 400 && c < 500 && c !== 429
+        },
+    })
 }
 
 

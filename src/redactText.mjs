@@ -1,6 +1,7 @@
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import genDiagStreamMasker from 'wsemi/src/genDiagStreamMasker.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 // redactText.mjs — 錯誤訊息與輸出中之機密值遮蔽(本套件對wsemi共用遮罩之單一入口)
@@ -233,7 +234,7 @@ function redactDeepCore(v, secrets, diag) {
     let sm = genDiagStreamMasker(secretList(secrets), diag ? OPT_DIAG : OPT_EXACT)
     let mask = (s) => sm.push(s) + sm.flush() //flush後遮罩器重設, 可重複使用於下一個字串
     let walk = (x, depth) => {
-        if (typeof x === 'string') {
+        if (isstr(x)) {
             return mask(x)
         }
         if (x === null || typeof x !== 'object') {
@@ -304,19 +305,19 @@ function createStreamRedactor(secrets, pattern = false) {
  */
 function redactResult(r, secrets) {
     let out = { ...r }
-    if (typeof out.stdout === 'string') {
+    if (isstr(out.stdout)) {
         out.stdout = out.ok === true ? redactText(out.stdout, secrets) : redactApiKeyText(out.stdout, secrets)
     }
-    if (typeof out.stderr === 'string') {
+    if (isstr(out.stderr)) {
         out.stderr = redactApiKeyText(out.stderr, secrets)
     }
-    if (typeof out.error === 'string') {
+    if (isstr(out.error)) {
         out.error = redactApiKeyText(out.error, secrets)
     }
     if (out.errorDetail && typeof out.errorDetail === 'object') {
         let d = { ...out.errorDetail }
         for (let k of ['stderrTail', 'stdoutTail', 'upstream']) {
-            if (typeof d[k] === 'string') {
+            if (isstr(d[k])) {
                 d[k] = redactApiKeyText(d[k], secrets)
             }
         }

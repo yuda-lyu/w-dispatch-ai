@@ -14,7 +14,7 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import dispatchAntigravity from '../src/dispatchAntigravity.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import runExecCli from '../src/runExecCli.mjs'
-import buildValidator from '../src/buildValidator.mjs'
+import buildValidator from 'wsemi/src/buildOutputValidator.mjs'
 import createUsageCounter from '../src/wkf/createUsageCounter.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import parseIndexList from '../src/wkf/parseIndexList.mjs'
@@ -394,7 +394,7 @@ describe('次數類參數以iseint count判定(排程第446項)', function() {
             assert.strict.deepEqual(r, [[true, true], [true, true], [true, true], [true, false]])
         })
 
-        it('buildValidator之min:N規則: N須為count範圍之整數(含\'1e1\'), 否則規則無效而驗證失敗(不靜默放行、不當成極大值); 合法者行為不變(S4)', function() {
+        it('validate規則字串之min:N(2026-12-04起由wsemi buildOutputValidator建立, REST與CLI路徑同一份): N須為count範圍之整數(含\'1e1\'), 否則規則無效而驗證失敗(不靜默放行、不當成極大值); 合法者行為不變(S4)', function() {
             let r = [
                 buildValidator('min:3')('abcd'),
                 buildValidator('min:5')('abcd'),

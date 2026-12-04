@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import redactText from './redactText.mjs'
 import fetchQuotaJson from './quota/fetchQuotaJson.mjs'
@@ -144,7 +145,7 @@ async function opencodeGoUsage(opt = {}) {
         })
     }
     catch (err) {
-        let msg = String(get(err, 'message', 'unknown'))
+        let msg = getErrorMessage(err) || 'unknown' //message之getter拋錯亦不於catch內再拋
         if (isestr(key)) {
             msg = redactText(msg, [key]) //單一入口(遮蔽字樣'***'; key於run已驗為6字元以上, 達遮蔽下限)
         }

@@ -14,6 +14,8 @@ netGuard()
 //   ① 每個strTruncate(…)呼叫之第2引數(maxLen)須為非負整數字面(如500、1000), 字面恆為iseint之count有效值;
 //   ② 唯一例外為wkf/logAiOutcome.mjs之oneline(第2引數Number(n)), 該檔須在同函數內先以iseint(n, { use: 'count' })把關(行為見unit-onelineStrictN);
 //   ③ 新增站點若maxLen為變數或運算式, 本檔即失敗, 須補檢查並登記於此。
+//   2026-12-04(排程第896項D-B3): 含刪節號之截斷改用strTruncate之新選項(ellipsis／inclusive／from)——maxLen可為src內以非負整數字面宣告之常數(UPSTREAM_MAX、LIMIT_DETAIL_MAX);
+//   例外另有failureDiag.mjs之tailOf(第2引數max, 同函數內先以iseint把關); 第3引數另允許下列兩種含…之選項字面。
 // 掃描器為簡易字元掃描(括號配平、字串、模板字串含${}、註解), 以合成片段自測其判斷力。
 
 
@@ -156,6 +158,19 @@ function isLiteralCount(a) {
 }
 
 
+//CONSTS, src內以非負整數字面宣告之常數名(let NAME = 123)
+let CONSTS = new Set()
+for (let f of listMjs(SRC)) {
+    for (let m of fs.readFileSync(f, 'utf8').matchAll(/^(?:export )?(?:let|const) ([A-Z][A-Z0-9_]*) = \d+\r?$/gm)) {
+        CONSTS.add(m[1])
+    }
+}
+
+
+//OPTS_OK, 第3引數允許之字面
+let OPTS_OK = ['optTruncate', '{ ellipsis: \'…\', inclusive: true }', '{ ellipsis: \'…\', inclusive: true, from: \'end\' }']
+
+
 describe('scanSites（掃描器自測）', function() {
 
     it('取出頂層引數: 巢狀括號、字串內逗號、模板字串內${}與引號、註解皆不誤切', function() {
@@ -210,9 +225,19 @@ describe('src內strTruncate呼叫站點盤點', function() {
         assert.strict.equal(sites.length, raw)
     })
 
-    it('每個站點的maxLen（第2引數）為非負整數字面（恆為iseint count有效值）；唯一例外為wkf/logAiOutcome.mjs之Number(n)', function() {
-        let nonLiteral = sites.filter((s) => !isLiteralCount(s.args[1]))
-        assert.strict.deepEqual(nonLiteral.map((s) => ({ file: s.file, maxLen: s.args[1] })), [{ file: 'wkf/logAiOutcome.mjs', maxLen: 'Number(n)' }])
+    it('每個站點的maxLen（第2引數）為非負整數字面或數值常數（恆為iseint count有效值）；例外僅failureDiag.mjs之max與wkf/logAiOutcome.mjs之Number(n)', function() {
+        let nonLiteral = sites.filter((s) => !isLiteralCount(s.args[1]) && !CONSTS.has(s.args[1]))
+        assert.strict.deepEqual(nonLiteral.map((s) => ({ file: s.file, maxLen: s.args[1] })).sort((a, b) => a.file.localeCompare(b.file)), [{ file: 'failureDiag.mjs', maxLen: 'max' }, { file: 'wkf/logAiOutcome.mjs', maxLen: 'Number(n)' }])
+        assert.strict.deepEqual([CONSTS.has('UPSTREAM_MAX'), CONSTS.has('LIMIT_DETAIL_MAX')], [true, true])
+    })
+
+    it('例外站點(tailOf)前有iseint(max, { use: \'count\', min: 1 })把關, 無效即改用預設', function() {
+        let code = fs.readFileSync(path.join(SRC, 'failureDiag.mjs'), 'utf8')
+        let body = code.slice(code.indexOf('function tailOf('))
+        body = body.slice(0, body.indexOf('\n}'))
+        let iGuard = body.indexOf('if (!iseint(max, { use: \'count\', min: 1 })) {')
+        let iCall = body.indexOf('strTruncate(s, max,')
+        assert.strict.equal(iGuard >= 0 && iCall > iGuard, true)
     })
 
     it('唯一例外站點（oneline）前有iseint(n, { use: \'count\' })把關，無效n即return、不交給strTruncate', function() {
@@ -225,9 +250,9 @@ describe('src內strTruncate呼叫站點盤點', function() {
         assert.strict.equal(iGuard >= 0 && iRet > iGuard && iCall > iRet, true)
     })
 
-    it('每個站點的第1引數之後只有 maxLen 與（選用）optTruncate，無多餘引數', function() {
+    it('每個站點的第1引數之後只有 maxLen 與（選用）optTruncate或含…之選項字面，無多餘引數', function() {
         for (let s of sites) {
-            assert.strict.equal(s.args.length === 2 || (s.args.length === 3 && s.args[2] === 'optTruncate'), true, `${s.file}:${s.line} ${JSON.stringify(s.args.slice(1))}`)
+            assert.strict.equal(s.args.length === 2 || (s.args.length === 3 && OPTS_OK.includes(s.args[2])), true, `${s.file}:${s.line} ${JSON.stringify(s.args.slice(1))}`)
         }
     })
 

@@ -4,6 +4,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import getQuotaClaude from './quota/getQuotaClaude.mjs'
 import getQuotaCodex from './quota/getQuotaCodex.mjs'
 import getQuotaAntigravity from './quota/getQuotaAntigravity.mjs'
@@ -242,26 +243,24 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     let cfgDir = family === 'claude' ? envStrOf(env, 'CLAUDE_CONFIG_DIR') : null
     let dirTag = cfgDir !== null ? `@${crypto.createHash('sha256').update(cfgDir).digest('hex').slice(0, 8)}` : ''
 
-    let num = (v) => (typeof v === 'string' ? Number(v.trim()) : v)
-    let maxOf = (v) => {
-        if (v === false) {
-            return null
-        }
-        return (v !== undefined && v !== null && isenum(v, { gt: 0, max: 100 })) ? num(v) : DEFAULT_MAX_PERCENT
-    }
-    let ms = (v, d) => (v !== undefined && v !== null && isenum(v, { use: 'timer', gt: 0 }) ? num(v) : d)
+    //o與windowMax皆為使用端物件之淺層副本, 數值鍵以wsemi getOptReader讀取: 非有效數字(含超出範圍)取預設, 有效者轉為數值(opt.debug為true時另警告)
+    let ro = getOptReader('w-dispatch-ai quotaGate', o)
+    let maxOf = (key) => (ro.read(key) === false ? null : ro.num(key, DEFAULT_MAX_PERCENT, { gt: 0, max: 100 }))
+    let ms = (key, d) => ro.num(key, d, { use: 'timer', gt: 0 })
 
     //windowMax: label → 0~100之數字或false(關閉該視窗); 非預期之值略過(沿用該家門檻)
     let windowMax = {}
     let wm = readCallerObj(o.windowMax, 'windowMax')
     if (wm.ok && isobj(wm.value)) {
+        let rw = getOptReader('w-dispatch-ai quotaGate.windowMax', wm.value)
         for (let k of Object.keys(wm.value)) {
-            let v = wm.value[k]
-            if (v === false) {
+            if (rw.read(k) === false) {
                 windowMax[k] = null
+                continue
             }
-            else if (v !== undefined && v !== null && isenum(v, { gt: 0, max: 100 })) {
-                windowMax[k] = num(v)
+            let v = rw.num(k, null, { gt: 0, max: 100 })
+            if (v !== null) {
+                windowMax[k] = v
             }
         }
     }
@@ -304,11 +303,11 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
         model,
         group,
         groups: isAgy ? agyGroupsOf(model) : null,
-        max: maxOf(isAgy ? o.antigravityMax : o[`${family}Max`]),
+        max: maxOf(isAgy ? 'antigravityMax' : `${family}Max`),
         windowMax,
-        cacheMs: isAgy ? ms(o.antigravityCacheMs, DEFAULT_AGY_CACHE_MS) : ms(o.cacheMs, DEFAULT_CACHE_MS),
-        accountCheckMs: ms(o.accountCheckMs, DEFAULT_ACCOUNT_CHECK_MS),
-        recheckEveryMs: ms(o.recheckEveryMs, DEFAULT_RECHECK_EVERY_MS),
+        cacheMs: isAgy ? ms('antigravityCacheMs', DEFAULT_AGY_CACHE_MS) : ms('cacheMs', DEFAULT_CACHE_MS),
+        accountCheckMs: ms('accountCheckMs', DEFAULT_ACCOUNT_CHECK_MS),
+        recheckEveryMs: ms('recheckEveryMs', DEFAULT_RECHECK_EVERY_MS),
         timeoutMs,
         reader,
         readerOpt,

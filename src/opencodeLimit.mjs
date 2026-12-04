@@ -1,4 +1,6 @@
 import isestr from 'wsemi/src/isestr.mjs'
+import strTruncate from 'wsemi/src/strTruncate.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
 import { UPSTREAM_MAX } from './opencodeUpstream.mjs'
 import { maskDiag } from './failureDiag.mjs'
 
@@ -311,7 +313,7 @@ function logFlagsToAdd(args) {
  *
  */
 function createLimitWatch(opt = {}) {
-    let onHit = (opt && typeof opt.onHit === 'function') ? opt.onHit : null
+    let onHit = (opt && isfun(opt.onHit)) ? opt.onHit : null
     let pending = ''
     let dropping = false //未完之行已超過LINE_MAX: 捨棄至下一個換行
     let hit = null
@@ -412,7 +414,7 @@ function upstreamFromLines(lines, q = {}) {
             return null
         }
         let flat = maskDiag(best.text, (q && Array.isArray(q.secrets)) ? q.secrets : []).replace(/\s+/g, ' ').trim()
-        let upstream = flat.length > UPSTREAM_MAX ? `${flat.slice(0, UPSTREAM_MAX - 1)}…` : flat
+        let upstream = strTruncate(flat, UPSTREAM_MAX, { ellipsis: '…', inclusive: true }) //超長者截至總長UPSTREAM_MAX(含刪節號)
         return upstream === '' ? null : { upstream, agent: best.agent }
     }
     catch {

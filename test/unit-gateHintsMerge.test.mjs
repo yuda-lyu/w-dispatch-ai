@@ -250,7 +250,8 @@ process.stdin.on('end', () => {
             let r1 = await holder //持鎖者照常完成(取消排隊者不得使鎖遺失或重複釋放)
             assert.strict.deepEqual([r1.outcome, r1.aborted], ['pass', false])
             let r3 = await cliSpawnGate({ kind: 'opencode', spawnGate: offObj({ maxCli: false, ramUsedMax: 0.5, sampleRam: async () => 0.1, probeTimeoutMs: 3000, state }) }) //鎖已釋放且可再取
-            assert.strict.deepEqual([r3.outcome, state.busy, state.queue.length], ['pass', false, 0])
+            let free = await state.mutex('gate', async () => 'free', { waitMs: 0 }) //不需排隊即可取得(鎖未遺失、未被放棄者持有; 排程第896項起互斥為wsemi pmKeyMutex)
+            assert.strict.deepEqual([r3.outcome, free], ['pass', 'free'])
         })
 
     })

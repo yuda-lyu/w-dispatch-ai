@@ -1,4 +1,5 @@
 import isestr from 'wsemi/src/isestr.mjs'
+import sep from 'wsemi/src/sep.mjs'
 
 
 // splitKeys.mjs — 把「多把金鑰」環境變數之值拆成金鑰陣列(resolveProviders與probeAnthropicKeys共用)
@@ -37,8 +38,7 @@ function splitKeys(value, opt = {}) {
     let s = isestr(value) ? value : ''
     let hasSemicolon = s.includes(';')
     let split = !(opt && opt.splitSemicolon === false)
-    let parts = (hasSemicolon && split) ? s.split(/[,;]/) : s.split(',')
-    let keys = parts.map((k) => k.trim()).filter(Boolean)
+    let keys = sep((hasSemicolon && split) ? s.replace(/;/g, ',') : s, ',') //切分、修剪、去空項(wsemi sep)
     return { keys, hasSemicolon }
 }
 

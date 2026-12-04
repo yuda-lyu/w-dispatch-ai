@@ -11,6 +11,12 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
+import pmKeyMutex from 'wsemi/src/pmKeyMutex.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
+import delay from 'wsemi/src/delay.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
+import chkPath from 'wsemi/src/chkPath.mjs'
+import genID from 'wsemi/src/genID.mjs'
 import { awaitUserFn, callHookSync, readCallerObj, errMsg } from './callUserFn.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 
@@ -82,7 +88,7 @@ import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 //   'aborted'   shouldStop為真而放棄 { waitedMs }
 //
 // 【日誌】opt.spawnGate.log(level, msg)(第二參數log同): 被擋時'info'一行(行程數／CPU／RAM、門檻)、放行時'info'一行(共等多久)、fail-open與探針失敗'warn'一行(同一原因每個狀態物件只一次);
-//   不給log則無輸出(函式庫不預設印console), 以onTrace與結果之gateWaitedMs／gateFailOpen觀察。opt.spawnGate.debug為true時,
+//   不給log則無輸出(函式庫不預設印console), 以onTrace與結果之gateWaitedMs／gateFailOpen觀察。opt.spawnGate.debug為true時(同一鍵與原因每行程只警告一次, wsemi getOptReader; 2026-12-04排程第896項D4),
 //   非預期之設定值(改用預設者)另以'warn'一行指出鍵名與預設(不含傳入之值)。
 //
 // 【輸入檢測(dspec〈輸入參數之檢測機制〉)】spawnGate本身與各鍵為opt性質: undefined／null取預設, 給了而不屬該鍵種類者視為未給、改用預設(K3), 不拋錯;
@@ -127,6 +133,10 @@ let TICKET_STALE_MS = 60000
 //取CPU樣耗時達此毫秒(即取了新樣)時, 放行前重查一次行程數
 let RECOUNT_AFTER_MS = 200
 
+//行程內互斥之鍵: 一個狀態物件只有一把鎖(不分image組); 逾等候上限時pmKeyMutex以下列固定字串reject
+let LOCK_KEY = 'gate'
+let MSG_WAIT_EXCEEDED = 'exceeded waitMs'
+
 /**
  * 判斷是否為有效之毫秒值(正數, 上限2147483647)並回傳轉換後之數值
  *
@@ -137,7 +147,7 @@ function toMs(v) {
     if (v === undefined || v === null || !isenum(v, { use: 'timer', gt: 0 })) {
         return null
     }
-    return typeof v === 'string' ? Number(v.trim()) : v
+    return cdbl(v)
 }
 
 
@@ -277,7 +287,7 @@ function createCountCli(opt = {}) {
  */
 function createCpuSampler(opt = {}) {
     let cpus = isfun(get(opt, 'cpus', null)) ? opt.cpus : os.cpus
-    let sleep = isfun(get(opt, 'sleep', null)) ? opt.sleep : (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    let sleep = isfun(get(opt, 'sleep', null)) ? opt.sleep : delay
     let now = isfun(get(opt, 'now', null)) ? opt.now : Date.now
     let windowMs = toMs(get(opt, 'windowMs', null)) ?? 1000
     let reuseMinGapMs = toMs(get(opt, 'reuseMinGapMs', null)) ?? 300
@@ -390,14 +400,14 @@ function readTickets(dir, keyHash, t, settleMs, selfPid) {
 function writeTicket(dir, keyHash, pid, t, visible) {
     try {
         fs.mkdirSync(dir, { recursive: true })
-        fs.writeFileSync(path.join(dir, `${keyHash}.${pid}.${t}.${visible === null ? 'n' : visible}.${Math.random().toString(36).slice(2, 8)}`), '')
+        fs.writeFileSync(path.join(dir, `${keyHash}.${pid}.${t}.${visible === null ? 'n' : visible}.${genID(6).toLowerCase()}`), '')
     }
     catch {}
 }
 
 
 /**
- * 建立守門之狀態物件(互斥佇列、預約、探針失敗冷卻、警告去重、預設CPU取樣器)
+ * 建立守門之狀態物件(互斥鎖、預約、探針失敗冷卻、警告去重、預設CPU取樣器)
  *
  * 預設使用模組層單一狀態物件(整個行程共用)；測試或需隔離者可另建一個並以opt.spawnGate.state傳入
  *
@@ -405,8 +415,7 @@ function writeTicket(dir, keyHash, pid, t, visible) {
  */
 function createGateState() {
     return {
-        busy: false,
-        queue: [],
+        mutex: pmKeyMutex(), //行程內序列化(FIFO), 見LOCK_KEY; 排隊可限等候時間(wsemi pmKeyMutex之waitMs)
         reservations: new Map(), //key(images) → [{ t, v }]
         probeDownUntil: {}, //探針名 → 失敗冷卻截止時間
         warned: new Set(),
@@ -464,17 +473,17 @@ function resolveSpawnGate(opt = {}) {
         }
     }
 
-    let debug = o.debug === true
     let log = isfun(o.log) ? o.log : null
-    let warnKey = (key, desc, dflt) => {
-        if (debug) {
-            callHookSync(() => (log || ((lv, msg) => console.warn(msg)))('warn', `[w-dispatch-ai spawnGate] invalid opt.${key}: must be ${desc}, using default ${dflt}`))
-        }
-    }
+    //設定值之讀取與debug警告交wsemi getOptReader(o為使用端物件之淺層副本): debug恰為true才警告, 同一鍵與原因每行程一次, 訊息只含鍵名與預設(不含傳入之值);
+    //出口仍為使用端之log(level, msg)(未給用console.warn), 以funLog轉接
+    let rd = getOptReader('w-dispatch-ai spawnGate', {
+        ...o,
+        funLog: (msg) => callHookSync(() => (log || ((lv, m) => console.warn(m)))('warn', msg)),
+    })
 
     let platform = isestr(get(opt, 'platform', null)) ? opt.platform : process.platform
     let cores = get(opt, 'cores', null)
-    cores = iseint(cores, { use: 'count', min: 1 }) ? Number(cores) : os.cpus().length
+    cores = iseint(cores, { use: 'count', min: 1 }) ? cdbl(cores) : os.cpus().length
 
     //limited: 預設啟用限制之kind
     let limited = KIND_DEFAULT_LIMITED.includes(kind)
@@ -484,54 +493,33 @@ function resolveSpawnGate(opt = {}) {
 
     //maxCli／ramUsedMax／cpuMax: false關閉該項檢查; undefined／null取預設; 其餘非預期取預設
     let pickLimit = (key, desc, dflt, valid, conv) => {
-        let v = o[key]
-        if (v === undefined || v === null) {
+        let v = rd(key, undefined, (x) => x === false || valid(x), desc, String(dflt === null ? 'off' : dflt))
+        if (v === undefined) {
             return dflt
         }
-        if (v === false) {
-            return null
-        }
-        if (valid(v)) {
-            return conv(v)
-        }
-        warnKey(key, desc, dflt === null ? 'off' : dflt)
-        return dflt
+        return v === false ? null : conv(v)
     }
-    let num = (v) => (typeof v === 'string' ? Number(v.trim()) : v)
-    let maxCli = pickLimit('maxCli', 'a positive integer or false', dMaxCli, (v) => iseint(v, { use: 'count', min: 1 }), num)
-    let ramUsedMax = pickLimit('ramUsedMax', 'a number in (0, 1] or false', dRam, (v) => isenum(v, { gt: 0, max: 1 }), num)
-    let cpuMax = pickLimit('cpuMax', 'a number in (0, 1] or false', dCpu, (v) => isenum(v, { gt: 0, max: 1 }), num)
+    let maxCli = pickLimit('maxCli', 'a positive integer or false', dMaxCli, (v) => iseint(v, { use: 'count', min: 1 }), cdbl)
+    let ramUsedMax = pickLimit('ramUsedMax', 'a number in (0, 1] or false', dRam, (v) => isenum(v, { gt: 0, max: 1 }), cdbl)
+    let cpuMax = pickLimit('cpuMax', 'a number in (0, 1] or false', dCpu, (v) => isenum(v, { gt: 0, max: 1 }), cdbl)
 
     //毫秒類
     let pickMs = (key, dflt) => {
-        let v = o[key]
-        if (v === undefined || v === null) {
-            return dflt
-        }
-        let m = toMs(v)
-        if (m !== null) {
-            return m
-        }
-        warnKey(key, 'a positive number of milliseconds (max 2147483647)', dflt)
-        return dflt
+        let v = rd(key, undefined, (x) => toMs(x) !== null, 'a positive number of milliseconds (max 2147483647)', String(dflt))
+        return v === undefined ? dflt : toMs(v)
     }
     let pollMs = pickMs('pollMs', DEFAULT_POLL_MS)
 
     //minGapMs(放行最小間隔, 見檔頭): false關閉; undefined／null取預設(預設啟用限制之kind為DEFAULT_MIN_GAP_MS, 其餘null); 有效毫秒收下並記為「明給」; 其餘非預期取預設
     let minGapMs = limited ? DEFAULT_MIN_GAP_MS : null
     let gapExplicit = false
-    if (o.minGapMs === false) {
+    let gap = rd('minGapMs', undefined, (x) => x === false || toMs(x) !== null, 'a positive number of milliseconds (max 2147483647) or false', String(minGapMs === null ? 'off' : minGapMs))
+    if (gap === false) {
         minGapMs = null
     }
-    else if (o.minGapMs !== undefined && o.minGapMs !== null) {
-        let m = toMs(o.minGapMs)
-        if (m !== null) {
-            minGapMs = m
-            gapExplicit = true
-        }
-        else {
-            warnKey('minGapMs', 'a positive number of milliseconds (max 2147483647) or false', minGapMs === null ? 'off' : minGapMs)
-        }
+    else if (gap !== undefined) {
+        minGapMs = toMs(gap)
+        gapExplicit = true
     }
 
     let gateWaitMaxMs = pickMs('gateWaitMaxMs', DEFAULT_GATE_WAIT_MAX_MS)
@@ -546,7 +534,7 @@ function resolveSpawnGate(opt = {}) {
     //deadlineAt: 絕對時刻(epoch ms, 與now同一時鐘), 未給或非法視為無;
     //spawnGate物件與呼叫層提示(遞補層之budgetMs換算)兩者皆有效時取較早者(2026-11-11 排程第417項, 主控裁示甲; 修前物件優先, 呼叫端給較晚之期限可令守門等待越過遞補層之budgetMs);
     //只有一者有效則用該者(物件之值非法時改用有效之提示, 不再被非法值遮蔽); minAttemptMs與shouldStop之優先序不變(物件優先)
-    let daOf = (v) => (v !== undefined && v !== null && isenum(v, { gt: 0 }) ? num(v) : null)
+    let daOf = (v) => (v !== undefined && v !== null && isenum(v, { gt: 0 }) ? cdbl(v) : null)
     let daObj = daOf(o.deadlineAt)
     let daHint = daOf(get(opt, 'deadlineAt', undefined))
     let deadlineAt = daObj !== null && daHint !== null ? Math.min(daObj, daHint) : (daObj !== null ? daObj : daHint)
@@ -560,7 +548,7 @@ function resolveSpawnGate(opt = {}) {
             images = arr
         }
         else {
-            warnKey('images', 'a non-empty array of image names ([A-Za-z0-9._-])', images.join(','))
+            rd.warn('images', 'a non-empty array of image names ([A-Za-z0-9._-])', images.join(','))
         }
     }
 
@@ -578,16 +566,16 @@ function resolveSpawnGate(opt = {}) {
         ticketDir = null
     }
     else if (o.ticketDir !== undefined && o.ticketDir !== null) {
-        if (isestr(o.ticketDir) && !o.ticketDir.includes('\u0000')) {
+        if (chkPath(o.ticketDir, 'opt.ticketDir') === '') {
             ticketDir = o.ticketDir
         }
         else {
-            warnKey('ticketDir', 'a non-empty path string or false', 'the system temp folder')
+            rd.warn('ticketDir', 'a non-empty path string or false', 'the system temp folder')
         }
     }
 
     //pid: 本行程識別(測試可注入以模擬另一行程), 預約票以之區分自己與他行程
-    let pid = iseint(o.pid, { use: 'count', min: 1 }) ? num(o.pid) : process.pid
+    let pid = iseint(o.pid, { use: 'count', min: 1 }) ? cdbl(o.pid) : process.pid
 
     let fn = (key) => (isfun(o[key]) ? o[key] : null)
     return {
@@ -615,61 +603,7 @@ function resolveSpawnGate(opt = {}) {
         onTrace: fn('onTrace'),
         log,
         platform,
-        state: isobj(o.state) && isarr(get(o.state, 'queue', null)) ? o.state : null,
-    }
-}
-
-
-/**
- * 取互斥鎖(FIFO)，可給等候上限(排程第422項: 有期限時排隊亦受期限約束)
- *
- * @param {Object} st 輸入狀態物件
- * @param {Number} [maxMs=Infinity] 輸入等候上限毫秒，預設Infinity代表無上限；有限值者到點仍未取得即放棄排隊
- * @returns {Promise} 回傳Promise，resolve回傳是否取得鎖之布林值(取得者須於finally unlock; false者未持有鎖、不得unlock)
- */
-function lock(st, maxMs = Infinity) {
-    return new Promise((resolve) => {
-        if (!st.busy) {
-            st.busy = true
-            resolve(true)
-            return
-        }
-
-        //排隊: 取得鎖時(前一持有者unlock而呼叫本函數)resolve(true); 有等候上限者另設計時器, 到點仍未取得即自佇列移除並resolve(false)(不再接手鎖, 不遺失或重複釋放鎖)
-        let timer = null
-        let entry = () => {
-            if (timer !== null) {
-                clearTimeout(timer)
-            }
-            resolve(true)
-        }
-        st.queue.push(entry)
-        if (Number.isFinite(maxMs)) {
-            timer = setTimeout(() => {
-                let i = st.queue.indexOf(entry)
-                if (i >= 0) {
-                    st.queue.splice(i, 1)
-                    resolve(false)
-                }
-            }, Math.max(0, maxMs))
-            timer.unref() //等待逾時之計時器不得使行程無法結束
-        }
-    })
-}
-
-
-/**
- * 釋放互斥鎖(交給佇列中下一位)
- *
- * @param {Object} st 輸入狀態物件
- */
-function unlock(st) {
-    let next = st.queue.shift()
-    if (next) {
-        next()
-    }
-    else {
-        st.busy = false
+        state: isobj(o.state) && (isfun(get(o.state, 'mutex', null)) || isarr(get(o.state, 'queue', null))) ? o.state : null,
     }
 }
 
@@ -691,8 +625,11 @@ async function run(opt, logArg) {
     if (!(st.lastRelease instanceof Map)) {
         st.lastRelease = new Map() //呼叫端自建之狀態物件(非createGateState所建)補欄位
     }
+    if (!isfun(st.mutex)) {
+        st.mutex = pmKeyMutex()
+    }
     let now = cfg.now || Date.now
-    let sleep = cfg.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
+    let sleep = cfg.sleep || delay
     let trace = getTrace({ onTrace: cfg.onTrace })
     let logFn = isfun(logArg) ? logArg : cfg.log
     let say = (level, msg) => {
@@ -920,18 +857,8 @@ async function run(opt, logArg) {
 
         //排互斥鎖之等候亦受截止約束(排程第422項; 僅有期限且用真實時鐘時: 假時鐘之測試世界不以真實計時器約束): 到點仍未取得鎖即fail-open放行(登記預約、不持鎖),
         //修前排隊無上限, 前一持有者之探針／放行間隔等待可使後來者越過遞補層之budgetMs
-        let lockMs = (cfg.deadlineAt !== null && cfg.now === null) ? deadline - now() : Infinity
-        let gotLock = await lock(st, lockMs)
-        if (!gotLock) {
-            let waitedMs = now() - t0
-            reserve(null)
-            say('warn', `[w-dispatch-ai spawnGate] could not get the gate lock before the deadline after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
-            if (trace) {
-                trace('fail-open', { reason: 'lock-timeout', waitedMs })
-            }
-            return { outcome: 'fail-open', gated, waitedMs, snapshot: lastSnapshot, failOpen: true, aborted: false }
-        }
-        try {
+        let lockMs = (cfg.deadlineAt !== null && cfg.now === null) ? Math.max(0, Math.floor(deadline - now())) : null
+        let section = async () => {
             if (cfg.minGapMs !== null) {
                 let tNow = now()
                 let last = lastReleaseAt(tNow)
@@ -958,57 +885,77 @@ async function run(opt, logArg) {
                     ev.pending = reserve(ev.visible)
                 }
             }
-        }
-        finally {
-            unlock(st)
-        }
-        if (stopped) {
-            return abortedResult()
-        }
-        lastSnapshot = ev.snapshot
 
-        //探針因截止(期限約束)未能完成檢查: 等同等待到點, 以fail-open放行(不以一般通過之名放行, 結果帶failOpen)
-        if (ev.deadlineHit) {
-            let waitedMs = now() - t0
-            reserve(ev.visible)
-            say('warn', `[w-dispatch-ai spawnGate] deadline reached during the check after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
-            if (trace) {
-                trace('fail-open', { reason: 'deadline', waitedMs })
+            //本次檢查之同步收尾(中止、截止fail-open、通過、被擋之記錄與wait事件)全於臨界區內完成: pmKeyMutex於本函數落定後即輪下一位(其探針與放行間隔之等待
+            //可能先於呼叫端之續行), 時刻與事件須在此取, 方與修前之順序相同; 回{ result }為最終結果, 回{ sleepMs }代表被擋(釋放鎖後於區外等待)
+            if (stopped) {
+                return { result: abortedResult() }
             }
-            return { outcome: 'fail-open', gated, waitedMs, snapshot: ev.snapshot, failOpen: true, aborted: false }
-        }
+            lastSnapshot = ev.snapshot
 
-        if (ev.pass) {
-            let waitedMs = now() - t0
-            if (gated) {
-                say('info', `[w-dispatch-ai spawnGate] released after ${Math.round(waitedMs / 1000)}s`)
+            //探針因截止(期限約束)未能完成檢查: 等同等待到點, 以fail-open放行(不以一般通過之名放行, 結果帶failOpen)
+            if (ev.deadlineHit) {
+                let waitedMs = now() - t0
+                reserve(ev.visible)
+                say('warn', `[w-dispatch-ai spawnGate] deadline reached during the check after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
+                if (trace) {
+                    trace('fail-open', { reason: 'deadline', waitedMs })
+                }
+                return { result: { outcome: 'fail-open', gated, waitedMs, snapshot: ev.snapshot, failOpen: true, aborted: false } }
             }
-            if (trace) {
-                trace('pass', { waitedMs, gated, pending: ev.pending })
-            }
-            return { outcome: gated ? 'waited' : 'pass', gated, waitedMs, snapshot: ev.snapshot, failOpen: false, aborted: false }
-        }
 
-        //被擋
-        if (!gated) {
-            gated = true
-            say('info', `[w-dispatch-ai spawnGate] waiting (blockedBy=${ev.blocked.join(',')} cli=${fmt(ev.snapshot.cli)} cpu=${fmt(ev.snapshot.cpu)} ram=${fmt(ev.snapshot.ram)}; ${limitText()})`)
-        }
-        let remaining = deadline - now()
-        if (remaining <= 0) {
-            let waitedMs = now() - t0
-            reserve(ev.visible)
-            say('warn', `[w-dispatch-ai spawnGate] still blocked after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
-            if (trace) {
-                trace('fail-open', { reason: 'timeout', waitedMs })
+            if (ev.pass) {
+                let waitedMs = now() - t0
+                if (gated) {
+                    say('info', `[w-dispatch-ai spawnGate] released after ${Math.round(waitedMs / 1000)}s`)
+                }
+                if (trace) {
+                    trace('pass', { waitedMs, gated, pending: ev.pending })
+                }
+                return { result: { outcome: gated ? 'waited' : 'pass', gated, waitedMs, snapshot: ev.snapshot, failOpen: false, aborted: false } }
             }
-            return { outcome: 'fail-open', gated, waitedMs, snapshot: ev.snapshot, failOpen: true, aborted: false }
+
+            //被擋
+            if (!gated) {
+                gated = true
+                say('info', `[w-dispatch-ai spawnGate] waiting (blockedBy=${ev.blocked.join(',')} cli=${fmt(ev.snapshot.cli)} cpu=${fmt(ev.snapshot.cpu)} ram=${fmt(ev.snapshot.ram)}; ${limitText()})`)
+            }
+            let remaining = deadline - now()
+            if (remaining <= 0) {
+                let waitedMs = now() - t0
+                reserve(ev.visible)
+                say('warn', `[w-dispatch-ai spawnGate] still blocked after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
+                if (trace) {
+                    trace('fail-open', { reason: 'timeout', waitedMs })
+                }
+                return { result: { outcome: 'fail-open', gated, waitedMs, snapshot: ev.snapshot, failOpen: true, aborted: false } }
+            }
+            let ms = Math.min(cfg.pollMs, remaining)
+            if (trace) {
+                trace('wait', { n, ms })
+            }
+            return { sleepMs: ms }
         }
-        let ms = Math.min(cfg.pollMs, remaining)
-        if (trace) {
-            trace('wait', { n, ms })
+        let step = null
+        try {
+            step = await st.mutex(LOCK_KEY, section, lockMs === null ? undefined : { waitMs: lockMs })
         }
-        await sleep(ms)
+        catch (err) {
+            if (err !== MSG_WAIT_EXCEEDED) {
+                throw err
+            }
+            let waitedMs = now() - t0
+            reserve(null)
+            say('warn', `[w-dispatch-ai spawnGate] could not get the gate lock before the deadline after ${Math.round(waitedMs / 1000)}s; proceeding (fail-open)`)
+            if (trace) {
+                trace('fail-open', { reason: 'lock-timeout', waitedMs })
+            }
+            return { outcome: 'fail-open', gated, waitedMs, snapshot: lastSnapshot, failOpen: true, aborted: false }
+        }
+        if (step.result !== undefined) {
+            return step.result
+        }
+        await sleep(step.sleepMs)
     }
 }
 

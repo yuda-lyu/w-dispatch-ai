@@ -3,13 +3,16 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import sep from 'wsemi/src/sep.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import providersDefault from './providers.mjs'
 import runExecCli from './runExecCli.mjs'
 import getErrorType from './getErrorType.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { readStrOpt, readEnvOpt } from './readSafeOpt.mjs'
 import { awaitUserFn, readCallerObj, errMsg } from './callUserFn.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 
 
 // filterOpencodeFree.mjs — 以`opencode models`之輸出過濾目錄(providers)之opencode免費條目, 回報「目前確實供應」者(帳本R-OCFREE-1)
@@ -76,8 +79,7 @@ function isFreeText(s) {
 function parseModelIds(stdout) {
     let ids = []
     let seen = new Set()
-    for (let line of String(stdout).replace(ANSI_RE, '').split(/\r?\n/)) {
-        let s = line.trim()
+    for (let s of sep(String(stdout).replace(ANSI_RE, ''), '\n')) { //切行、修剪(含行尾\r)、去空行
         if (MODEL_LINE_RE.test(s) && !seen.has(s)) {
             seen.add(s)
             ids.push(s)
@@ -94,14 +96,14 @@ function parseModelIds(stdout) {
  * @returns {Object} 回傳物件，內含ok、stdout(成功時)、errorType與error(失敗時)
  */
 function normalizeQueryResult(v) {
-    if (typeof v === 'string') {
+    if (isstr(v)) {
         return { ok: true, stdout: v, errorType: '', error: '' }
     }
     if (!isobj(v)) {
         return { ok: false, stdout: '', errorType: 'query', error: 'query must return a string or an execCli-style result object' }
     }
     if (v.ok === true) {
-        if (typeof v.stdout !== 'string') {
+        if (!isstr(v.stdout)) {
             return { ok: false, stdout: '', errorType: 'query', error: 'query result.stdout must be a string' }
         }
         return { ok: true, stdout: v.stdout, errorType: '', error: '' }
@@ -207,6 +209,13 @@ async function filterOpencodeFree(providers = providersDefault, opt = {}) {
             }
             entries.push(re.value)
         }
+
+        //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
+        let ro = readOwnOpt('w-dispatch-ai filterOpencodeFree', opt, ['exe', 'refresh', 'timeoutMs', 'query', 'env'], ['timeoutMs'])
+        if (ro.err !== '') {
+            return fail(ro.bad === 'invalid' ? 'params' : 'other', ro.err) //讀取拋錯仍歸other(同修前之最後防線)
+        }
+        opt = ro.o
 
         //設定: exe給了而無效以params回報(帳本R-SAFEOPT-1: 不退回PATH上之預設執行檔)
         let rexe = readStrOpt(get(opt, 'exe', null), 'exe')

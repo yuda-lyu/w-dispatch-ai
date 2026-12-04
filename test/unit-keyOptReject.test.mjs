@@ -209,8 +209,8 @@ describe('readKey／readKeys(金鑰型opt之判定單一來源; 帳本R-KEYOPT-1
             ['sparse-huge', new Array(2 ** 32 - 1), /^keys has too many elements \(more than 10000\)/],
             ['too-many-10001', new Array(10001).fill('sk-a'), /^keys has too many elements \(more than 10000\)/],
             ['revoked-array', revokedArr.proxy, /^keys is not readable: /],
-            ['ownKeys-trap-boom', ownKeysBoom, /^keys is not readable: ownKeys-boom/],
-            ['toStringTag-boom', tagBoom, /^keys is not readable: tag-boom/],
+            ['ownKeys-trap-boom', ownKeysBoom, /^keys is not readable: keys are unreadable$/], //探針之固定詞彙(2026-12-04排程第896項D1), 不帶原例外訊息
+            ['toStringTag-boom', tagBoom, /^keys is not readable: tag is unreadable$/],
             ['length-getter-boom', lengthBoom, /^keys is not readable: length-boom/],
         ]
         let rows = cases.map(([label, v, re]) => {

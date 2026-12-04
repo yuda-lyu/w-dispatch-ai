@@ -37,5 +37,6 @@
 | 日期處理用 wsemi 日期函數(排程第 846 項,2026-12-04;第 866 項追加) | `sgud/rule/rulebook_date.md` | R-DATE-1 | 曆法運算、「今日」字串與 IANA 時區換算用 wsemi(`nowDay2str`、`addDay`、`time2msTZ` 等)、不自寫;不 `import`／不宣告 `dayjs`;夏令空窗回 `null`、重疊依偏移取較早或較晚;盤點指令與站點全集、多時區測試 `unit-dateByWsemi` |
 | 測試衛生:全套不對外發請求、守門案不隨本機負載(排程第 846 項補輪,2026-12-04) | `sgud/rule/rulebook_testhyg.md` | R-TESTHYG-1～2 | 每個測試檔接 `netGuard()`;連網守門以 `WDA_ONLINE_TESTS=1` 開啟;起真實 CLI 之子行程另守;守門案注入時鐘／取樣或寫明前提後略過 |
 | 公開庫與發布包不含個人 email／帳號名(第 863 項,2026-12-04) | `sgud/rule/rulebook_privmail.md` | R-PRIVMAIL-1 | 範例與文件用保留網域示意值、行註解不寫帳號名、唯 `SECURITY.md` 聯絡方式 1 處保留、改 JSDoc 後重產 `docs/`;盤點測試 `unit-noPersonalEmail`(掃描器 `test/tools/personalEmailScanForTest.mjs`) |
+| 配額時間換算、對外入口 opt、REST 重試單一落點、wsemi 升版與改用(排程第 896 項,2026-12-04) | `sgud/rule/rulebook_wsemiswap.md` | R-QUOTATIME-1、R-OWNOPT-1、R-RESTRETRY-1、R-UPGRADE-1、R-CALLWSEMI-1 | 供應商極端值不得使換算拋錯(`isoOfMs`);對外入口 opt 只讀一般物件自有屬性,非一般物件回錯誤不改用預設;REST 四家重試經 `retryRestCall`(`pmRetry`);`execCli` 之 `truncated` 不採用;改用之 wsemi 函數與刻意不改者之理由 |
 
 引用說明:程式碼註解與測試中之「帳本R-XXX-N」仍指上表對應檔內同編號之節.

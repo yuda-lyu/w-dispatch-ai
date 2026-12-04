@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import delay from 'wsemi/src/delay.mjs'
@@ -9,7 +10,9 @@ import execCli from 'wsemi/src/execCli.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
 import { attachErrorType } from './getErrorType.mjs'
 import getErrorResult from './getErrorResult.mjs'
-import buildValidator from './buildValidator.mjs'
+import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import cliSpawnGate, { DEFAULT_MIN_ATTEMPT_MS } from './cliSpawnGate.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 import castCountOr from './castCountOr.mjs'
@@ -33,7 +36,7 @@ import { readAttemptHints, retryFits, capByHints, createCutTracker } from './att
 //   成功後於本層以「timeoutMs − 該次子進程耗時」為上限等待驗證; 驗證不過且尚有次數時依wsemi同一公式延遲後重試。
 //   驗證失敗結果之形狀同wsemi(stdout/stderr截斷500、code 0、error恰為OUTPUT_VALIDATION_FAILED), stderr前綴
 //   'validate threw: <訊息>'(拋錯、reject)或'validate timed out: did not settle within <N>s'(逾時); durationMs含驗證時間;
-//   註記只屬該次結果(重試不殘留前次訊息)。規則字串('nonempty'等)以本套件之buildValidator判定(與wsemi逐字相同)。
+//   註記只屬該次結果(重試不殘留前次訊息)。規則字串('nonempty'等)以wsemi之buildOutputValidator判定(execCli亦以它建立驗證函數)。
 //   判定不依賴wsemi是否承接Promise(降版亦不靜默放行)。
 //
 // 【自wsemi複製之部分(來源: wsemi 1.9.16之src/execCli.mjs; 帳本R-USERFN-2之Q3來源記錄)】wsemi改下列任一項時須同步本檔,
@@ -167,19 +170,19 @@ function isTransientFailure(r, fastMs = TRANSIENT_RETRY_DEFAULTS.fastMs, skipLog
         return false
     }
     let error = get(r, 'error', '')
-    if (typeof error === 'string' && error.indexOf('TIMEOUT') === 0) {
+    if (isstr(error) && error.indexOf('TIMEOUT') === 0) {
         return false
     }
     let d = get(r, 'durationMs', null)
-    if (typeof d !== 'number' || !(d < fastMs)) {
+    if (!isnbr(d) || !(d < fastMs)) {
         return false
     }
     let so = get(r, 'stdout', '')
-    if (typeof so === 'string' && TOOL_USE_RE.test(so)) {
+    if (isstr(so) && TOOL_USE_RE.test(so)) {
         return false
     }
     let se = get(r, 'stderr', '')
-    if (typeof se === 'string' && TRANSIENT_RE.test(se)) {
+    if (isstr(se) && TRANSIENT_RE.test(se)) {
         if (skipLogLines !== true) {
             return true
         }
@@ -187,7 +190,7 @@ function isTransientFailure(r, fastMs = TRANSIENT_RETRY_DEFAULTS.fastMs, skipLog
             return true
         }
     }
-    if (typeof so === 'string' && so.includes('"error"')) {
+    if (isstr(so) && so.includes('"error"')) {
         for (let line of so.split('\n')) {
             if (/"type"\s*:\s*"error"/.test(line) && TRANSIENT_RE.test(line)) {
                 return true
@@ -262,7 +265,7 @@ async function runExecCli(exe, args, opt = {}) {
     //遞補層期限無spawnGateHints時, 比對基準退用attemptHints.deadlineAt(同修前之callerBelowDa; 僅影響標記, 不影響封頂)。
     //一次決定(封頂值與標記)只讀一次呼叫端物件: 呼叫端為可動態讀取之物件(getter), 分次讀取可使封頂值與標記分叉(外審terra #04), 故回傳之快照供同一次決定共用。
     //spawnGate為呼叫端物件, 讀取拋錯視為該來源無期限(另一來源仍生效)
-    let daOf = (v) => (v !== null && v !== undefined && isenum(v, { gt: 0 }) ? Number(v) : null)
+    let daOf = (v) => (v !== null && v !== undefined && isenum(v, { gt: 0 }) ? cdbl(v) : null)
     let effDeadline = () => {
         let c = null
         let l = null
@@ -340,8 +343,8 @@ async function runExecCli(exe, args, opt = {}) {
             return withOutputInfo(rr)
         }
         return addErrorDetail(rr, {
-            stderr: typeof hintErr === 'string' ? hintErr : cap.err(), //提示為空字串者(轉接器還原後確實為空)不退用原始擷取(如json事件流), 由addErrorDetail退回結果欄位
-            stdout: typeof hintOut === 'string' ? hintOut : cap.out(),
+            stderr: isstr(hintErr) ? hintErr : cap.err(), //提示為空字串者(轉接器還原後確實為空)不退用原始擷取(如json事件流), 由addErrorDetail退回結果欄位
+            stdout: isstr(hintOut) ? hintOut : cap.out(),
             secrets: diagSecrets,
             prefer: sgKind === 'claude' ? 'stdout' : 'stderr', //claude把失敗訊息印在stdout(stderr可能只有無關警告), 見failureDiag.mjs檔頭
         })
@@ -397,7 +400,7 @@ async function runExecCli(exe, args, opt = {}) {
     }
     //stopRetryIf(本層自用鍵, 見檔頭【命中即不重試】): 結果命中即為最終結果; 非函數視同未給, 回調拋錯或回傳非true皆為否
     let stopFn = get(opt, 'stopRetryIf', null)
-    if (typeof stopFn !== 'function') {
+    if (!isfun(stopFn)) {
         stopFn = null
     }
     let isStop = (r) => {
@@ -415,9 +418,16 @@ async function runExecCli(exe, args, opt = {}) {
     let acceptTruncated = get(opt, 'acceptTruncated', false) === true
 
     //shape: 對execCli之每個結果(成功與否皆然)套重整函數, 再裁定截斷; 回傳{ r, fail }, fail非null代表應立即以該失敗結果收場(不驗證、不重試)
-    let shape = async (r0) => {
+    //wsemi 1.9.99起execCli於輸出超過maxBuffer時另帶truncated:true; 本套件之truncated專指模型輸出被上限截斷(checkTruncation.mjs), 二者不混用:
+    //execCli之每個結果皆經本函數, 故於此移除該旗標(超過maxBuffer之結果形狀同升版前, 不改判incomplete); 重整函數其後自行標示之截斷不受影響
+    let shape = async (raw) => {
+        let r0 = raw
+        if (get(raw, 'truncated', false) === true) {
+            r0 = { ...raw }
+            delete r0.truncated
+        }
         let r = r0
-        if (typeof reshapeFn === 'function') {
+        if (isfun(reshapeFn)) {
             try {
                 let x = reshapeFn(r0)
                 if (isobj(x)) {
@@ -494,7 +504,7 @@ async function runExecCli(exe, args, opt = {}) {
         }
     }
 
-    let validator = buildValidator(get(opt, 'validate', null))
+    let validator = buildOutputValidator(get(opt, 'validate', null))
     let base = { ...opt, env: envValue, validate: undefined, timeoutMs }
     delete base.spawnGate
     delete base.spawnGateKind

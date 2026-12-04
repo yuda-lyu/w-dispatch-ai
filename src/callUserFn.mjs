@@ -1,5 +1,10 @@
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
+import chkReadable from 'wsemi/src/chkReadable.mjs'
+import pmTimeout from 'wsemi/src/pmTimeout.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
 import util from 'util'
 
 
@@ -16,7 +21,7 @@ import util from 'util'
 //     同步契約, 回傳thenable視同失敗(由各站點採其既有之安全預設), 並承接其rejection(不使行程崩潰)
 //   readCallerObj: 本套件會展開之呼叫端物件(env、headers、body、providers條目)——不可讀者回錯誤訊息供站點以params回報,
 //     可讀者回物化之淺層副本(自有可列舉屬性, 同物件展開; 只讀一次, 有狀態之getter不會被讀第二次; 巢狀值為同一參照, 一般資料物件之送出內容不變)
-//   probeReadable: 可讀性探針(單一來源, 帳本R-USERFN-4)——呼叫端給的物件／陣列可否讀取(內部標籤＋自有鍵列表, 拋錯即不可讀); 本套件不借wsemi判斷函數(isobj、isarr等)對敵意輸入拋錯來成立防線
+//   probeReadable: 可讀性探針(單一來源, 帳本R-USERFN-4; 判定交wsemi chkReadable(v, { ownKeys: true }))——呼叫端給的物件／陣列可否讀取; 本套件不借wsemi判斷函數(isobj、isarr等)對敵意輸入拋錯來成立防線
 //   皆收thunk(而非fn與參數), 保留呼叫端原有之this綁定(如store.get())
 //
 // 【訊息】取wsemi之getErrorMessage(對null、已撤銷Proxy等不拋錯), 為空者退String(err), 再不行為'unknown error'; 截斷至500字元(同wsemi之execCli)
@@ -48,7 +53,7 @@ function errField(err, path) {
             }
             v = v[k]
         }
-        return typeof v === 'string' ? v : ''
+        return isstr(v) ? v : ''
     }
     catch {
         return ''
@@ -63,13 +68,13 @@ function errField(err, path) {
  * @returns {String} 回傳文字，無法取得時為空字串
  */
 function asText(v) {
-    if (typeof v === 'string') {
+    if (isstr(v)) {
         return v
     }
     try {
         if (v instanceof String) {
             let s = String(v)
-            return typeof s === 'string' ? s : ''
+            return isstr(s) ? s : ''
         }
     }
     catch {}
@@ -120,7 +125,7 @@ function adoptThenable(v) {
     catch {
         return null
     }
-    if (typeof then !== 'function') {
+    if (!isfun(then)) {
         return null
     }
     return new Promise((resolve, reject) => {
@@ -174,16 +179,9 @@ async function awaitUserFn(thunk, timeoutMs) {
         (value) => ({ state: 'value', value, msg: '' }),
         (err) => ({ state: 'threw', value: undefined, msg: errMsg(err) }),
     )
-    let ms = Math.min(Math.max(Number(timeoutMs) || 0, 1), TIMER_MAX)
-    let timer = null
-    let pTimeout = new Promise((resolve) => {
-        timer = setTimeout(() => {
-            resolve({ state: 'timeout', value: undefined, msg: `did not settle within ${ms / 1000}s` })
-        }, ms)
-    })
-    let r = await Promise.race([pUser, pTimeout])
-    clearTimeout(timer)
-    return r
+    //逾時交wsemi pmTimeout(整數毫秒): pUser恆resolve, 故pmTimeout之reject只可能是逾時
+    let ms = Math.trunc(Math.min(Math.max(isenum(timeoutMs) ? Number(timeoutMs) : 0, 1), TIMER_MAX)) //Node之計時器對小數毫秒捨去小數, 沿用之
+    return pmTimeout(pUser, ms).catch(() => ({ state: 'timeout', value: undefined, msg: `did not settle within ${ms / 1000}s` }))
 }
 
 
@@ -230,28 +228,31 @@ function callHookSync(thunk) {
 /**
  * 可讀性探針(本套件內部共用之單一來源；帳本R-USERFN-4)：判定呼叫端給的物件、陣列、函數可否被讀取，不執行呼叫端之回調
  *
- * 探針為明確之兩步——取內部標籤(Object.prototype.toString.call，已撤銷之Proxy、Symbol.toStringTag拋錯者拋)與列自有鍵(Reflect.ownKeys，ownKeys陷阱拋錯者拋)，
- * 拋錯即不可讀，回錯誤訊息供站點依其既有之失敗通道回報(多為params)。
+ * 判定交wsemi chkReadable(v, { ownKeys: true })(2026-12-04排程第896項D1)——取內部標籤(已撤銷之Proxy、Symbol.toStringTag拋錯者)與讀自有鍵(ownKeys陷阱拋錯者；
+ * 標籤為[object Object]者另沿原型鏈讀鍵與描述子)，不可讀回固定原因詞彙(如'tag is unreadable'、'keys are unreadable'；不帶原例外訊息、不回顯值)，供站點依其既有之失敗通道回報(多為params)。
  * 本套件不再借wsemi判斷函數(isobj、isarr、isstr等)對敵意輸入拋錯來成立防線：wsemi 1.9.69起判斷函數對任何輸入皆不拋錯(拋錯者回false，dspec〈輸入參數之檢測機制〉C2)，
  * 於是「不可讀」與「不是物件」於判斷函數上不可分，須先經本探針分辨(不可讀者回報，可讀者才交判斷函數判型)。
- * 純量(含null、undefined)恆可讀；只探針不展開、不讀屬性值(有狀態之getter不被讀取)。
+ * 純量(含null、undefined)恆可讀；只探針不展開、不呼叫存取器(有狀態之getter不被讀取)。
  *
  * @param {*} v 輸入呼叫端給予之值
  * @param {String} [name='value'] 輸入名稱字串，用於錯誤訊息，例如'spec.fallback'
- * @returns {Object} 回傳物件，內含ok(是否可讀布林值)、tag(可讀時為Object.prototype.toString.call(v)之結果，如'[object Object]'、'[object Array]'；不可讀時為空字串)、msg(不可讀時之訊息'<name> is not readable: <訊息>')、reason(不可讀時之原因訊息，即msg去掉前綴者；可讀時為空字串)
+ * @returns {Object} 回傳物件，內含ok(是否可讀布林值)、tag(可讀時為Object.prototype.toString.call(v)之結果，如'[object Object]'、'[object Array]'；不可讀時為空字串)、msg(不可讀時之訊息'<name> is not readable: <原因詞彙>')、reason(不可讀時之原因詞彙，即msg去掉前綴者；可讀時為空字串)
  */
 function probeReadable(v, name = 'value') {
-    try {
-        let tag = Object.prototype.toString.call(v)
-        if (v !== null && (typeof v === 'object' || typeof v === 'function')) {
-            Reflect.ownKeys(v)
+    let reason = chkReadable(v, { ownKeys: true })
+    let tag = ''
+    if (reason === '') {
+        try {
+            tag = Object.prototype.toString.call(v)
         }
-        return { ok: true, tag, msg: '', reason: '' }
+        catch {
+            reason = 'tag is unreadable' //有狀態之toStringTag於第二次讀取才拋錯者, 同判不可讀
+        }
     }
-    catch (err) {
-        let reason = errMsg(err)
+    if (reason !== '') {
         return { ok: false, tag: '', msg: `${name} is not readable: ${reason}`, reason }
     }
+    return { ok: true, tag, msg: '', reason: '' }
 }
 
 

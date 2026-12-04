@@ -3,7 +3,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import isenum from 'wsemi/src/isenum.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import opencodeGoUsage from './opencodeGoUsage.mjs'
 import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
 import { awaitUserFn, readCallerObj } from './callUserFn.mjs'
@@ -83,26 +83,17 @@ function resolveQuotaGate(raw) {
             o = r.value
         }
     }
-    let num = (v) => (typeof v === 'string' ? Number(v.trim()) : v)
+    //o為使用端物件之淺層副本(或{}), 以wsemi getOptReader讀數值鍵: 非有效數字(含超出範圍)取預設, 有效者轉為數值(opt.debug為true時另警告)
+    let rd = getOptReader('w-dispatch-ai quotaGate', o)
 
     //門檻: false關閉該視窗; 0~100之有效數字(不含0); 其餘取預設
     let max = {}
     for (let w of WINDOWS) {
-        let v = o[w.key]
-        if (v === false) {
-            max[w.name] = null
-        }
-        else if (v !== undefined && v !== null && isenum(v, { gt: 0, max: 100 })) {
-            max[w.name] = num(v)
-        }
-        else {
-            max[w.name] = DEFAULT_MAX_PERCENT
-        }
+        max[w.name] = rd.read(w.key) === false ? null : rd.num(w.key, DEFAULT_MAX_PERCENT, { gt: 0, max: 100 })
     }
-    let ms = (v, d) => (v !== undefined && v !== null && isenum(v, { use: 'timer', gt: 0 }) ? num(v) : d)
     return {
         max,
-        cacheMs: ms(o.cacheMs, DEFAULT_CACHE_MS),
+        cacheMs: rd.num('cacheMs', DEFAULT_CACHE_MS, { use: 'timer', gt: 0 }),
         timeoutMs: castTimerMs(o.timeoutMs, DEFAULT_TIMEOUT_MS), //讀者逾時: 與讀者(opencodeGoUsage)同判定(1～2147483647之整數), 免閘門採小數而讀者改用自己之預設(帳本R-TIMEOUT-1)
         usage: isfun(o.usage) ? o.usage : null,
         now: isfun(o.now) ? o.now : Date.now,

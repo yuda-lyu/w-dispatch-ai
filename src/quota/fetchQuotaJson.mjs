@@ -1,11 +1,14 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
 import castPintOr from '../castPintOr.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
 import redactText from '../redactText.mjs'
+import { errField } from '../callUserFn.mjs'
 
 
 // fetchQuotaJson.mjs — 各額度查詢端點共用之HTTP請求並解析JSON
@@ -47,7 +50,7 @@ async function readBodyCapped(r, maxBytes) {
 
     //無串流介面時退回text(), 讀完再量
     let body = r.body
-    if (!body || typeof body.getReader !== 'function') {
+    if (!body || !isfun(body.getReader)) {
         let t = await r.text()
         let n = Buffer.byteLength(t)
         if (n > maxBytes) {
@@ -192,12 +195,12 @@ async function fetchQuotaJson(url, opt = {}) {
             })
         }
         catch (err) {
-            if (get(err, 'name', '') === 'AbortError') {
+            if (errField(err, 'name') === 'AbortError') {
                 return rs(false, 0, null, `request timeout over ${timeoutMs}ms`, 'timeout')
             }
             //附cause.code(ECONNREFUSED、ENOTFOUND、憑證錯誤碼等; undici之message僅為'fetch failed'), 整句先經redact
-            let code = get(err, 'cause.code', '')
-            return rs(false, 0, null, redactText(`network error: ${get(err, 'message', 'unknown')}${isestr(code) ? ` (${code})` : ''}`, redact), 'network')
+            let code = errField(err, 'cause.code')
+            return rs(false, 0, null, redactText(`network error: ${getErrorMessage(err) || 'unknown'}${isestr(code) ? ` (${code})` : ''}`, redact), 'network')
         }
 
         //body, 先取原文再解析, 令非JSON之錯誤頁能原樣回報而非只說解析失敗
@@ -210,10 +213,10 @@ async function fetchQuotaJson(url, opt = {}) {
             text = rb.text
         }
         catch (err) {
-            if (get(err, 'name', '') === 'AbortError') {
+            if (errField(err, 'name') === 'AbortError') {
                 return rs(false, r.status, null, `request timeout over ${timeoutMs}ms while reading body`, 'timeout')
             }
-            return rs(false, r.status, null, `read body error: ${redactText(get(err, 'message', 'unknown'), redact)}`, 'network')
+            return rs(false, r.status, null, `read body error: ${redactText(getErrorMessage(err) || 'unknown', redact)}`, 'network')
         }
 
     }

@@ -3,6 +3,8 @@ import os from 'os'
 import path from 'path'
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import strTruncate from 'wsemi/src/strTruncate.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import { maskDiag, upstreamClassOf } from './failureDiag.mjs'
 
 
@@ -207,7 +209,8 @@ async function readOpencodeUpstream(q) {
         let provider = model.slice(0, i)
         let modelID = model.slice(i + 1)
         let tFail = get(q, 'tFailMs', Date.now())
-        let dur = Math.max(Number(get(q, 'durationMs', 0)) || 0, 0)
+        let dur0 = get(q, 'durationMs', 0)
+        let dur = Math.max(isenum(dur0) ? Number(dur0) : 0, 0)
         let fromMs = Math.min(tFail - WINDOW_MS, tFail - dur) - SLACK_MS
         let toMs = tFail + WINDOW_MS
         let file = getOpencodeLogPath({ file: get(q, 'file', ''), env: get(q, 'env', null) })
@@ -244,7 +247,7 @@ async function readOpencodeUpstream(q) {
         }
         let secrets = get(q, 'secrets', [])
         let flat = maskDiag(p.text, secrets).replace(/\s+/g, ' ').trim()
-        let upstream = flat.length > UPSTREAM_MAX ? `${flat.slice(0, UPSTREAM_MAX - 1)}…` : flat
+        let upstream = strTruncate(flat, UPSTREAM_MAX, { ellipsis: '…', inclusive: true }) //超長者截至總長UPSTREAM_MAX(含刪節號)
         if (upstream === '') {
             return null
         }

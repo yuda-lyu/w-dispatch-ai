@@ -7,6 +7,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 
 
@@ -63,6 +64,13 @@ import { callHookSync } from '../callUserFn.mjs'
  *
  */
 function createFileStore(opt = {}) {
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1; file、dir為寫入目標, 非一般物件或不可讀即throw)
+    let ro = readOwnOpt('w-dispatch-ai createFileStore', opt, ['file', 'dir', 'name', 'ownKeys', 'stamp'], ['stamp'])
+    if (ro.err !== '') {
+        throw new Error(`createFileStore: ${ro.err}`)
+    }
+    opt = ro.o
+
     let file = get(opt, 'file', null)
     if (!isestr(file)) {
         let dir = get(opt, 'dir', null)

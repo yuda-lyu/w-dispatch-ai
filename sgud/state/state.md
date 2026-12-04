@@ -33,6 +33,7 @@
 | 2026-12-04 補輪:測試衛生(排程第 846 項) | `sgud/rule/rulebook_testhyg.md` | 全套不對外發請求(每檔 `netGuard()`);連網守門改 `WDA_ONLINE_TESTS=1` 才跑(偵測上游下架須明示開啟);守門案不隨本機負載;README 第 113 條 |
 | 2026-12-04 JSDoc 範例與行註解不含個人 email／帳號名(第 863 項) | `sgud/rule/rulebook_privmail.md` | 未發布:三個 `getQuota*` 範例改 `user@example.com`、agy 檔頭註解去帳號名、`docs/` 已重產(`dist/` 逐位不變);新測試 `unit-noPersonalEmail`(4 案);行為無改動(README 無需增列) |
 | 2026-12-04 日期處理用 wsemi 日期函數(排程第 846、866 項) | `sgud/state/state_date.md` | 846 已發布(1.0.137);866 未發布(預計 1.0.138;README 第 114 條;帳本 R-DATE-1):`claudeLimitUntil` 之時區換算改 `time2msTZ`、`wsemi` `^1.9.98`、dist 已重建 |
+| 2026-12-04 配額換算之缺陷、自寫寫法改用 wsemi(排程第 896 項;wsemi `^1.9.102`) | `sgud/state/state_da896.md` | 未發布(預計 1.0.139;README 第 115～120 條):H5 `isoOfMs`、可讀性探針改 `chkReadable`、對外入口 opt 只讀自有屬性、REST 重試 `pmRetry`、守門鎖 `pmKeyMutex`、`execCli` 之 `truncated` 不採用;帳本 `rulebook_wsemiswap.md` |
 | 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` | 2026-11-01 da40／da42(Gitea #40／#42):自專案端執行殼移入之 8 個匯出與契約字面;2026-11-02 da52:逐次 `budgetMs`;r3da:`oneline` 與 `strTruncate` 站點 |
 
 ### da762／da762b(2026-11-30;原 `state_da762.md` 併入)

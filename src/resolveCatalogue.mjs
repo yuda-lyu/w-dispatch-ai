@@ -3,11 +3,13 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import providersAll from './providers.mjs'
 import resolveProviders from './resolveProviders.mjs'
 import readEnvFile from './readEnvFile.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { assertReadable } from './callUserFn.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSafeOpt.mjs'
 
 
@@ -71,7 +73,7 @@ function mergeCatalogue(catalogue, extraProviders) {
     //先全數檢核再合併, 不合規時不留任何半成品
     for (let i = 0; i < extra.length; i++) {
         let x = extra[i]
-        if (!isobj(x) || typeof x.id !== 'string' || x.id === '') {
+        if (!isobj(x) || !isstr(x.id) || x.id === '') {
             throw new Error(`ai.extraProviders[${i}] 須為含 id 之條目物件`)
         }
     }
@@ -130,7 +132,7 @@ function timeoutPatch(merged, opt = {}) {
 
     let out = {}
     for (let p of merged) {
-        if (!isobj(p) || typeof p.id !== 'string' || p.id === '') {
+        if (!isobj(p) || !isstr(p.id) || p.id === '') {
             continue
         }
         if (ids !== null && !ids.has(p.id)) {
@@ -200,6 +202,12 @@ function timeoutPatch(merged, opt = {}) {
 function resolveCatalogue(opt = {}) {
 
     //呼叫端給的物件／陣列不可讀(已撤銷之Proxy等)一律同步throw(同resolveProviders; 修前由判斷函數拋錯而throw, wsemi 1.9.69起會被當成未給而靜默改用內建目錄、process.env、全取; 帳本R-USERFN-4)
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀同步throw(原始值照舊視為{})
+    let rown = readOwnOpt('w-dispatch-ai resolveCatalogue', opt, ['catalogue', 'extraProviders', 'env', 'envFile', 'pick', 'exes', 'patch', 'providerTimeouts', 'timeoutMs'], ['providerTimeouts', 'timeoutMs'])
+    if (rown.err !== '') {
+        throw new Error(rown.err)
+    }
+    opt = rown.o
     for (let k of ['catalogue', 'extraProviders', 'env', 'pick', 'exes', 'patch', 'providerTimeouts']) {
         assertReadable(get(opt, k, null), k)
     }

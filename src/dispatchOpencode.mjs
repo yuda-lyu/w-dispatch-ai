@@ -20,6 +20,9 @@ import { addUpstream, addErrorDetail, finishOf, maskDiag, upstreamClassOf } from
 import { readOpencodeUpstream, UPSTREAM_MAX } from './opencodeUpstream.mjs'
 import { logFlagsToAdd, printLogsOn, createLimitWatch, upstreamFromLines } from './opencodeLimit.mjs'
 import execProcessKillPid from 'wsemi/src/execProcessKillPid.mjs'
+import pmTimeout from 'wsemi/src/pmTimeout.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import { createDenyWatch } from './opencodeDeny.mjs'
 import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 
@@ -227,14 +230,14 @@ function authSecretsOf(env, key) {
             if (depth > 6 || v === null) {
                 return
             }
-            if (typeof v === 'string') {
+            if (isstr(v)) {
                 if (v.length >= SECRET_MIN_LEN) { //過短者(如帳號簡稱)不收: 同時供failureDiag.maskDiag(不設長度下限)作診斷尾段遮蔽, 收了會把一般文字誤遮
                     list.add(v)
                 }
             }
             else if (typeof v === 'object') {
                 for (let [k, x] of Object.entries(v)) {
-                    if (!(k === 'type' && typeof x === 'string')) { //type為憑證種類(如'api'、'oauth'), 非機密值; 其值為物件者(provider名稱恰為type)仍須走訪
+                    if (!(k === 'type' && isstr(x))) { //type為憑證種類(如'api'、'oauth'), 非機密值; 其值為物件者(provider名稱恰為type)仍須走訪
                         walk(x, depth + 1)
                     }
                 }
@@ -633,7 +636,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         optCli.onTrace = (ev) => {
             if (get(ev, 'type', '') === 'spawn') {
                 let p = get(ev, 'pid', null)
-                pidNow = (typeof p === 'number' && p > 0) ? p : null
+                pidNow = (isnbr(p) && p > 0) ? p : null
                 killP = null
                 hitAt = null
                 watch.reset()
@@ -693,11 +696,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     let secrets = maskSecrets //failureDetail、deniedRule、errorDetail與上游原因所用之遮蔽對象(2026-11-24 tdai4b起含OPENCODE_AUTH_CONTENT所含之金鑰, 不只key)
     let hit = lim !== null ? lim.watch.hit() : null
     if (lim !== null && lim.killing() !== null) {
-        let tk = null
-        await Promise.race([lim.killing(), new Promise((resolve) => {
-            tk = setTimeout(resolve, KILL_WAIT_MS)
-        })])
-        clearTimeout(tk)
+        await pmTimeout(lim.killing(), KILL_WAIT_MS).catch(() => {}) //killing()恆resolve, reject只可能是逾時(不再等, 照原結果回)
     }
     if (hit !== null && r.ok === true) {
         let rf = { ...r, ok: false, stdout: strTruncate(String(get(r, 'stdout', '') || ''), 500, optTruncate), error: 'Exit code 0', errorType: 'exec' }
@@ -710,7 +709,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     }
     if (hit !== null && r.ok !== true) {
         let d = maskDiag(hit.text, secrets).replace(/\s+/g, ' ').trim()
-        let failureDetail = d.length > LIMIT_DETAIL_MAX ? `${d.slice(0, LIMIT_DETAIL_MAX - 1)}…` : d
+        let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
         if (hit.kind === 'quota') {
             //訂閱(opencode-go)到頂者(判中列帶scope)另帶: limitScope 'key'(額度綁該金鑰所屬之訂閱)、limitWindow(視窗名)、
             //limitResetsInMs與limitUntil(判中時刻加重置所餘, ISO字串; 字樣內解析不到者不帶)。免費池用盡之結果形狀不變
@@ -720,10 +719,10 @@ async function dispatchOpencode(prompt, opt = {}) {
                 if (isestr(hit.window)) {
                     extra.limitWindow = hit.window
                 }
-                if (typeof hit.resetsInMs === 'number' && hit.resetsInMs > 0) {
+                if (isnbr(hit.resetsInMs) && hit.resetsInMs > 0) {
                     extra.limitResetsInMs = hit.resetsInMs
                     let at = lim.hitAt()
-                    if (typeof at === 'number') {
+                    if (isnbr(at)) {
                         extra.limitUntil = new Date(at + hit.resetsInMs).toISOString()
                     }
                 }
@@ -754,7 +753,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     if (denied !== null) {
         let rule = denied.category !== '' ? `permission requested: ${denied.category} (${denied.pattern}); auto-rejecting` : `tool ${denied.tool} rejected permission`
         let d = maskDiag(rule, secrets).replace(/\s+/g, ' ').trim()
-        let failureDetail = d.length > LIMIT_DETAIL_MAX ? `${d.slice(0, LIMIT_DETAIL_MAX - 1)}…` : d
+        let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
         let rf = {
             ...r,
             ok: false,
@@ -781,7 +780,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         if (hit !== null) {
             //判中者: 上游原因即觸發終止之該列(同區塊其後之他列不得取代, 令upstream、error分類與failureKind一致; 外審terra #14)
             let u = maskDiag(hit.text, secrets).replace(/\s+/g, ' ').trim()
-            u = u.length > UPSTREAM_MAX ? `${u.slice(0, UPSTREAM_MAX - 1)}…` : u
+            u = strTruncate(u, UPSTREAM_MAX, { ellipsis: '…', inclusive: true })
             up = u !== '' ? { upstream: u, class: upstreamClassOf(u) } : null
         }
         else if (lim !== null) {

@@ -1,5 +1,4 @@
-import get from 'lodash-es/get.js'
-import iseint from 'wsemi/src/iseint.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import castCountOr from '../castCountOr.mjs'
 import { asText } from '../callUserFn.mjs'
 
@@ -56,12 +55,11 @@ let RUN = /\d+(?:[ \t]*[,，、][ \t]*\d+)*/g
  */
 function parseIndexList(text, opt = {}) {
 
-    //opt各鍵: 無效視為未給; min、max為編號界限(iseint之safe, 可為負), topN為個數(iseint count且至少1); 皆用轉換值, Infinity、'0x2'等不收(帳本R-COUNT-1)
-    let min = get(opt, 'min', null)
-    min = iseint(min) ? Number(typeof min === 'string' ? min.trim() : min) : 1
-    let max = get(opt, 'max', null)
-    max = iseint(max) ? Number(typeof max === 'string' ? max.trim() : max) : Infinity
-    let topN = castCountOr(get(opt, 'topN', null), Infinity, 1)
+    //opt各鍵: 只讀一般物件之自有屬性(wsemi getOptReader; 帳本R-OWNOPT-1), 無效視為未給; min、max為編號界限(iseint之safe, 可為負), topN為個數(iseint count且至少1); 皆用轉換值, Infinity、'0x2'等不收(帳本R-COUNT-1)
+    let rd = getOptReader('w-dispatch-ai parseIndexList', opt)
+    let min = rd.int('min', 1, {}, 'an integer')
+    let max = rd.int('max', Infinity, {}, 'an integer')
+    let topN = castCountOr(rd.read('topN'), Infinity, 1)
 
     //best, 數字個數最多之串(同長度取最先)
     let s = asText(text)

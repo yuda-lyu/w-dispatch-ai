@@ -5,6 +5,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 import { maskApiKeys } from '../redactText.mjs'
 
@@ -136,7 +137,7 @@ function emitLine(log, level, msg) {
  * @returns {String} 回傳前綴字串
  */
 function prefixOf(tag) {
-    return typeof tag === 'string' ? tag : ''
+    return isstr(tag) ? tag : ''
 }
 
 
@@ -327,7 +328,7 @@ function createAiEventLogger(opt) {
         //帳號欄只有雜湊前8碼(事件本身不含email), 缺漏記'?'
         if (get(ev, 'type', null) === 'quota-ledger-void') {
             let pid = get(ev, 'providerId', '?')
-            let tagOf = (v) => (typeof v === 'string' && v !== '' ? v : '?')
+            let tagOf = (v) => (isstr(v) && v !== '' ? v : '?')
             if (get(ev, 'reason', null) === 'account-changed') {
                 emitLine(log, 'warn', `${pre}額度帳：${pid} 之帳因登入帳號改變（${tagOf(get(ev, 'accountFrom', null))} → ${tagOf(get(ev, 'accountTo', null))}）而作廢，改查用量讀者`)
             }

@@ -1,9 +1,10 @@
 import get from 'lodash-es/get.js'
 import isnum from 'wsemi/src/isnum.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
 import toQuotaLabel from './toQuotaLabel.mjs'
+import isoOfMs from './isoOfMs.mjs'
 
 
 // toQuotaWindow.mjs — 將各家額度窗口正規化為統一結構
@@ -20,6 +21,10 @@ import toQuotaLabel from './toQuotaLabel.mjs'
 // 【label由誰決定】未給label時由windowSeconds經toQuotaLabel推導；轉接器需要帶範圍之標籤
 //   (如「7天(Fable)」)時, 亦應以toQuotaLabel取基底再拼接, 不得手寫「7天」字串。
 //
+// 【供應商之數值可能是任意值(2026-12-04排程第896項H5; 帳本R-QUOTATIME-1)】數值欄位只採有效數字(wsemi isenum: 有限之十進位數字或其字串),
+//   Infinity、1e400、'0x10'等視為未提供(修前經cdbl換成MAX_VALUE); 時刻(resetAt之unix秒、resetAfterSeconds換算者)超出Date可表示範圍者亦視為未提供
+//   (修前拋RangeError, 令文件載明不reject之查詢函數reject), 見isoOfMs.mjs。
+//
 // 【key是供應商原生識別, 刻意不統一; 跨家比較用windowSeconds+scope】統一的是信封(上列欄位),
 //   key則原樣透傳各家自己的窗口識別——Claude為limits[].kind(session/weekly_all/weekly_scoped;
 //   回退舊欄位時為five_hour/seven_day_opus等欄位名)、Codex為rateLimits之primary/secondary物件名、
@@ -35,6 +40,7 @@ import toQuotaLabel from './toQuotaLabel.mjs'
  *
  * resetAt可給ISO字串或unix秒數(整數)，一律轉為ISO字串；
  * resetAt與resetAfterSeconds任一有值即自動補算另一；
+ * 數值欄位只採有效數字(有限之十進位數字或其字串)，其餘視為未提供；時刻超出Date可表示範圍者亦視為未提供，本函數不因供應商之極端值拋錯；
  * usedPercent夾至0~100，remainingPercent由其推得，未知(含非有限數)時兩者皆為null(不假造100)；
  * label未給時由windowSeconds推導，故供應商調整窗口長度時標籤自動跟著正確
  *
@@ -66,14 +72,9 @@ function toQuotaWindow(opt = {}) {
         key = ''
     }
 
-    //windowSeconds, 無效視為供應商未提供
+    //windowSeconds, 非有效數字視為供應商未提供
     let windowSeconds = get(opt, 'windowSeconds', null)
-    if (!isnum(windowSeconds)) {
-        windowSeconds = null
-    }
-    else {
-        windowSeconds = cdbl(windowSeconds)
-    }
+    windowSeconds = isenum(windowSeconds) ? Number(windowSeconds) : null
 
     //label, 未給時由windowSeconds推導
     let label = get(opt, 'label', '')
@@ -81,26 +82,24 @@ function toQuotaWindow(opt = {}) {
         label = toQuotaLabel(windowSeconds)
     }
 
-    //usedPercent, 無效視為未知; 有效則夾至0~100避免供應商回傳越界值污染剩餘量;
-    //非有限數(Infinity、'Infinity'、1e400)亦通過isnum, 而cdbl(toFinite)會把它換成MAX_VALUE再夾成100或0, 假造用罄或滿額, 故以原值判有限, 非有限視為未知
+    //usedPercent, 非有效數字視為未知; 有效則夾至0~100避免供應商回傳越界值污染剩餘量;
+    //非有限數(Infinity、'Infinity'、1e400)不得換成MAX_VALUE再夾成100或0(假造用罄或滿額), 故只採有效數字
     let usedPercent = get(opt, 'usedPercent', null)
-    if (!isnum(usedPercent) || !Number.isFinite(Number(usedPercent))) {
-        usedPercent = null
-    }
-    else {
-        usedPercent = Math.min(100, Math.max(0, cdbl(usedPercent)))
-    }
+    usedPercent = isenum(usedPercent) ? Math.min(100, Math.max(0, Number(usedPercent))) : null
 
     //remainingPercent, 由usedPercent推得, 未知時同為未知
     let remainingPercent = null
     if (usedPercent !== null) {
-        remainingPercent = Math.round((100 - usedPercent) * 100) / 100
+        remainingPercent = Math.round((100 - usedPercent) * 100) / 100 //不用wsemi round: 相減後之浮點誤差使其對半位值向下(8.085得91.91, 應91.92)
     }
 
     //resetAt, 接受ISO字串或unix秒數, 一律轉ISO字串
     let resetAt = get(opt, 'resetAt', '')
-    if (isnum(resetAt) && cdbl(resetAt) > 0) {
-        resetAt = new Date(cdbl(resetAt) * 1000).toISOString()
+    if (isnum(resetAt)) {
+
+        //數字(含其字串)視為unix秒: 非正之有效數字(0、負數、Infinity、'1e400'、'0x10')或超出Date範圍者視為未提供, 不落到下方之字串解析(`new Date('0')`得2000年)
+        resetAt = isenum(resetAt, { gt: 0 }) ? isoOfMs(Number(resetAt) * 1000) : ''
+
     }
     else if (isestr(resetAt)) {
         let d = new Date(resetAt)
@@ -110,22 +109,21 @@ function toQuotaWindow(opt = {}) {
         resetAt = ''
     }
 
-    //resetAfterSeconds, 無效時由resetAt推算, 令呼叫端不論供應商給哪一種都拿得到倒數
+    //resetAfterSeconds, 非有效數字或其所指時刻超出Date範圍者視為未提供, 由resetAt推算, 令呼叫端不論供應商給哪一種都拿得到倒數(範圍檢查與換算取同一個現在)
+    let nowMs = Date.now()
     let resetAfterSeconds = get(opt, 'resetAfterSeconds', null)
-    if (!isnum(resetAfterSeconds)) {
+    resetAfterSeconds = isenum(resetAfterSeconds) ? Math.max(0, Math.round(Number(resetAfterSeconds))) : null
+    if (resetAfterSeconds !== null && isoOfMs(nowMs + resetAfterSeconds * 1000) === '') {
         resetAfterSeconds = null
-        if (resetAt !== '') {
-            let dt = Math.round((new Date(resetAt).getTime() - Date.now()) / 1000)
-            resetAfterSeconds = Math.max(0, dt)
-        }
     }
-    else {
-        resetAfterSeconds = Math.max(0, Math.round(cdbl(resetAfterSeconds)))
+    if (resetAfterSeconds === null && resetAt !== '') {
+        let dt = Math.round((new Date(resetAt).getTime() - nowMs) / 1000)
+        resetAfterSeconds = Math.max(0, dt)
     }
 
     //resetAt, 供應商只給倒數秒數時反推絕對時刻
     if (resetAt === '' && resetAfterSeconds !== null) {
-        resetAt = new Date(Date.now() + resetAfterSeconds * 1000).toISOString()
+        resetAt = isoOfMs(nowMs + resetAfterSeconds * 1000)
     }
 
     //scope, 例如僅適用某模型或某群組之窗口

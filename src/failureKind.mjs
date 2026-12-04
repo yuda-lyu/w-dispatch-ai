@@ -2,6 +2,9 @@ import get from 'lodash-es/get.js'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import sep from 'wsemi/src/sep.mjs'
+import strTruncate from 'wsemi/src/strTruncate.mjs'
 import { errField, errMsg } from './callUserFn.mjs'
 
 
@@ -128,10 +131,8 @@ let LAST_LINES = 3
  *
  */
 function classifyRestFailure(o) {
-    let status = Number(get(o, 'status', 0))
-    if (!Number.isFinite(status)) {
-        status = 0
-    }
+    let s0 = get(o, 'status', 0)
+    let status = isenum(s0) ? Number(s0) : 0 //非有效數字(含true、'0x1AD')視為無狀態碼
     let t = get(o, 'apiErrorType', '')
     let apiErrorType = isestr(t) ? t : ''
     let m = get(o, 'message', '')
@@ -182,8 +183,7 @@ function parseJsonLines(text) {
     if (!isestr(text)) {
         return out
     }
-    for (let line of text.split(/\r?\n/)) {
-        let s = line.trim()
+    for (let s of sep(text, '\n')) { //切行、修剪(含行尾\r)、去空行
         if (s[0] !== '{') {
             continue
         }
@@ -207,7 +207,7 @@ function parseJsonLines(text) {
  * @returns {Array} 回傳至多n行之字串陣列(依原順序)
  */
 function lastLines(text, n) {
-    let lines = text.split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== '')
+    let lines = sep(text, '\n') //切行、修剪(含行尾\r)、去空行
     return lines.slice(Math.max(lines.length - n, 0))
 }
 
@@ -410,7 +410,7 @@ function classifyCliFailure(r, opt = {}) {
 
     //detail, 取最能代表的一段文字(命中者優先, 否則第一段)
     let pick = ev.texts.find((t) => RE_CREDIT.test(t) || RE_SPEND_LIMIT.test(t) || RE_CONTEXT.test(t) || CLI_TEXT_PATTERNS.some(([, re]) => re.test(t))) || ev.texts[0] || ''
-    let detail = pick.length > 200 ? `${pick.slice(0, 200)}...` : pick
+    let detail = strTruncate(pick, 200) //超長者取前200字元後接...
     return { kind, detail, source }
 }
 

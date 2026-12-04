@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import cliSpawnGate, { resolveSpawnGate, createGateState, createCountCli, createCpuSampler, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket } from '../src/cliSpawnGate.mjs'
 import { createWorld, settleAll } from './tools/spawnGateWorldForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 
 netGuard()
 
@@ -185,6 +186,7 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
         })
 
         it('debug為true時非預期之設定值另輸出警告(只含鍵名、種類與預設, 不含傳入之值; K9)', function() {
+            getOptReader.resetWarned() //同一鍵與原因每行程只警告一次(2026-12-04排程第896項D4)
             let logs = []
             resolveSpawnGate({ kind: 'opencode', spawnGate: { debug: true, log: (l, m) => logs.push([l, m]), maxCli: 'SECRET-VALUE-1', cpuMax: 'SECRET-VALUE-2', pollMs: 'SECRET-VALUE-3', images: ['bad name'] }, cores: 4, platform: 'win32' })
             assert.strict.deepEqual(logs.map((x) => x[0]), ['warn', 'warn', 'warn', 'warn'])

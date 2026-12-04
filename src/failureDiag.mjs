@@ -1,7 +1,10 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import iseint from 'wsemi/src/iseint.mjs'
+import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import maskDiagText from 'wsemi/src/maskDiagText.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import { DIAG_PATTERNS } from './redactText.mjs'
 
 
@@ -114,6 +117,10 @@ function maskDiag(text, secrets = []) {
 function tailOf(text, opt = {}) {
     try {
         let max = get(opt, 'max', DIAG_TAIL_MAX)
+        if (!iseint(max, { use: 'count', min: 1 })) {
+            max = DIAG_TAIL_MAX
+        }
+        max = Number(max)
         let src = isestr(text) ? text.slice(-DIAG_KEEP) : ''
         let lines = src
             .replace(RE_ANSI, '')
@@ -125,11 +132,8 @@ function tailOf(text, opt = {}) {
         if (s.length <= max) {
             return s
         }
-        let cut = s.slice(-(max - 1))
-        if (/^[\udc00-\udfff]/.test(cut)) {
-            cut = cut.slice(1) //不切在代理對中間
-        }
-        return `…${cut}`
+        //超長者取尾端至總長max(含開頭之…); 不切在代理對中間(切到者去掉該半個字元)
+        return strTruncate(s, max, { ellipsis: '…', inclusive: true, from: 'end' }).replace(/^…[\udc00-\udfff]/, '…')
     }
     catch {
         return ''
@@ -395,12 +399,12 @@ function createTailCapture() {
     let keep = (s) => (s.length > DIAG_KEEP ? s.slice(s.length - DIAG_KEEP) : s)
     return {
         pushOut: (chunk) => {
-            if (typeof chunk === 'string') {
+            if (isstr(chunk)) {
                 o = keep(o + chunk)
             }
         },
         pushErr: (chunk) => {
-            if (typeof chunk === 'string') {
+            if (isstr(chunk)) {
                 e = keep(e + chunk)
             }
         },

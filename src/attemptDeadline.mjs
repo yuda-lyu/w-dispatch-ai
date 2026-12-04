@@ -1,4 +1,5 @@
 import isobj from 'wsemi/src/isobj.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import castPintOr from './castPintOr.mjs'
 
 
@@ -100,11 +101,11 @@ function isTimeoutLike(r) {
     if (!isobj(r) || r.ok === true) {
         return false
     }
-    let e = typeof r.error === 'string' ? r.error : ''
+    let e = isstr(r.error) ? r.error : ''
     if (e.indexOf('TIMEOUT') === 0) {
         return true
     }
-    let se = typeof r.stderr === 'string' ? r.stderr : ''
+    let se = isstr(r.stderr) ? r.stderr : ''
     return e === 'OUTPUT_VALIDATION_FAILED' && se.indexOf('validate timed out') === 0
 }
 

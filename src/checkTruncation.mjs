@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isnum from 'wsemi/src/isnum.mjs'
-import isestr from 'wsemi/src/isestr.mjs'
+import trim from 'wsemi/src/trim.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { awaitUserFn, callHookSync, validateNote } from './callUserFn.mjs'
@@ -44,7 +45,7 @@ let TRUNCATION_REASONS = ['length', 'content_filter']
  *
  */
 function normalizeFinishReason(v) {
-    return isestr(v) ? v.trim().toLowerCase() : ''
+    return trim(v).toLowerCase() //非有效字串者trim回''
 }
 
 
@@ -135,7 +136,7 @@ async function judgeTruncated(o) {
     let base = `INCOMPLETE_RESPONSE: ${get(o, 'label', '')}`
 
     //可見輸出為空: 無物可收, 一律失敗並標明可能為推理耗盡
-    let visible = isestr(content) ? content.trim() : ''
+    let visible = trim(content)
     if (visible === '') {
         let rt = isnum(reasoningTokens) ? `, reasoning_tokens=${reasoningTokens}` : ''
         return { accept: false, error: `${base}; no visible output (reasoning may have used up the output token limit${rt})`, note: '' }
@@ -147,7 +148,7 @@ async function judgeTruncated(o) {
     }
 
     //明示同意: 有validate交其裁決, 無validate直接接受
-    if (typeof validator === 'function') {
+    if (isfun(validator)) {
         let v = await safeValidateAsync(validator, content, get(o, 'timeoutMs', null))
         if (!v.pass) {
             return { accept: false, error: `${base}; rejected by validate`, note: v.note }

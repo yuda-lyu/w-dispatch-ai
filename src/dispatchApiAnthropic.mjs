@@ -3,12 +3,12 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import delay from 'wsemi/src/delay.mjs'
 import castCountOr from './castCountOr.mjs'
 import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
-import buildValidator from './buildValidator.mjs'
+import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
@@ -18,7 +18,8 @@ import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { normalizeFinishReason, safeValidateAsync, judgeTruncated } from './checkTruncation.mjs'
 import describeNonJsonBody from './describeNonJsonBody.mjs'
 import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
-import { readAttemptHints, retryFits, capByHints, createCutTracker } from './attemptDeadline.mjs'
+import { readAttemptHints } from './attemptDeadline.mjs'
+import retryRestCall from './retryRestCall.mjs'
 
 
 // dispatchApiAnthropic.mjs — 以fetch直呼Anthropic Messages API(POST /v1/messages), 以Console之API金鑰計費
@@ -86,7 +87,6 @@ let ANTHROPIC_VERSION = '2023-06-01'
 let DEFAULT_MAX_TOKENS = 16000
 let DEFAULT_TIMEOUT_MS = dfTimeoutMs //全套件統一預設300000
 let DEFAULT_RETRY_DELAY_MS = 5000
-let MAX_RETRY_DELAY_MS = 15000
 
 //effort有效值(Opus 5.5 / Sonnet 5.5 / Haiku 5.5皆支援五檔)為ANTHROPIC_EFFORTS(readSafeOpt.mjs, 轉接器與遞補層共用之單一來源); 給了而不在其內者以params回報(規則11)
 
@@ -240,7 +240,7 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
     let fin = { finishReason: red(normalizeFinishReason(isestr(stopRaw) ? red(stopRaw) : stopRaw)), truncated: finishReason === 'max_tokens' }
 
     //text, 全部text區塊依序串接(thinking、redacted_thinking等其他區塊略過); hasText為是否至少有一個text區塊
-    let texts = blocks.filter((b) => get(b, 'type', '') === 'text' && typeof get(b, 'text', null) === 'string')
+    let texts = blocks.filter((b) => get(b, 'type', '') === 'text' && isstr(get(b, 'text', null)))
     let text = texts.map((b) => b.text).join('')
     let hasText = texts.length > 0
 
@@ -506,7 +506,7 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
     let retryDelayMs = castPintOr(get(opt, 'retryDelayMs', null), DEFAULT_RETRY_DELAY_MS)
 
     //validator
-    let validator = buildValidator(get(opt, 'validate', null))
+    let validator = buildOutputValidator(get(opt, 'validate', null))
 
     //acceptTruncated, 僅明示true才放行截斷內容(見檔頭)
     let acceptTruncated = get(opt, 'acceptTruncated', null) === true
@@ -564,61 +564,33 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
     }
     let secrets = [...secretHeaderValues(secretSrc), ...(isestr(key) ? [key] : [])]
 
-    let lastResult = null
-    let totalAttempts = 0
-
-    //遞補層之期限提示(內部鍵attemptHints, 見attemptDeadline.mjs): 有期限時重試受期限約束, 最後一次逾時由期限決定者標記cutByDeadline; 未給者與修前相同
-    let hints = readAttemptHints(opt)
-    let cut = createCutTracker(hints)
-
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-
-        //delay, 重試間隔隨次數遞增, 上限15000ms(同execCli); 有期限時「剩餘 − 退避 < minAttemptMs」即不再重試
-        if (attempt > 0) {
-            let d = Math.min(retryDelayMs * attempt, MAX_RETRY_DELAY_MS)
-            if (!retryFits(hints, d)) {
-                break
+    //重試(wsemi pmRetry; 次數、間隔、期限約束與封頂標記見retryRestCall.mjs); 下列失敗不可重試, 重試只會再送一次必敗(或再燒一次)之請求
+    return retryRestCall((tmo) => callOnce(url, headers, bodyText, tmo, validator, acceptTruncated, secrets, fetchFn), {
+        maxRetries,
+        retryDelayMs,
+        timeoutMs,
+        hints: readAttemptHints(opt), //遞補層之期限提示(內部鍵attemptHints, 見attemptDeadline.mjs); 未給者無期限約束
+        isFinal: (r) => {
+            //截斷為決定性(同一請求必然再截斷, 重試只會再燒一次輸出上限)
+            if (r.truncated === true) {
+                return true
             }
-            await delay(d)
-        }
 
-        //重試之逾時以期限封頂(首次已由遞補層封頂)
-        let tmo = attempt > 0 ? capByHints(timeoutMs, hints) : timeoutMs
-        lastResult = await callOnce(url, headers, bodyText, tmo, validator, acceptTruncated, secrets, fetchFn)
-        cut.note(tmo, lastResult)
-        totalAttempts = attempt + 1
+            //拒答為決定性(同一請求必然再被拒)
+            if (r.errorType === 'refusal') {
+                return true
+            }
 
-        if (lastResult.ok) {
-            lastResult.attempts = totalAttempts
-            return lastResult
-        }
+            //沒額度(含月花費上限之429，該情形無retry-after且持續失敗)與脈絡過長皆為決定性(2026-10-25外審#6)
+            if (r.failureKind === 'no-credit' || r.failureKind === 'context-too-long') {
+                return true
+            }
 
-        //不可重試: 截斷為決定性(同一請求必然再截斷, 重試只會再燒一次輸出上限)
-        if (lastResult.truncated === true) {
-            break
-        }
-
-        //不可重試: 拒答為決定性(同一請求必然再被拒)
-        if (lastResult.errorType === 'refusal') {
-            break
-        }
-
-        //不可重試: 沒額度(含月花費上限之429，該情形無retry-after且持續失敗)與脈絡過長皆為決定性(2026-10-25外審#6; 重試只會再送一次必敗請求)
-        if (lastResult.failureKind === 'no-credit' || lastResult.failureKind === 'context-too-long') {
-            break
-        }
-
-        //不可重試: 4xx(429除外)為客戶端錯誤, 重試無意義
-        let c = lastResult.code
-        if (isnum(c) && c >= 400 && c < 500 && c !== 429) {
-            break
-        }
-
-    }
-
-    lastResult.attempts = totalAttempts
-
-    return cut.mark(lastResult)
+            //4xx(429除外)為客戶端錯誤, 重試無意義
+            let c = r.code
+            return isnum(c) && c >= 400 && c < 500 && c !== 429
+        },
+    })
 }
 
 

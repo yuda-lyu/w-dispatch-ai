@@ -3,6 +3,8 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import splitKeys from './splitKeys.mjs'
@@ -65,13 +67,8 @@ function readLimitHeaders(headers) {
             return null
         }
     }
-    let toNum = (s) => {
-        if (s === null || s.trim() === '') {
-            return null
-        }
-        let n = Number(s)
-        return Number.isFinite(n) ? n : null
-    }
+    //只採有效數字(isenum: 十進位; '0x1F'、'Infinity'、空字串視為無)
+    let toNum = (s) => (isenum(s) ? cdbl(s) : null)
     let limits = {}
     for (let [k, mid] of Object.entries(LIMIT_GROUPS)) {
         let limit = toNum(hget(`anthropic-ratelimit-${mid}-limit`))
@@ -139,7 +136,7 @@ async function probeOnce(key, opt) {
 
     let fetchFn = get(opt, 'fetch', null)
     if (!isfun(fetchFn)) {
-        fetchFn = (typeof fetch === 'function') ? fetch : null
+        fetchFn = (isfun(fetch)) ? fetch : null
     }
     if (fetchFn === null) {
         return mk({ detail: 'fetch is not available' })

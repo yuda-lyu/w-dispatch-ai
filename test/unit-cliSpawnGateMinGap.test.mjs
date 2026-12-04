@@ -7,6 +7,7 @@ import cliSpawnGate, { resolveSpawnGate, createGateState, writeTicket } from '..
 import runExecCli from '../src/runExecCli.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 
 netGuard()
 
@@ -95,6 +96,7 @@ describe('放行最小間隔 minGapMs(R-SPAWNGATE-4; Gitea #85)', function() {
 
         it('undefined／null取預設; debug為true時非預期值以warn一行指出鍵名與預設、不含傳入之值(K9)', function() {
             let logs = []
+            getOptReader.resetWarned() //同一鍵與原因每行程只警告一次(2026-12-04排程第896項D4)
             let a = resolveSpawnGate({ kind: 'opencode', spawnGate: { minGapMs: null }, cores: 4, platform: 'win32' })
             let b = resolveSpawnGate({ kind: 'opencode', spawnGate: { minGapMs: 'secret-value', debug: true, log: (lv, msg) => logs.push([lv, msg]) }, cores: 4, platform: 'win32' })
             assert.strict.deepEqual([a.minGapMs, b.minGapMs], [1500, 1500])

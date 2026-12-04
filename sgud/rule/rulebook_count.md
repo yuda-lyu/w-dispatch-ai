@@ -8,7 +8,7 @@
 ### 軸
 
 - 輸入值類別(測試表 `test/unit-castCountOr.test.mjs`「輸入表」38 格):有效(0、1、2、數字字串、含空白之數字字串、`'2e0'`、`'+2'`、恰 4294967295)、超過 count 上限(4294967296、1e10、`Number.MAX_SAFE_INTEGER`、`Number.MAX_VALUE`)、非有限(`Infinity`、`'Infinity'`、`-Infinity`、`NaN`)、非正或非整(`-1`、`-0.5`、`1.5`、`'1.5'`)、非十進位字串(`'0x10'`、`'0o7'`、`'0b1'`、`'abc'`、`''`、`' '`、`'1,000'`)、非原始數值(包裝物件、布林、`null`、未給、陣列、物件、BigInt、函數);另有 min 1 之下界(0 與 `'0'` 無效)與取值即拋錯之物件(不 throw).
-- 入口:REST 四家 `maxRetries`、`runExecCli` 之 `maxRetries`(CLI 四家經此)、`dispatchAiFallback` 之 `coolAfterFails`、遞補層游標(索引類)、金鑰冷卻時間戳(時間戳類)、`appliedTimeoutMs`(轉接器內部結果值)、工作流之 `keepDays`／`maxLengths`／`minCandidates`／`topN`／`min`／`max`、驗證規則 `min:N`.
+- 入口:REST 四家 `maxRetries`、`runExecCli` 之 `maxRetries`(CLI 四家經此)、`dispatchAiFallback` 之 `coolAfterFails`、遞補層游標(索引類)、金鑰冷卻時間戳(時間戳類)、`appliedTimeoutMs`(轉接器內部結果值)、工作流之 `keepDays`／`maxLengths`／`minCandidates`／`topN`／`min`／`max`、驗證規則 `min:N`(2026-12-04 起由 wsemi `buildOutputValidator` 判定,同一判定條件 `iseint` 之 `count`).
 
 ### 規則
 
@@ -25,14 +25,14 @@
    | `wkf/runFanout` | `minCandidates` | 1 | 2 |
    | `wkf/parseIndexList` | `topN` | 1 | `Infinity`(不限) |
    | `wkf/createUsageCounter` | `bump(key, n)` 之 `n` | 0 | 1(複審補:修前不判型,數字字串串接成 `'02'`、`Infinity` 寫檔變 `null`) |
-   | `buildValidator` | 規則 `min:N` 之 N | 0 | 規則無效＝驗證失敗(同 `min:abc`) |
+   | wsemi `buildOutputValidator`(2026-12-04 起;原 `src/buildValidator.mjs` 複本已刪) | 規則 `min:N` 之 N | 0 | 規則無效＝驗證失敗(同 `min:abc`;wsemi 1.9.101 起同本判定) |
    就地以 `iseint` 判定者(非 `castCountOr`,因種類不同):`dispatchAiFallback` 游標(`use: 'index'`,無效從第一把起)、金鑰冷卻時間戳(`use: 'timestamp', min: 1`,無效視為無效紀錄)、`parseIndexList` 之 `min`／`max`(安全整數,無效用 1／不限);`appliedTimeoutMs` 改 `castTimerMs`(同 `timeoutMs`).
 4. **刻意不改**(量級型、已為 `iseint` 之安全整數判定):`castPintOr` 之各毫秒設定(R-TIMEOUT-1 規則 6)、`outputTokenMax`(token 數)、`maxBodyBytes`(位元組);`cooldownGrowth`(倍率,非次數)、`cliSpawnGate` 之 `maxCli`／`pid`(已 `iseint` `count`);`parseIndexList` 之 `min`／`max` 為編號界限非次數(用安全整數);持久 store 內之計數(`cooling.mjs`、`dispatchAiFallback` 讀回之計數欄,以 `Number.isInteger` 判)為內部值而非呼叫端設定(自派複審所提;值來自本套件自己寫入,不在入口檢測之列).
 
 ### 盤點指令
 
 - `Grep "\b(ispint|isp0int|isint|cint)\(" src`(排除註解)→ 0 筆;`Grep "import (ispint|isp0int|isint|cint) from" src` → 0 筆(`test/unit-castCountOr.test.mjs`「src 內無…」兩案).
-- `Grep "castCountOr\(" src`(排除 `castCountOr.mjs`)→ 11 檔各 1 站(同檔「站點全集」);`Grep "get\([^)]*'maxRetries'" src` → 5 筆且皆為 `let maxRetries = castCountOr(get(opt, 'maxRetries', null), 0)`(同檔);`runExecCli` 以 `base.maxRetries = maxRetries` 轉交採用值.
+- `Grep "castCountOr\(" src`(排除 `castCountOr.mjs`)→ 10 檔、11 站(`wkf/createUsageCounter` 2 站,同檔「站點全集」);`Grep "get\([^)]*'maxRetries'" src` → 5 筆且皆為 `let maxRetries = castCountOr(get(opt, 'maxRetries', null), 0)`(同檔);`runExecCli` 以 `base.maxRetries = maxRetries` 轉交採用值.
 - `castTimerMs` 站點全集因 `appliedTimeoutMs` 增 1(`dispatchAiFallback.mjs` 由 2 變 3,共 33 站,`test/unit-castTimerMs.test.mjs` 同步).
 
 ### 對應測試

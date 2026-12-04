@@ -5,9 +5,11 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import strFindSimilar from 'wsemi/src/strFindSimilar.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import splitKeys from './splitKeys.mjs'
 import { readKeys } from './readKeyOpt.mjs'
 import { assertReadable } from './callUserFn.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSafeOpt.mjs'
 
 
@@ -99,6 +101,12 @@ function resolveProviders(providers, opt = {}) {
             assertReadable(providers[i], `providers[${i}]`)
         }
     }
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀同步throw
+    let ro = readOwnOpt('w-dispatch-ai resolveProviders', opt, ['env', 'pick', 'exes', 'patch', 'splitSemicolon'])
+    if (ro.err !== '') {
+        throw new Error(ro.err)
+    }
+    opt = ro.o
     for (let k of ['env', 'pick', 'exes', 'patch']) {
         assertReadable(get(opt, k, null), k)
     }
@@ -177,7 +185,7 @@ function resolveProviders(providers, opt = {}) {
         //envVar → keys, 變數值以逗號分隔多把; 名稱以_KEYS結尾者(複數形＝清單)遇分號時視同逗號並發warning(見splitKeys.mjs檔頭), 其餘變數名只認逗號
         let isList = /_KEYS$/i.test(envVar)
         let raw = get(env, envVar, '')
-        if (raw !== undefined && typeof raw !== 'string') {
+        if (raw !== undefined && !isstr(raw)) {
 
             //所取之變數值須為字串(undefined為缺值): 數字等修前被String()轉成金鑰、null被當缺值而停用條目(規則11); 存取器(getter)於此才讀(讀一次), 訊息不含值與變數名
             throw new Error(`env values must be strings when given (1 invalid, first got ${typeof raw}); an invalid env is rejected instead of silently coerced or skipped`)

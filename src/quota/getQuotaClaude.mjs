@@ -3,7 +3,8 @@ import path from 'path'
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
-import isnum from 'wsemi/src/isnum.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import isoOfMs from './isoOfMs.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { readEnvOpt, readStrOpt } from '../readSafeOpt.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
@@ -12,6 +13,7 @@ import fetchQuotaJson from './fetchQuotaJson.mjs'
 import toQuotaScopedLabel from './toQuotaScopedLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 
 
 // getQuotaClaude.mjs — 查詢Claude(Claude Code訂閱)帳號之當前額度
@@ -188,6 +190,13 @@ async function getQuotaClaude(email = '', opt = {}) {
     //emailWant, 非有效字串視為不比對
     let emailWant = isestr(email) ? email : ''
 
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
+    let ro = readOwnOpt('w-dispatch-ai getQuotaClaude', opt, ['env', 'homeDir', 'configDir', 'timeoutMs', 'userAgent', 'profileFallback', 'usageUrl', 'profileUrl'], ['timeoutMs', 'userAgent'])
+    if (ro.err !== '') {
+        return toQuotaResult('claude', { emailWant, source, durationMs: Date.now() - t0, error: ro.err, errorType: 'params' })
+    }
+    opt = ro.o
+
     //env, 環境變數來源可注入(測試以替身隔離本機環境; 亦供多帳號部署逐呼叫給定), 未給(undefined、null)用process.env;
     //給了而無效(非一般物件、不可讀)以params回報、不查詢(帳本R-SAFEOPT-1, A3: 不退回process.env而改查預設帳號)
     let renv = readEnvOpt(get(opt, 'env', null), 'env')
@@ -328,7 +337,9 @@ async function getQuotaClaude(email = '', opt = {}) {
         if (r.errorType === 'auth') {
             let expiresAt = get(cred, 'claudeAiOauth.expiresAt', null)
             let hint = 'run any claude command (just open claude) so Claude Code refreshes the token itself, then retry; re-login is not needed, the stored refresh token is still valid and only has to be used by Claude Code'
-            let when = isnum(expiresAt) ? `(local recorded expiry: ${new Date(expiresAt).toISOString()})` : ''
+            //expiresAt為毫秒時刻(數字或數字字串); 非有效數字或超出Date範圍者省略提示, 本函數不因憑證檔之值reject(排程第896項H5)
+            let expiry = isenum(expiresAt) ? isoOfMs(Number(expiresAt)) : ''
+            let when = expiry !== '' ? `(local recorded expiry: ${expiry})` : ''
             msg = `${msg} ${when} → ${hint}`
         }
 

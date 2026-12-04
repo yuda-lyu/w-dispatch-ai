@@ -336,6 +336,17 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
             assert.strict.deepEqual([r.failureKind, f.calls.length], ['no-credit', 1])
         })
 
+        //2026-12-04排程第896項D-B4: 交叉確認用的須是子進程實際所見之金鑰(wsemi getEnvValue; Windows同名多個大小寫變體時取字典序第一個, 同Node傳給子行程者)
+        it('env同時給多個大小寫變體時(Windows), 交叉確認用子進程所見之那一把(字典序第一個), 非插入順序之第一把', async function() {
+            if (process.platform !== 'win32') {
+                this.skip()
+            }
+            let f = mkFetch(REST_NOCREDIT)
+            let other = 'sk-ant-api03-OTHER-9999999999999999dddd'
+            let { r, rep } = await run({ env: { anthropic_api_key: other, ANTHROPIC_API_KEY: KEY }, fetch: f }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
+            assert.strict.deepEqual([rep.env.ANTHROPIC_API_KEY, f.calls.map((c) => c.key), r.failureKind], [KEY, [KEY], 'no-credit'])
+        })
+
         it('env中ANTHROPIC_API_KEY非有效字串（空字串、數字、含NUL）→ 不視為金鑰在場，不分類', async function() {
             let r = []
             for (let v of ['', 123, 'a\u0000b']) {

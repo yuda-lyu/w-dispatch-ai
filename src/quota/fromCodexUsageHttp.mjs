@@ -2,8 +2,7 @@ import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
-import isnum from 'wsemi/src/isnum.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import toQuotaScopedLabel from './toQuotaScopedLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 
@@ -57,7 +56,7 @@ function fromWindow(o, key, scope) {
         return null
     }
     let ws = get(o, 'limit_window_seconds', null)
-    let windowSeconds = isnum(ws) ? cdbl(ws) : null
+    let windowSeconds = isenum(ws) ? Number(ws) : null
     return toQuotaWindow({
         key,
         label: toQuotaScopedLabel(windowSeconds, scope),
@@ -220,7 +219,7 @@ function fromCodexUsageHttp(data) {
             let d = directWindow(it)
             if (d !== null) {
                 let ws = get(d, 'limit_window_seconds', null)
-                let weekly = /weekly|secondary|reserve/.test(identity) || (isnum(ws) && cdbl(ws) >= SEC_WEEKLY_MIN)
+                let weekly = /weekly|secondary|reserve/.test(identity) || isenum(ws, { min: SEC_WEEKLY_MIN })
                 if (weekly) {
                     sec = d
                 }

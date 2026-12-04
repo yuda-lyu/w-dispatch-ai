@@ -4,9 +4,14 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import nowDay2str from 'wsemi/src/nowDay2str.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import dtpick from 'wsemi/src/dtpick.mjs'
 import castCountOr from '../castCountOr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import { callHookSync, asText } from '../callUserFn.mjs'
 
 
@@ -59,6 +64,13 @@ import { callHookSync, asText } from '../callUserFn.mjs'
  *
  */
 function createUsageCounter(opt = {}) {
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1; file、dir為寫入目標, 非一般物件或不可讀即throw)
+    let ro = readOwnOpt('w-dispatch-ai createUsageCounter', opt, ['file', 'dir', 'name', 'getDate', 'keepDays', 'keyOf'])
+    if (ro.err !== '') {
+        throw new Error(`createUsageCounter: ${ro.err}`)
+    }
+    opt = ro.o
+
     let file = get(opt, 'file', null)
     if (!isestr(file)) {
         let dir = get(opt, 'dir', null)
@@ -79,7 +91,7 @@ function createUsageCounter(opt = {}) {
     let getDate = () => {
         let h = callHookSync(() => getDateIn())
         let v = h.value
-        let usable = h.state === 'value' && ((typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v)))
+        let usable = h.state === 'value' && ((isstr(v) && v !== '') || (isnbr(v) && Number.isFinite(v)))
         return usable ? v : nowDay2str()
     }
 
@@ -112,15 +124,12 @@ function createUsageCounter(opt = {}) {
         let raw = readAll()
         let today = getDate()
         let cur = isobj(raw[today]) ? raw[today] : {}
-        cur[key] = (Number(cur[key]) || 0) + n
+        cur[key] = (isenum(cur[key]) ? Number(cur[key]) : 0) + n
         raw[today] = cur
 
         //只留最近keepDays天
         let days = Object.keys(raw).sort().slice(-keepDays)
-        let trimmed = {}
-        for (let d of days) {
-            trimmed[d] = raw[d]
-        }
+        let trimmed = dtpick(raw, days) //''鍵(本函數不會寫出)略過
         fsWriteJson(file, trimmed, { useFormat: true })
     }
 
@@ -143,7 +152,7 @@ function createUsageCounter(opt = {}) {
             let raw = readAll()
             let today = getDate()
             let byKey = isobj(raw[today]) ? raw[today] : {}
-            let total = Object.values(byKey).reduce((a, b) => a + (Number(b) || 0), 0)
+            let total = Object.values(byKey).reduce((a, b) => a + (isenum(b) ? Number(b) : 0), 0)
             return { today, byKey, total }
         },
 

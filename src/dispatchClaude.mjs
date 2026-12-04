@@ -2,6 +2,9 @@ import get from 'lodash-es/get.js'
 import omit from 'lodash-es/omit.js'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import getEnvValue from 'wsemi/src/getEnvValue.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli from './runExecCli.mjs'
@@ -230,7 +233,7 @@ function createTail(cap) {
     let s = ''
     return {
         push: (chunk) => {
-            if (typeof chunk === 'string' && chunk !== '') {
+            if (isstr(chunk) && chunk !== '') {
                 s += chunk
                 if (s.length > cap) {
                     s = s.slice(s.length - cap)
@@ -256,7 +259,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
 
     //證據來源(2026-10-25外審二#3): execCli之失敗結果stdout／stderr屬「最後一次嘗試」(每次嘗試各自累積，只留前500／1000字元)，未被截斷時即最後一次嘗試之完整輸出，優先採用；
     //被截斷者(長輸出，如stream-json)才改用onStdout／onStderr累積之尾段(跨嘗試累積，由failureKind.mjs依最後一個init事件分段)
-    let isTrunc = (s) => typeof s !== 'string' || /\.\.\.\(truncated, total \d+ chars\)$/.test(s)
+    let isTrunc = (s) => !isstr(s) || /\.\.\.\(truncated, total \d+ chars\)$/.test(s)
     let tailOut = tap.stdout.text()
     let tailErr = tap.stderr.text()
     let evOut = (!isTrunc(raw.stdout) || tailOut === '') ? raw.stdout : tailOut
@@ -269,7 +272,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
         if (cc.enabled) {
 
             //交叉確認與CLI共用同一次嘗試之期限(2026-10-25外審#8): 只用剩餘時間(cc.timeoutMs為整次嘗試上限，扣除CLI已耗時)，耗時併入durationMs
-            let left = Math.max(cc.timeoutMs - (typeof raw.durationMs === 'number' ? raw.durationMs : 0), 1)
+            let left = Math.max(cc.timeoutMs - (isnbr(raw.durationMs) ? raw.durationMs : 0), 1)
             let p = null
             try {
                 p = await probeAnthropicKey(ckKey, { fetch: cc.fetch, baseURL: cc.baseURL, model: cc.model, timeoutMs: Math.min(left, CROSSCHECK_MAX_TIMEOUT_MS) })
@@ -277,8 +280,8 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
             catch {
                 p = { kind: 'other', status: null, durationMs: 0 } //probeAnthropicKey不應拋錯; 最後防線, 不使本函數reject
             }
-            if (typeof p.durationMs === 'number') {
-                out = { ...out, durationMs: (typeof out.durationMs === 'number' ? out.durationMs : 0) + p.durationMs }
+            if (isnbr(p.durationMs)) {
+                out = { ...out, durationMs: (isnbr(out.durationMs) ? out.durationMs : 0) + p.durationMs }
             }
             if (p.kind === 'ok') {
                 kind = 'env-error'
@@ -460,8 +463,9 @@ async function dispatchClaude(prompt, opt = {}) {
         }
         if (er.env !== null) {
             optCli.env = er.env
-            let nk = Object.keys(er.env).find((k) => normName(k) === normName('ANTHROPIC_API_KEY'))
-            let ek = (nk === undefined) ? null : er.env[nk]
+            //取子進程實際所見之值: wsemi getEnvValue依平台決定大小寫(Windows不分, 多個大小寫變體並存取字典序第一個, 同Node傳給子行程者)
+            let hit = getEnvValue(er.env, 'ANTHROPIC_API_KEY')
+            let ek = (hit === null) ? null : hit.value
             if (isestr(ek) && !ek.includes('\u0000')) {
                 ckKey = ek
             }

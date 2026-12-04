@@ -3,6 +3,8 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 import castCountOr from '../castCountOr.mjs'
 import { callHookSync, probeReadable } from '../callUserFn.mjs'
 import parseJsonArray from './parseJsonArray.mjs'
@@ -31,7 +33,7 @@ function hasContent(v) {
     if (v === null || v === undefined) {
         return false
     }
-    if (typeof v === 'string') {
+    if (isstr(v)) {
         return v.trim() !== ''
     }
     if (isarr(v)) {
@@ -89,6 +91,13 @@ function hasContent(v) {
  *
  */
 function makeArrayCoverageValidator(opt = {}) {
+
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀即throw(同indices: 組裝期設定錯誤fail fast)
+    let ro = readOwnOpt('w-dispatch-ai makeArrayCoverageValidator', opt, ['indices', 'indexField', 'contentFields', 'maxLengths', 'onReject'], ['onReject'])
+    if (ro.err !== '') {
+        throw new TypeError(`makeArrayCoverageValidator 之 ${ro.err}`)
+    }
+    opt = ro.o
 
     //indices, 給了但非陣列即throw(null亦屬給了); 省略(undefined)視為空陣列
     let indices = get(opt, 'indices', undefined)
@@ -148,7 +157,7 @@ function makeArrayCoverageValidator(opt = {}) {
         for (let it of items) {
             for (let [f, max] of limits) {
                 let v = it[f]
-                if (typeof v === 'string' && v.length > max) {
+                if (isstr(v) && v.length > max) {
                     let no = (typeof it[indexField] === 'number') ? it[indexField] : '?' //只回報數字編號, 不回顯回覆中的任意值
                     return reject(`第 ${no} 項之 ${f} 為 ${v.length} 字，超過上限 ${max}`)
                 }

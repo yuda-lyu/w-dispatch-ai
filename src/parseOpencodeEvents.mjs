@@ -2,6 +2,7 @@ import os from 'os'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import trim from 'wsemi/src/trim.mjs'
 import { normalizeFinishReason, TRUNCATION_REASONS } from './checkTruncation.mjs'
 
 
@@ -156,7 +157,7 @@ function parseOpencodeEvents(text, opt = {}) {
         }
         if (type === 'text' || type === 'reasoning') {
             let t = get(ev, 'part.text', '')
-            t = isestr(t) ? t.trim() : ''
+            t = trim(t)
             if (t !== '') {
                 res.stdout += (type === 'reasoning' ? `Thinking: ${t}` : t) + EOL
                 if (type === 'text') {

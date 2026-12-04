@@ -1,5 +1,7 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import isu8arr from 'wsemi/src/isu8arr.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
 
 
 // describeNonJsonBody.mjs — REST轉接器「HTTP 200但本體非JSON」之錯誤訊息(單一來源, 三個REST轉接器與遞補層共用)
@@ -34,11 +36,11 @@ let BODY_NOT_JSON = 'INVALID_RESPONSE: body is not JSON'
  *
  */
 function describeNonJsonBody(bytes, headers) {
-    let u8 = (bytes instanceof Uint8Array) ? bytes : new Uint8Array(0)
+    let u8 = isu8arr(bytes) ? bytes : new Uint8Array(0)
     let hex = Array.from(u8.subarray(0, 16)).map((b) => b.toString(16).padStart(2, '0')).join('')
     let getH = (k) => {
         let fn = get(headers, 'get', null)
-        let v = (typeof fn === 'function') ? headers.get(k) : null
+        let v = (isfun(fn)) ? headers.get(k) : null
         return isestr(v) ? v : 'none'
     }
     let more = u8.length > 16 ? '...' : ''

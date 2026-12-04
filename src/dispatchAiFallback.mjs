@@ -6,6 +6,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
 import dispatchAi from './dispatchAi.mjs'
 import { KIND_CLI } from './cliSpawnGate.mjs'
 import { resolveQuotaGate, isGoEntry, checkGoQuota } from './goQuotaGate.mjs'
@@ -354,7 +355,7 @@ function reorderKeysByCooling(order, fpOf, state, cooldownMs, saveState) {
         let ts = get(table, fp, null)
         //冷卻起點之時間戳: iseint timestamp且至少1才採用(用轉換值), Infinity、'Infinity'、'0x10'等視為無效紀錄(修前ispint(Infinity)為真, 使該把金鑰永遠冷卻; 帳本R-COUNT-1)
         let tsOk = iseint(ts, { use: 'timestamp', min: 1 })
-        if (tsOk && (now - Number(typeof ts === 'string' ? ts.trim() : ts)) < cooldownMs) {
+        if (tsOk && (now - cdbl(ts)) < cooldownMs) {
             cool.push(ki)
         }
         else {
@@ -905,7 +906,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
         let cursor = 0
         if (nk > 0) {
             let c = get(state.cursors, id, 0)
-            cursor = iseint(c, { use: 'index' }) ? Number(typeof c === 'string' ? c.trim() : c) % nk : 0 //游標為索引類: iseint index才採用(用轉換值), 其餘從第一把起(修前Infinity轉1.8e308取模得非0; 帳本R-COUNT-1)
+            cursor = iseint(c, { use: 'index' }) ? cdbl(c) % nk : 0 //游標為索引類: iseint index才採用(用轉換值), 其餘從第一把起(修前Infinity轉1.8e308取模得非0; 帳本R-COUNT-1)
         }
 
         //組內逐把嘗試, 每把至多一次, 全敗即組盡遞補下一組

@@ -1,5 +1,4 @@
-import isnum from 'wsemi/src/isnum.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 
 
 // toQuotaLabel.mjs — 由額度窗口長度秒數推導人類可讀之中文標籤(單一來源)
@@ -46,11 +45,11 @@ let SEC_DAY = 86400
  */
 function toQuotaLabel(sec) {
 
-    //check, 無效或非正數無從推導
-    if (!isnum(sec) || cdbl(sec) <= 0) {
+    //check, 非有效正數(Infinity、'0x10'等亦同; 排程第896項H5)無從推導
+    if (!isenum(sec, { gt: 0 })) {
         return ''
     }
-    sec = cdbl(sec)
+    sec = Number(sec)
 
     //day
     if (sec % SEC_DAY === 0) {

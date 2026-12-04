@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 // parseAgyStream.mjs — 解析agy `--output-format stream-json`之NDJSON輸出(內部模組, 由dispatchAntigravity之stdin路徑使用; 帳本R-AGY-4)
@@ -94,7 +95,7 @@ function parseAgyStream(text) {
             r.hasResult = true
             r.status = isestr(status) ? status : ''
             r.ok = r.status === 'SUCCESS'
-            r.response = typeof response === 'string' ? response : ''
+            r.response = isstr(response) ? response : ''
             if (isestr(err)) {
                 r.error = err.slice(0, 500)
             }

@@ -7,7 +7,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from '../dispatchAiFallback.mjs'
 import dfTimeoutMs from '../dfTimeoutMs.mjs'
-import buildValidator from '../buildValidator.mjs'
+import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { awaitUserFn, settleUserValue, readCallerObj, probeReadable, errMsg, asText } from '../callUserFn.mjs'
 import extractJsonLoose from './extractJsonLoose.mjs'
@@ -273,10 +273,10 @@ async function callAiWithFallback(prompt, opt = {}) {
     let both = (a, b) => async (s) => ((await settleUserValue(a(s))).value ? b(s) : false)
 
     //呼叫層validate(2026-10-16前被本層validate靜默覆蓋)與條目validate一律與本層取交集
-    let uv = buildValidator(get(opt, 'validate', null))
+    let uv = buildOutputValidator(get(opt, 'validate', null))
     let validate = (uv === null) ? wkfValidate : both(uv, wkfValidate)
     chain = chain.map((e) => {
-        let ev = buildValidator(get(e, 'validate', null))
+        let ev = buildOutputValidator(get(e, 'validate', null))
         if (ev === null) {
             //條目帶validate鍵而值無效(undefined、null、''、無規則字串)時須剔除該鍵, 否則遞補層之條目覆寫以無效值蓋掉本層validate而繞過parse＋check
             return omit(e, ['validate'])

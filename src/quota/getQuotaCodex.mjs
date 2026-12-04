@@ -4,8 +4,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
-import isnum from 'wsemi/src/isnum.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import execCliJsonRpc from 'wsemi/src/execCliJsonRpc.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { readEnvOpt, readStrOpt } from '../readSafeOpt.mjs'
@@ -16,6 +15,7 @@ import fromCodexUsageHttp from './fromCodexUsageHttp.mjs'
 import toQuotaScopedLabel from './toQuotaScopedLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 
 
 // getQuotaCodex.mjs — 查詢Codex(ChatGPT訂閱)帳號之當前額度
@@ -97,7 +97,7 @@ function fromRpcWindow(o, key, scope) {
         return null
     }
     let mins = get(o, 'windowDurationMins', null)
-    let windowSeconds = isnum(mins) ? cdbl(mins) * 60 : null
+    let windowSeconds = isenum(mins) ? Number(mins) * 60 : null
     return toQuotaWindow({
         key,
         label: toQuotaScopedLabel(windowSeconds, scope),
@@ -355,6 +355,13 @@ async function getQuotaCodex(email = '', opt = {}) {
 
     //emailWant
     let emailWant = isestr(email) ? email : ''
+
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
+    let ro = readOwnOpt('w-dispatch-ai getQuotaCodex', opt, ['env', 'exe', 'homeDir', 'codexHome', 'timeoutMs', 'useAppServer', 'fallbackHttp', 'userAgent', 'originator', 'usageUrl'], ['timeoutMs', 'userAgent', 'originator'])
+    if (ro.err !== '') {
+        return toQuotaResult('codex', { emailWant, source: 'params', durationMs: Date.now() - t0, error: ro.err, errorType: 'params' })
+    }
+    opt = ro.o
 
     //env, 環境變數來源可注入(測試以替身隔離本機環境), 未給(undefined、null)用process.env;
     //給了而無效(非一般物件、不可讀)以params回報、不查詢(帳本R-SAFEOPT-1, A3: 不退回process.env而改查預設帳號)
