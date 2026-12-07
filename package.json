@@ -1,12 +1,13 @@
 {
   "name": "w-dispatch-ai",
-  "version": "1.0.143",
+  "version": "1.0.144",
+  "description": "派發AI CLI與REST服務執行任務之轉接器,含多家遞補與工作流",
   "main": "dist/w-dispatch-ai.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.106"
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.36"
+    "w-package-tools": "^1.1.37"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
@@ -26,7 +27,14 @@
     "claude",
     "codex",
     "opencode",
-    "nodejs"
+    "nodejs",
+    "agent",
+    "派工",
+    "遞補",
+    "fallback",
+    "antigravity",
+    "openai",
+    "anthropic"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"

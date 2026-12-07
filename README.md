@@ -8,8 +8,58 @@ A tool for dispatch ai.
 [![npm download](https://img.shields.io/npm/dm/w-dispatch-ai.svg)](https://npmjs.org/package/w-dispatch-ai) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-dispatch-ai.svg)](https://www.jsdelivr.com/package/npm/w-dispatch-ai)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-dispatch-ai/global.html).
+## 定位
+派發AI CLI與REST服務執行任務之轉接器,含多家遞補與工作流
+
+## 何時用 / 不適用
+- 適用:以同一介面呼叫claude、codex、opencode、antigravity之CLI,或OpenAI相容、Anthropic之REST端點
+- 適用:一家失敗時自動換金鑰或遞補下一家(`dispatchAiFallback`)
+- 適用:把任務分派給多個代理扇出或角色接力(`dispatchAiWkf`)
+- 不適用:需要各家SDK層級之串流或自訂工具呼叫迴圈者,請直接用該SDK;REST類不能讀檔或跑指令,需要者用CLI類
+- 不適用:以評估回饋反覆改進之迴圈請用`w-recursi`
+
+## API 一覽
+<!-- wpt:api:start files=WDispatchAi.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WDispatchAi.dispatchAi | kind, prompt, [opt] | 依供應商種類(kind)分派至對應之轉接器 |
+| WDispatchAi.dispatchAiFallback | prompt, [opt], opt.providers, [opt.providers[].id], [opt.providers[].keys], [opt.providers[].goKeyOrder], [opt.providers[].meta], [opt.budgetMs], [opt.minAttemptMs], [opt.store], [opt.cooldownMs], [opt.cooldownGrowth], [opt.cooldownMaxMs], [opt.coolAfterFails], [opt.envDown], [opt.coolDetect], [opt.spawnGate], [opt.quotaGate], [opt.goKeyOrder], [opt.quotaUntilOf], [opt.shouldStop], [opt.meta], [opt.onEvent], [opt.timeoutMs], [opt.validate], [opt.acceptTruncated], [opt.maxRetries] | 依供應商清單順序自動遞補調用AI，組內多金鑰以游標輪替 |
+| WDispatchAi.dispatchAiWkf | opt, opt.providers, [opt.defaults] | 建立AI工作流執行環境(工廠)，注入provider定義表與共用預設後回傳綁定版API |
+| WDispatchAi.dispatchOpencode | prompt, [opt], [opt.exe], [opt.model], [opt.key], [opt.provider], [opt.useStoredAuth], [opt.config], [opt.agent], [opt.extraArgs], [opt.env], [opt.outputTokenMax], [opt.continueLoopOnDeny], [opt.detectTruncation], [opt.acceptTruncated], [opt.timeoutMs], [opt.cwd], [opt.validate], [opt.maxRetries], [opt.spawnGate], [opt.stopOnLimit], [opt.onTrace], [opt.opencodeLog] | 以opencode CLI呼叫AI模型 |
+| WDispatchAi.dispatchClaude | prompt, [opt], [opt.exe], [opt.model], [opt.key], [opt.crossCheck], [opt.fetch], [opt.crossCheckBaseURL], [opt.crossCheckModel], [opt.skipPermissions], [opt.extraArgs], [opt.timeoutMs], [opt.cwd], [opt.validate], [opt.maxRetries], [opt.spawnGate] | 以Claude Code CLI呼叫Claude模型 |
+| WDispatchAi.dispatchCodex | prompt, [opt], [opt.exe], [opt.model], [opt.sandbox], [opt.extraArgs], [opt.cleanCodexRefs], [opt.timeoutMs], [opt.cwd], [opt.validate], [opt.maxRetries], [opt.spawnGate] | 以OpenAI Codex CLI呼叫GPT模型 |
+| WDispatchAi.dispatchAntigravity | prompt, [opt], [opt.promptVia], [opt.exe], [opt.model], [opt.effort], [opt.skipPermissions], [opt.readOnly], [opt.printTimeout], [opt.addDirs], [opt.extraArgs], [opt.timeoutMs], [opt.cwd], [opt.validate], [opt.maxRetries], [opt.spawnGate] | 以Google Antigravity CLI(agy)呼叫AI模型 |
+| WDispatchAi.dispatchApiOpenaiCompat | prompt, [opt], opt.baseURL, opt.model, [opt.key], [opt.system], [opt.body], [opt.headers], [opt.timeoutMs], [opt.validate], [opt.acceptTruncated], [opt.maxRetries], [opt.retryDelayMs] | 以fetch直呼OpenAI相容API(chat/completions)呼叫AI模型 |
+| WDispatchAi.dispatchApiOpenaiResponses | prompt, [opt], opt.baseURL, opt.model, [opt.key], [opt.system], [opt.body], [opt.headers], [opt.timeoutMs], [opt.validate], [opt.acceptTruncated], [opt.maxRetries], [opt.retryDelayMs] | 以fetch直呼OpenAI Responses API(/responses)呼叫AI模型 |
+| WDispatchAi.dispatchApiAnthropic | prompt, [opt], opt.model, [opt.key], [opt.baseURL], [opt.system], [opt.effort], [opt.body], [opt.headers], [opt.timeoutMs], [opt.validate], [opt.acceptTruncated], [opt.fetch], [opt.maxRetries], [opt.retryDelayMs] | 以fetch直呼Anthropic Messages API(POST /v1/messages)呼叫Claude模型，以Console之API金鑰計費 |
+| WDispatchAi.dispatchApiTypesafeSystemone | prompt, [opt], opt.questions, [opt.baseURL], [opt.model], [opt.key], [opt.body], [opt.headers], [opt.timeoutMs], [opt.validate], [opt.maxRetries], [opt.retryDelayMs] | 以fetch直呼TypeSafe AI之System One API(POST /v1/systemone)，對prompt(即state)回答型別化問題 |
+| WDispatchAi.probeAnthropicKeys | keys, [opt], [opt.fetch], [opt.baseURL], [opt.model], [opt.timeoutMs] | 對每把Anthropic API金鑰送極小請求(max_tokens: 1)，回報每把「此刻能否呼叫」之分類與每分鐘限額標頭 |
+| WDispatchAi.filterOpencodeFree | [providers], [opt], [opt.exe], [opt.refresh], [opt.timeoutMs], [opt.env], [opt.query] | 以`opencode models`之輸出過濾目錄(providers)之opencode免費條目，回報目前確實供應與已下架者 |
+| WDispatchAi.opencodeGoUsage | [opt], opt.key, [opt.baseURL], [opt.timeoutMs] | 查詢 OpenCode Go 訂閱之用量(5小時／週／月三視窗) |
+| WDispatchAi.resolveProviders | providers, [opt], [opt.env], [opt.splitSemicolon], [opt.pick], [opt.exes], [opt.patch] | 展開providers定義條目：envVar → keys，並可依id自選子集 |
+| WDispatchAi.resolveCatalogue | [opt], [opt.catalogue], [opt.extraProviders], [opt.pick], [opt.env], [opt.envFile], [opt.exes], [opt.patch], [opt.providerTimeouts], [opt.timeoutMs] | 目錄展開：合併安裝方自帶條目、逾時三層取值寫進patch、交resolveProviders展開(envVar → keys、pick、exes、patch) |
+| WDispatchAi.readEnvFile | file | 讀取.env檔為鍵值物件(金鑰來源, 不寫入process.env) |
+| WDispatchAi.budgetFor | providers | 計算遞補鏈走滿所需之時間預算(＝各條目timeoutMs之總和, 未帶者以套件統一預設計) |
+| WDispatchAi.createAiCaller | [opt], [opt.pick], [opt.env], [opt.envFile], [opt.catalogue], [opt.extraProviders], [opt.exes], [opt.patch], [opt.providerTimeouts], [opt.timeoutMs], [opt.maxRetries], [opt.budgetMs], [opt.minAttemptMs], [opt.cooldownMs], [opt.cooldownGrowth], [opt.cooldownMaxMs], [opt.coolAfterFails], [opt.envDown], [opt.coolDetect], [opt.cwd], [opt.store], [opt.spawnGate], [opt.quotaGate], [opt.quotaUntilOf], [opt.goKeyOrder], [opt.onUsage], [opt.onEvent] | 建立原始遞補呼叫器：條目於建構時由resolveCatalogue解析一次，callAI回dispatchAiFallback之原始結果 |
+| WDispatchAi.createFileStore | [opt], [opt.file], [opt.dir], [opt.name], [opt.ownKeys], [opt.stamp] | 建立dispatchAiFallback之store的檔案持久化(游標與冷卻跨行程有效) |
+| WDispatchAi.createUsageCounter | [opt], [opt.file], [opt.dir], [opt.name], [opt.getDate], [opt.keepDays], [opt.keyOf] | 建立逐日、逐鍵之用量計數器(純觀測, 不參與任何判斷) |
+| WDispatchAi.logAiOutcome | opt, opt.result, opt.log, [opt.tag] | 把一次dispatchAiFallback(或createAiCaller.callAI)之結果渲染成日誌 |
+| WDispatchAi.createAiEventLogger | opt, opt.log, [opt.tag] | 建立遞補事件記錄函數(目前處理cooled事件：供應商或金鑰進入冷卻；與quota-skip事件之額度帳命中)，可直接掛進onEvent |
+| WDispatchAi.salvageTruncatedArray | text | 自截斷的JSON陣列文字搶救出前段完整元素(頂層元素須為物件) |
+| WDispatchAi.parseJsonArray | stdout | 嚴格解析AI回覆中之JSON陣列：取第一個完整片段，非陣列或括號未閉合(截斷)一律回null |
+| WDispatchAi.parseIndexList | text, [opt], [opt.min], [opt.max], [opt.topN] | 自AI回覆文字取編號清單：取逗號或頓號分隔之數字串中個數最多者(同長度取最先)，單一個0視為空集合 |
+| WDispatchAi.makeArrayCoverageValidator | [opt], [opt.indices], [opt.indexField], [opt.contentFields], [opt.maxLengths], [opt.onReject] | 建立逐項編號之JSON陣列涵蓋率驗證器，回傳可直接作validate之函數 |
+| WDispatchAi.getQuotaClaude | [email], [opt], [opt.configDir], [opt.homeDir], [opt.userAgent], [opt.profileFallback], [opt.usageUrl], [opt.profileUrl], [opt.env], [opt.timeoutMs] | 查詢Claude(Claude Code訂閱)帳號之當前額度 |
+| WDispatchAi.getQuotaCodex | [email], [opt], [opt.exe], [opt.useAppServer], [opt.fallbackHttp], [opt.codexHome], [opt.homeDir], [opt.userAgent], [opt.originator], [opt.usageUrl], [opt.env], [opt.timeoutMs] | 查詢Codex(ChatGPT訂閱)帳號之當前額度 |
+| WDispatchAi.getQuotaAntigravity | [email], [opt], [opt.exe], [opt.checkVersion], [opt.withCredits], [opt.cwd], [opt.timeoutMs] | 查詢Antigravity(Google側, agy CLI)帳號之當前額度 |
+| WDispatchAi.forgetQuota | state, familyKey | 明示清除額度帳：換訂閱帳號後供使用端立即讓該家族之條目重新判定(改查用量讀者)，而不等帳號比對或定期重探 |
+| WDispatchAi.castBudgetMs | v | 執行期剩餘時間(budgetMs)之正規化：有限數或數字字串為有效，≤0回0(已無時間)、小數向下取整，+Infinity、未給或非數值回null(不限) |
+| WDispatchAi.coolEntry | state, id, opt, opt.cooldownMs, [opt.reason], [opt.cooldownGrowth], [opt.cooldownMaxMs], [opt.now] | 以遞補層之同一規則寫入一次條目冷卻(供呼叫端之額度池等寫入者使用，不另寫時間戳) |
+| WDispatchAi.coolingOf | state, id, [opt] | 讀出條目之冷卻紀錄(唯讀，不改寫store；舊格式數字以{ n: 1, reason: 'timeout' }呈現) |
+| WDispatchAi.streakOf | state, id | 讀出條目之持久連敗次數(無紀錄回0) |
+
+<!-- wpt:api:end -->
 
 ## Installation
 
@@ -1441,3 +1491,36 @@ let providers = all.filter((p) => !(p.id === 'agy:gemini-4-argon-high' && low(ar
 - `dispatchOpencode`之`key`與`provider`須同時給予才會注入金鑰；只給其一（或範例中`.env`缺鍵導致`key`為`undefined`）時不會報錯，而是靜默沿用CLI既有登入狀態。
 - 範例中之`process.loadEnvFile`需Node.js >= 20.12，僅範例使用，套件本身無此限制。
 - `config`以`OPENCODE_CONFIG_CONTENT`注入後，與使用者既有`opencode.jsonc`為覆蓋或合併關係未經實測確認；建議`config`內含該次調用所需之完整provider定義，不依賴與既有設定檔之合併行為。
+
+## 用法
+
+下例以本機之示範端點展示金鑰遞補,不需CLI與外部服務;實際使用時`baseURL`、`model`、`keys`改為服務商之值,CLI類(`claude`等)另需安裝該CLI,並依其要求登入或給金鑰.
+
+```alias
+import http from 'http'
+import wdi from 'w-dispatch-ai'
+
+//示範用之本機OpenAI相容端點: 金鑰'sk-ok'回200, 其餘回401
+let srv = http.createServer((req, res) => {
+    let ok = req.headers.authorization === 'Bearer sk-ok'
+    res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(ok ? { choices: [{ message: { content: '完成' }, finish_reason: 'stop' }] } : { error: 'invalid key' }))
+})
+await new Promise((resolve) => srv.listen(8080, '127.0.0.1', resolve))
+
+//第1把金鑰無效時自動換下一把; 本函數不會reject, 以ok與error判斷成敗
+let r = await wdi.dispatchAiFallback('請只回覆兩個字：完成', {
+    providers: [
+        { id: 'local:demo', kind: 'api-openai-compat', baseURL: 'http://127.0.0.1:8080/v1', model: 'demo', keys: ['sk-bad', 'sk-ok'] },
+    ],
+})
+console.log(r.ok, r.providerId, r.keyIndex, r.stdout)
+// => true local:demo 1 完成
+console.log(r.tried.map((x) => `${x.keyId}:${x.outcome}`).join(', '))
+// => local:demo#0:next-key, local:demo#1:ok
+
+srv.close()
+```
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-dispatch-ai/global.html).
