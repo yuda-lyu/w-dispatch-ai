@@ -160,7 +160,9 @@ describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2
             let skip = evs.find((e) => e.type === 'quota-skip')
             assert.strict.deepEqual(
                 [r.ok, r.providerId, r.keyIndex, evs.map((e) => `${e.type}#${e.keyIndex}`), skip.source, skip.windows.map((w) => [w.name, w.percent]), skip.until, calls, JSON.parse(o.env.OPENCODE_AUTH_CONTENT)],
-                [true, DEEP, 1, ['quota-skip#0', 'try#1', 'ok#1'], 'usage-api', [['monthly', 100]], '2026-12-03T09:36:23.000Z', ['k1', 'k2'], { 'opencode-go': { type: 'api', key: K2 } }],
+                //2026-12-07(排程第977項, 帳本R-GOKEYORDER-1): 預設goKeyOrder為monthlyReset, 2把以上金鑰於嘗試前先排序並發一筆key-order事件(無keyIndex);
+                //  第1把之月視窗重置(2026-12-03)早於第2把(2026-12-21)故順序同給定順序; 用量查詢各1次(排序階段查得, 其後之門檻判定命中快取), calls仍為['k1','k2']
+                [true, DEEP, 1, ['key-order#undefined', 'quota-skip#0', 'try#1', 'ok#1'], 'usage-api', [['monthly', 100]], '2026-12-03T09:36:23.000Z', ['k1', 'k2'], { 'opencode-go': { type: 'api', key: K2 } }],
             )
         })
 

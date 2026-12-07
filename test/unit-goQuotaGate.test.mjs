@@ -392,7 +392,7 @@ describe('goQuotaGate(R-SPAWNGATE-2)', function() {
             let events = []
             let calls = []
             let qg = quota({ oc_sk_AAAAAAAA: () => ({ ok: false, errorType: 'http', code: 500, error: 'x' }), oc_sk_BBBBBBBB: okUsage([10], [10], [10]) }, calls)
-            let providers = [goEntry()]
+            let providers = [goEntry({ goKeyOrder: 'given' })] //本案之主題為游標輪替與逐把查詢(舊行為); 預設之'monthlyReset'會先查全部金鑰並把查不到重置時刻者排後(見unit-goKeyOrder)
             let store = mkStore()
             let r1 = await dispatchAiFallback('abc', { providers, store, quotaGate: qg, onEvent: (e) => events.push(e) })
             assert.strict.deepEqual([r1.ok, keyUsed(r1)], [true, 'oc_sk_AAAAAAAA'])

@@ -40,6 +40,15 @@ import castTimerMs from './castTimerMs.mjs'
 //   until(被擋視窗之resetsAt之最晚者, 任一缺漏或無法解析為null)僅供日誌與事件顯示「預計何時全部解除」。判定以金鑰指紋(sha256前16碼, 不存金鑰本體)為鍵。
 
 
+// 【多把金鑰之嘗試順序 goKeyOrder(2026-12-07 排程第977項; 使用者裁示「月額度重置較近之金鑰應優先使用」; 帳本R-GOKEYORDER-1)】
+//   Go條目有2把以上金鑰時, 嘗試前先查各把用量(沿用本檔之快取: 同一把金鑰cacheMs內不重查, 與逐把之用量門檻判定共用同一次查詢),
+//   依usage.monthly.resetsAt由早到晚排序(將重置之月額度先用完): 查不到重置時刻(用量查詢失敗、月視窗缺漏、resetsAt缺漏或無法解析)者排在有值者之後; 同時刻或皆缺漏者維持給定順序(穩定排序)。
+//   排序只決定「先試哪一把」, 達門檻或被限之金鑰照舊由上列判定略過、換下一把; 'given'為舊行為(照給定順序, 自游標起輪替), 'monthlyReset'(預設)不再套游標輪替(排序結果即嘗試順序)。
+//   只作用於Go條目(provider 'opencode-go')且有2把以上金鑰且未關閉quotaGate者: 單把金鑰、非Go條目、quotaGate為false皆不排(亦不額外發用量查詢)。
+let GO_KEY_ORDERS = ['monthlyReset', 'given']
+let DEFAULT_GO_KEY_ORDER = 'monthlyReset'
+
+
 //預設值
 let DEFAULT_MAX_PERCENT = 95
 let DEFAULT_CACHE_MS = 60000
@@ -120,11 +129,11 @@ function isGoEntry(attemptOpt) {
  *
  * @param {Object} usage 輸入opencodeGoUsage之結果物件
  * @param {Object} max 輸入各視窗門檻物件{ rolling, weekly, monthly }，null代表不判該視窗
- * @returns {Object} 回傳判定物件，內含blocked(是否該擋)、reason('limit'超過門檻或被限、'ok'未超過、'error'查詢失敗或回應不可用)、windows(被擋視窗陣列[{ name, percent, resetsAt, limited }])、until(被擋視窗resetsAt之最晚者ISO字串，任一缺漏或無法解析為null)、errorType、code(失敗時)
+ * @returns {Object} 回傳判定物件，內含blocked(是否該擋)、reason('limit'超過門檻或被限、'ok'未超過、'error'查詢失敗或回應不可用)、windows(被擋視窗陣列[{ name, percent, resetsAt, limited }])、until(被擋視窗resetsAt之最晚者ISO字串，任一缺漏或無法解析為null)、monthlyResetsAt(月視窗之重置時刻原字串，缺漏、非字串、查詢失敗為null；供goKeyOrder排序，不論是否被擋)、errorType、code(失敗時)
  */
 function judgeGoUsage(usage, max) {
     if (!isobj(usage) || usage.ok !== true || !isobj(usage.usage)) {
-        return { blocked: false, reason: 'error', windows: [], until: null, errorType: isestr(get(usage, 'errorType', null)) ? usage.errorType : 'other', code: get(usage, 'code', null) }
+        return { blocked: false, reason: 'error', windows: [], until: null, monthlyResetsAt: null, errorType: isestr(get(usage, 'errorType', null)) ? usage.errorType : 'other', code: get(usage, 'code', null) }
     }
     //視窗判定與訂閱類共用(quotaJudge.mjs): 此處只把Go三視窗轉成視窗項
     let items = []
@@ -142,7 +151,88 @@ function judgeGoUsage(usage, max) {
         })
     }
     let j = judgeWindowItems(items)
-    return { blocked: j.blocked, reason: j.blocked ? 'limit' : 'ok', windows: j.windows, until: j.until }
+    let mr = get(usage.usage, ['monthly', 'resetsAt']) //月視窗之重置時刻(goKeyOrder排序用; 只認字串, 是否可解析由monthlyResetMsOf判)
+    return { blocked: j.blocked, reason: j.blocked ? 'limit' : 'ok', windows: j.windows, until: j.until, monthlyResetsAt: isestr(mr) ? mr : null }
+}
+
+
+/**
+ * 解析goKeyOrder(多把Go金鑰之嘗試順序；純函數，不拋錯)
+ *
+ * 條目層優先於呼叫層，各層之值須為'monthlyReset'或'given'(嚴格相等之字串)才採用，無效者視為該層未給(K3)而落到下一層，皆未給用預設'monthlyReset'
+ *
+ * @param {*} entryVal 輸入條目層之goKeyOrder值
+ * @param {*} callVal 輸入呼叫層(opt.goKeyOrder)之值
+ * @returns {String} 回傳'monthlyReset'或'given'
+ * @example
+ * resolveGoKeyOrder(undefined, undefined) // => 'monthlyReset'
+ * resolveGoKeyOrder('given', 'monthlyReset') // => 'given'
+ * resolveGoKeyOrder('bad', 'given') // => 'given'
+ */
+function resolveGoKeyOrder(entryVal, callVal) {
+    for (let v of [entryVal, callVal]) {
+        if (GO_KEY_ORDERS.includes(v)) {
+            return v
+        }
+    }
+    return DEFAULT_GO_KEY_ORDER
+}
+
+
+/**
+ * 取某把金鑰判定結果之月視窗重置時刻(毫秒)
+ *
+ * @param {Object|null} decision 輸入checkGoQuota之判定物件(null為未取得判定)
+ * @returns {Number|null} 回傳毫秒時刻，缺漏、非字串或無法解析為null
+ */
+function monthlyResetMsOf(decision) {
+    let s = get(decision, 'monthlyResetsAt')
+    let ms = isestr(s) ? Date.parse(s) : NaN
+    return Number.isFinite(ms) ? ms : null
+}
+
+
+/**
+ * 依月額度重置時刻由早到晚排序多把Go金鑰(穩定排序；純函數，不改輸入)
+ *
+ * 查不到重置時刻(判定為null或查詢失敗、月視窗缺漏、resetsAt缺漏或無法解析)者排在有值者之後；同時刻或皆缺漏者維持給定順序
+ *
+ * @param {Array} decisions 輸入各把金鑰之判定物件陣列(索引即金鑰索引，元素為checkGoQuota之結果或null)
+ * @returns {Array} 回傳金鑰索引陣列(嘗試順序)，為0至decisions.length-1之排列
+ * @example
+ * orderGoKeys([{ monthlyResetsAt: '2027-01-03T00:00:00.000Z' }, { monthlyResetsAt: '2026-12-21T00:00:00.000Z' }, null]) // => [1, 0, 2]
+ */
+function orderGoKeys(decisions) {
+    //排序鍵: 重置時刻毫秒(查不到者取最大安全整數, 大於任何可解析之Date時刻〔上限8.64e15〕); 比較器只比鍵(相減於極端值〔±8.64e15對最大安全整數〕雖不精確, 但不為0且正負號恆正確),
+    //並列(差為0)依Array.prototype.sort之穩定性(ES2019起語言規格保證)維持給定順序; 比較器於並列與缺漏皆回0或一致之正負號(不回1之類偏向一側之值, 該類寫法僅在大陣列之合併階段才現形)
+    let items = decisions.map((d, i) => {
+        let ms = monthlyResetMsOf(d)
+        return { i, k: ms === null ? Number.MAX_SAFE_INTEGER : ms }
+    })
+    items.sort((a, b) => a.k - b.k)
+    return items.map((x) => x.i)
+}
+
+
+/**
+ * 排序階段用量查詢之等候上限毫秒(純函數；有期限時使用，無期限者由呼叫端不設上限)
+ *
+ * 預算檢查先於額度閘(DA-3)：剩餘不足一次最低嘗試(minAttemptMs)回null(不排序、不查用量)；否則為「剩餘扣minAttemptMs之盈餘」之半(向下取整，至少1毫秒)，
+ * 另一半與minAttemptMs留給首次嘗試與計時誤差，使一把懸置之查詢不致讓全部金鑰零嘗試即budget-out
+ *
+ * @param {Number} remainingMs 輸入剩餘預算毫秒(期限減現在)
+ * @param {Number} minAttemptMs 輸入單次嘗試之最低剩餘預算毫秒
+ * @returns {Number|null} 回傳等候上限毫秒(≥1之整數)，剩餘不足minAttemptMs為null
+ * @example
+ * orderWaitMsOf(1000, 100) // => 450
+ * orderWaitMsOf(99, 100) // => null
+ * orderWaitMsOf(100, 100) // => 1
+ */
+function orderWaitMsOf(remainingMs, minAttemptMs) {
+    if (!(remainingMs >= minAttemptMs)) {
+        return null
+    }
+    return Math.max(Math.floor((remainingMs - minAttemptMs) / 2), 1)
 }
 
 
@@ -194,4 +284,4 @@ function stateOf(cfg) {
 }
 
 
-export { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota, stateOf }
+export { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota, stateOf, resolveGoKeyOrder, monthlyResetMsOf, orderGoKeys, orderWaitMsOf }

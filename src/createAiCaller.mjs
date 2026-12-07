@@ -72,6 +72,7 @@ import { callHookSync, readCallerObj } from './callUserFn.mjs'
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入CLI類條目spawn前之機器級守門設定，原樣交dispatchAiFallback(false關閉；物件可覆寫maxCli、ramUsedMax、cpuMax等，預設只對opencode啟用，見cliSpawnGate.mjs檔頭)，預設undefined
  * @param {Boolean|Object} [opt.quotaGate=undefined] 輸入用量門檻設定，原樣交dispatchAiFallback(false關閉；物件可覆寫OpenCode Go條目之rollingMax、weeklyMax、monthlyMax、cacheMs〔見goQuotaGate.mjs檔頭〕，與訂閱類條目〔claude無金鑰者、codex、antigravity；2026-11-07起預設開啟〕之claudeMax、codexMax、antigravityMax、windowMax等〔見subQuotaGate.mjs檔頭〕)，預設undefined
  * @param {Function} [opt.quotaUntilOf=undefined] 輸入訂閱類條目失敗後由失敗結果判定額度重置時刻之同步函數(r)=>Date|ISO字串|毫秒數|null，原樣交dispatchAiFallback(見其opt.quotaUntilOf)，預設undefined
+ * @param {String} [opt.goKeyOrder='monthlyReset'] 輸入OpenCode Go條目(有2把以上金鑰且quotaGate未關閉)之金鑰嘗試順序，原樣交dispatchAiFallback(見其opt.goKeyOrder)：'monthlyReset'(預設)嘗試前先查各把用量並依月額度重置時刻由早到晚排序(缺漏者排後、同時刻維持給定順序)，'given'照給定順序(自游標起輪替，舊行為)；無效值視為未給用預設，預設'monthlyReset'
  * @param {Function} [opt.onUsage=null] 輸入用量回調(providerId)=>void，於try事件呼叫，預設null
  * @param {Function} [opt.onEvent=null] 輸入事件回調(ev)=>void，每個遞補事件皆轉呼叫，預設null
  * @returns {Object} 回傳物件，內含callAI(async函數(prompt, { timeoutMs, budgetMs, validate, acceptTruncated, onEvent })，回dispatchAiFallback原始結果並另掛providersSkipped與providersMissing；逐次budgetMs為執行期之剩餘時間(有限數或數字字串有效，≤0為已無時間而本次回budget exhausted、小數向下取整)，有效時本次整輪預算取min(建構budgetMs，逐次budgetMs)，只收緊不放寬，+Infinity、未給、null或非數值視為未給而沿用建構值)、providers(解析後條目陣列，含金鑰勿寫入日誌)、skipped(缺金鑰而停用之字串陣列，形如'id（ENVVAR 無金鑰）')、missing(pick查無之id字串陣列)、hints(missing id對最接近可用id之提示物件)
@@ -133,7 +134,7 @@ function createAiCaller(opt = {}) {
     //建構期設定, 只收有給(非undefined與null)者原樣交dispatchAiFallback, 其檢核與預設由其負責;
     //冷卻加長、持久連敗與環境歸因(cooldownGrowth、cooldownMaxMs、coolAfterFails、envDown; 2026-11-11 da402 DA-8)同此
     let base = {}
-    for (let k of ['maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf']) {
+    for (let k of ['maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf', 'goKeyOrder']) {
         let v = get(opt, k, null)
         if (v !== null && v !== undefined) {
             base[k] = v

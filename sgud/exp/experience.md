@@ -125,3 +125,14 @@
 - **互斥鎖改用 `pmKeyMutex` 時,臨界區後立即要做的收尾要放進 `fn` 內**:`run()` 的呼叫端續行排在下一位 `fn` 開始之後(下一位的放行間隔 `sleep` 會先推進假時鐘),事件時刻因此被後者推遲.
 - **對外入口改「只讀自有屬性」不可把非一般物件當未給**:含 `env`、`homeDir`、`usageUrl`、`dir` 者靜默改用預設即換了帳號或端點;用 `rd.strict` 之判準回錯誤.陣列與原始值照舊視為 `{}`(既有規格案).
 - **審查副本不複製 `.env`**:repo 根有 `.env` 時,唯讀審查者一樣讀得到.
+
+## 2026-12-07 da977:`goKeyOrder`(OpenCode Go 多把金鑰依月額度重置時刻排序;排程第 977 項;帳本 `rulebook_gokeyorder.md` R-GOKEYORDER-1)
+
+- **在嘗試迴圈之前新增「查詢點」會繞過同一函數既有之契約**:本函數之預算檢查先於額度閘(DA-3:剩餘不足 `minAttemptMs` 即不查)、中止檢查於每個嘗試邊界;排序用之用量查詢一開始排在兩者之前,自己之測試全綠,獨立外審才指出.新增等候點或查詢點前先 Grep 同函數之 `budget`、`deadline`、`stopRequested`、`capWait`,逐項寫「新點是否受其約束」.
+- **扇出 N 把查詢再 `Promise.all` 等最慢者,一把懸置即餓死其他**:等候上限取「剩餘扣 `minAttemptMs` 之盈餘之半」(另一半與 `minAttemptMs` 留給首次嘗試),逾時者視同查不到而排後;算式抽為純函數 `orderWaitMsOf`(內聯時變異驗證存活 8 項,抽出後 3 案全殺).
+- **排序比較器之並列與缺漏**:並列回 0、缺漏之鍵取 `Number.MAX_SAFE_INTEGER`,小陣列看不出寫錯,須 33～150 把之大陣列才現形(合併階段);並列依 ES2019 穩定排序,勿再加索引次鍵(冗餘次鍵產生等價變異).
+- **`freshIdx` 保 `quota-skip.cached` 語意**:排序階段先查而填快取,迴圈內之判定取自快取會變 `cached: true`;以 Set 記「本次呼叫親自查詢」之索引,迴圈內刪除並標 `false`.重複金鑰字串(同指紋)之語意與修前相同,不因排序而變.
+- **預設行為改變時之既有案**:新增事件(`key-order`)使逐位釘死事件序列之案(`unit-providersOpencodeGoNewFree` 換把案)多一筆;游標輪轉為主題之案(`unit-goQuotaGate`)條目改給 `goKeyOrder: 'given'` 保留其主題.動工前先 Grep `evs.map`、`'quota-skip#` 可一次列出.
+- **含預算之真時間案餘裕取秒級**:`budgetMs` 400／`minAttemptMs` 100 之案單檔綠、全套平行負載下被判 `budget-cut`;改 6000／2000.`budgetMs` 恰等於 `minAttemptMs` 時首次必 `budget-out`(既有行為,待裁示,見 `sgud/feedback/feedback.md`).
+- **修前鏡像要帶齊讀取之檔**:鏡像未含 `README.md` 時,讀 README 之文件案 ENOENT 假紅,不算鑑別證據;報告之紅綠計數須逐一分類.
+- **外審**:`oc:opencode/deepseek-v4.1-flash-free`(`--variant high`、唯讀、只 Read／Grep／Glob)約 12 分鐘提 7 條,其中 2 條為自己漏掉之真缺陷、1 條誤報;派工之 `budgetMs` 須大於 `minAttemptMs`(加 120000).
