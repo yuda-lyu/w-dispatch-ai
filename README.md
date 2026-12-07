@@ -58,6 +58,9 @@ A tool for dispatch ai.
 | WDispatchAi.coolEntry | state, id, opt, opt.cooldownMs, [opt.reason], [opt.cooldownGrowth], [opt.cooldownMaxMs], [opt.now] | 以遞補層之同一規則寫入一次條目冷卻(供呼叫端之額度池等寫入者使用，不另寫時間戳) |
 | WDispatchAi.coolingOf | state, id, [opt] | 讀出條目之冷卻紀錄(唯讀，不改寫store；舊格式數字以{ n: 1, reason: 'timeout' }呈現) |
 | WDispatchAi.streakOf | state, id | 讀出條目之持久連敗次數(無紀錄回0) |
+| WDispatchAi.orderGoKeys | decisions | 依月額度重置時刻由早到晚排序多把Go金鑰，回傳嘗試順序之索引陣列(穩定排序；純函數，不改輸入) |
+| WDispatchAi.agyGroupsOf | model | 由agy的model名稱對到/usage之額度群組候選名稱陣列(依序，判定時取視窗清單中實際出現之第一個)，對不到回傳null |
+| WDispatchAi.splitKeys | value, [opt], [opt.splitSemicolon] | 把金鑰清單字串拆成陣列：逗號分隔，可選地將分號視同逗號；修剪空白並濾除空項 |
 
 <!-- wpt:api:end -->
 
@@ -482,6 +485,9 @@ await test()
 
 **未發布（預計 1.0.143；da977，2026-12-07；OpenCode Go 多把金鑰改依月額度重置時刻排序，新選項 `goKeyOrder`。**含行為改變（Breaking changes）**：有 2 把以上金鑰之 `ocgo:` 條目，未給 `goKeyOrder` 時之預設嘗試順序改變，見②⑤）**：
 121. **`goKeyOrder`：有 2 把以上金鑰之 Go 條目，先試月額度重置較近之金鑰**（帳本 R-GOKEYORDER-1；使用端需求）：①新選項 `goKeyOrder`（`dispatchAiFallback` 之 `opt`，`createAiCaller` 之 `opt` 原樣轉傳；條目亦可自帶，**條目層優先於頂層**），值為 `'monthlyReset'`（**預設**）或 `'given'`；其他任何值（大小寫不同、前後空白、非字串、包裝物件、已撤銷之 `Proxy` 等）視為該層未給——條目層無效則落到頂層，皆無效用預設，不報錯。②`'monthlyReset'`：嘗試某個 `ocgo:` 條目（`provider: 'opencode-go'`、有 2 把以上金鑰）之金鑰前，先對該條目**每把**金鑰並行查一次 `opencodeGoUsage`（與 `quotaGate` 共用同一份快取，以金鑰指紋為鍵，`cacheMs` 內每把至多一次，不重複查詢），再依 `usage.monthly.resetsAt` **由早到晚**排序，月額度愈早重置者愈先試。`resetsAt` 缺漏、非字串、無法解析為時刻，或該把查詢失敗者，排在有值者之後；並列與全缺者保持給定順序（穩定排序）。**排序結果即該條目之嘗試順序，不再套用游標輪轉**（成交後游標仍照舊前進；`'given'` 與修前逐位相同）。已達門檻或被限之金鑰仍由 `quotaGate` 略過、換排序中之下一把。③下列情形不排序、不多查任何用量：`goKeyOrder: 'given'`、條目只有 1 把金鑰、非 Go 條目、`quotaGate: false`（含條目層關閉）。④新事件 `key-order`（`onEvent`；`'monthlyReset'` 有進行排序時發出一次，**即使順序未變或全部查不到重置時刻也發**；預算不足、已要求中止而未排序者不發）：`{ type: 'key-order', providerId, mode: 'monthlyReset', order: [{ keyIndex, resetsAt }] }`，`resetsAt` 為 ISO 字串或 `null`；**只帶金鑰索引與重置時刻，不帶金鑰與指紋**。⑤**Breaking changes**：(a) 有 2 把以上金鑰之 Go 條目，未給 `goKeyOrder` 者之順序由「給定順序＋游標輪轉」改為「月額度重置較近者優先、不輪轉」；要維持修前行為給 `goKeyOrder: 'given'`。(b) 該條目每次被輪到時，先對**全部**金鑰各查一次用量（快取命中不查），不再是「選到某把才查該把」；用量端點失敗仍 fail-open（不擋，僅排在後面）。(c) `quota-gate-error` 事件改在排序階段、對**用量端點失敗**（有 `errorType`）之那把發出（同一把金鑰快取期間內仍只一次）；`quota-skip` 之 `cached` 欄語意不變（排序階段才查得之結果，於略過時仍標為未快取；同一金鑰字串重複給兩次時，次把共用首把之查詢而標為已快取，同修前）。(d) 排序受 `budgetMs` 與 `shouldStop` 約束：預算檢查先於額度閘（既有 DA-3 契約），剩餘不足一次最低嘗試（`minAttemptMs`）或已要求中止者**不排序、不查用量**（由嘗試迴圈回 `budget-out` 或 `aborted`）；有期限時排序查詢之等候上限為「剩餘扣 `minAttemptMs` 之盈餘」之半，另一半留給首次嘗試，逾時之金鑰視同查不到重置時刻、排在後面，一把懸置之用量查詢不致讓其餘金鑰零嘗試即回 `budget`；`now` 等注入函數拋錯時視同該把查詢失敗（無 `errorType`，不發 `quota-gate-error`，同修前）。⑥測試：新增 `test/unit-goKeyOrder.test.mjs`（43 案）；`unit-goQuotaGate` 之「用量查詢失敗不擋」案（其主題為游標輪轉與逐把查詢）改給 `goKeyOrder: 'given'`，`unit-providersOpencodeGoNewFree` 之換把案之事件序列預期多一筆 `key-order`。⑦**`budgetMs` 須大於 `minAttemptMs`**(既有規則,於此寫明;行為不變):剩餘預算少於一次最低嘗試即回 `budget-out`,故 `budgetMs` 恰等於 `minAttemptMs` 時,進門前之任何耗時(含排序查詢、`spawnGate` 等候)都使首次嘗試即被判預算不足而一次都不派;一組鏈之預算宜寫成「組數 × `timeoutMs` ＋ 餘裕」,不寫成恰等於 `minAttemptMs`。
+
+**未發布（預計 1.0.145；Gitea #320，2026-12-07；主入口匯出遞補層所用規則之三個純函數。**含行為改變（Breaking changes）**：只在非常規輸入下出現，遞補層與 `resolveProviders` 之行為不變）**：
+122. **主入口新增 `orderGoKeys`、`agyGroupsOf`、`splitKeys`**（帳本 R-EXPORT-1；使用端建議）：使用端自行選鑰、查用量或拆金鑰清單時，改用遞補層之同一份實作，不再各寫一份。①`orderGoKeys(decisions)`：多把 Go 金鑰依月額度重置時刻（`decisions[i].monthlyResetsAt`）由早到晚之嘗試順序，同 `goKeyOrder: 'monthlyReset'`；②`agyGroupsOf(model)`：agy 之 `model` 對到 `/usage` 之群組候選，同 `quotaGate` 之視窗判定；③`splitKeys(value, opt)`：`*_KEYS` 變數值之拆法，同 `resolveProviders`。**輸入之處置（皆只在非常規輸入下與修前不同）**：`orderGoKeys` 之 `decisions` 非陣列同步拋 `invalid decisions: must be an array`、陣列不可讀（已撤銷之 Proxy、`length` 讀取拋錯、`length` 非 0～2^32-1 之整數）拋 `invalid decisions: must be a readable array`（修前非陣列拋原生 `TypeError`）；稀疏陣列之空位與讀取拋錯之元素視同查不到重置時刻、輸出恆為完整排列（修前空位使輸出缺項，元素讀取拋錯則整個拋出）；`splitKeys` 之 `opt` 改為只讀一般物件之自有屬性、每鍵一次（R-OWNOPT-1），類別實例、原型鏈上之 `splitSemicolon`、讀取拋錯者視為未給而照預設拆開分號（修前前兩者照其值、讀取拋錯則拋出）；`agyGroupsOf` 行為不變（不拋錯，非字串回 `null`，每次回新陣列）。
 
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
@@ -1520,6 +1526,25 @@ console.log(r.tried.map((x) => `${x.keyId}:${x.outcome}`).join(', '))
 // => local:demo#0:next-key, local:demo#1:ok
 
 srv.close()
+```
+
+### 遞補層規則之純函數(使用端自行選鑰、查用量時用,與遞補層同一份實作)
+
+```alias
+import wdi from 'w-dispatch-ai'
+
+//多把Go金鑰之嘗試順序(同goKeyOrder 'monthlyReset'): 月額度重置較近者先; 查不到重置時刻者(null、缺漏、無法解析)排後, 並列維持給定順序
+//輸入由各把金鑰之opencodeGoUsage結果組成: results.map((r) => ({ monthlyResetsAt: r.usage?.monthly?.resetsAt })) (查詢失敗者無usage, 排後)
+console.log(wdi.orderGoKeys([{ monthlyResetsAt: '2027-01-03T00:00:00.000Z' }, { monthlyResetsAt: '2026-12-21T00:00:00.000Z' }, null]))
+// => [ 1, 0, 2 ]
+
+//agy之model對到/usage之群組候選(同quotaGate之視窗判定); 對不到回null(代表全部視窗皆適用)
+console.log(wdi.agyGroupsOf('gemini-4-argon-high'), wdi.agyGroupsOf('claude-opus-5-5-high'), wdi.agyGroupsOf('x'))
+// => [ 'Gemini 4 Argon', 'Gemini Models' ] [ 'Claude and GPT models' ] null
+
+//*_KEYS變數值之拆法(同resolveProviders): 逗號分隔, 分號視同逗號(opt.splitSemicolon: false則保留)
+console.log(wdi.splitKeys('sk-a; sk-b,,'))
+// => { keys: [ 'sk-a', 'sk-b' ], hasSemicolon: true }
 ```
 
 ## Documentation

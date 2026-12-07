@@ -136,3 +136,9 @@
 - **含預算之真時間案餘裕取秒級**:`budgetMs` 400／`minAttemptMs` 100 之案單檔綠、全套平行負載下被判 `budget-cut`;改 6000／2000.`budgetMs` 恰等於 `minAttemptMs` 時首次必 `budget-out`(既有行為,待裁示,見 `sgud/feedback/feedback.md`).
 - **修前鏡像要帶齊讀取之檔**:鏡像未含 `README.md` 時,讀 README 之文件案 ENOENT 假紅,不算鑑別證據;報告之紅綠計數須逐一分類.
 - **外審**:`oc:opencode/deepseek-v4.1-flash-free`(`--variant high`、唯讀、只 Read／Grep／Glob)約 12 分鐘提 7 條,其中 2 條為自己漏掉之真缺陷、1 條誤報;派工之 `budgetMs` 須大於 `minAttemptMs`(加 120000).
+
+## 2026-12-07 主入口匯出內部純函數(Gitea #320;帳本 `rulebook_export.md` R-EXPORT-1)
+
+- **內部函數改為對外入口時,「長度」類檢查之變異會以逾時呈現而非被殺**:放行超大 `length` 即走訪數十億次.以 `vm.runInNewContext('f(v)', { f, v }, { timeout })` 圈住同步呼叫(try/catch 攔不住該中斷,行程照常),放行者判失敗、上限邊界(`2^32-1` 不拒絕)也可測.
+- **全庫掃描型守門之略過清單要含全部測試暫存落點**:`test/tmp/`(假 CLI)漏列,平行全套偶發 `ENOENT scandir`(本輪 4 次中 1 次);已補並以 `unit-noPersonalEmail` E5 釘住.
+- **匿名免費模型之額度可能已用盡**(數秒即回 `errorType: 'quota'`),外審派工腳本要能改走 Go 條目.

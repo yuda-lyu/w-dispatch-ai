@@ -38,6 +38,7 @@
 | 測試衛生:全套不對外發請求、守門案不隨本機負載(排程第 846 項補輪,2026-12-04) | `sgud/rule/rulebook_testhyg.md` | R-TESTHYG-1～2 | 每個測試檔接 `netGuard()`;連網守門以 `WDA_ONLINE_TESTS=1` 開啟;起真實 CLI 之子行程另守;守門案注入時鐘／取樣或寫明前提後略過 |
 | 公開庫與發布包不含個人 email／帳號名(第 863 項,2026-12-04) | `sgud/rule/rulebook_privmail.md` | R-PRIVMAIL-1 | 範例與文件用保留網域示意值、行註解不寫帳號名、唯 `SECURITY.md` 聯絡方式 1 處保留、改 JSDoc 後重產 `docs/`;盤點測試 `unit-noPersonalEmail`(掃描器 `test/tools/personalEmailScanForTest.mjs`) |
 | 配額時間換算、對外入口 opt、REST 重試單一落點、wsemi 升版與改用(排程第 896 項,2026-12-04) | `sgud/rule/rulebook_wsemiswap.md` | R-QUOTATIME-1、R-OWNOPT-1、R-RESTRETRY-1、R-UPGRADE-1、R-CALLWSEMI-1 | 供應商極端值不得使換算拋錯(`isoOfMs`);對外入口 opt 只讀一般物件自有屬性,非一般物件回錯誤不改用預設;REST 四家重試經 `retryRestCall`(`pmRetry`);`execCli` 之 `truncated` 不採用;改用之 wsemi 函數與刻意不改者之理由 |
+| 主入口匯出遞補層所用規則之純函數(Gitea #320,2026-12-07;緣起 #319;使用端建議) | `sgud/rule/rulebook_export.md` | R-EXPORT-1 | `orderGoKeys`(非陣列或不可讀即拋固定訊息、稀疏與讀取拋錯之元素視同查不到、輸出恆為完整排列)、`agyGroupsOf`(查表、不拋錯、每次回新陣列)、`splitKeys`(opt 經 `readOwnOpt`,`splitSemicolon` 為一般鍵)自主入口匯出;遞補層與 `resolveProviders` 行為不變;與使用端既有寫法對拍 0 處不同 |
 | OpenCode Go 多把金鑰依月額度重置時刻排序 `goKeyOrder`(排程第 977 項,2026-12-07 da977;使用者裁示長期修法甲) | `sgud/rule/rulebook_gokeyorder.md` | R-GOKEYORDER-1 | 有 2 把以上金鑰之 `ocgo:` 條目預設(`'monthlyReset'`)嘗試前並行查各把用量(與 `quotaGate` 共用快取),依月視窗 `resetsAt` 由早到晚排序、缺漏或失敗者排後、並列穩定;排序結果即嘗試順序、不套游標輪轉;`'given'` 同修前;單把金鑰／非 Go／`quotaGate: false` 不查不排;無效值視為未給、條目層優先;`key-order` 事件只帶索引與重置時刻;與使用端既有取法對拍 0 不一致 |
 
 引用說明:程式碼註解與測試中之「帳本R-XXX-N」仍指上表對應檔內同編號之節.

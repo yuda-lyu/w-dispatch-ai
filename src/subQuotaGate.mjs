@@ -103,9 +103,13 @@ function agyGroupOf(model) {
 
 
 /**
- * 由agy的model對到/usage之群組候選(依序; 判定時取所判視窗清單中實際出現之第一個, 見檔頭【適用範圍】之群組候選)
+ * 由agy的model名稱對到/usage之額度群組候選名稱陣列(依序，判定時取視窗清單中實際出現之第一個)，對不到回傳null
  *
- * @param {*} model 輸入條目model
+ * 候選之依據見檔頭【適用範圍】之群組候選
+ *
+ * 自主入口匯出(WDispatchAi.agyGroupsOf; Gitea #320)：查表函數，不拋錯；model非字串(含包裝物件)、空字串或對不到者回null；每次回傳新陣列(改動回傳值不影響其後之呼叫)
+ *
+ * @param {*} model 輸入agy之model名稱字串(如'gemini-4-argon-high')
  * @returns {Array|null} 回傳群組顯示名陣列(首項同agyGroupOf)，對不到回傳null
  * @example
  * console.log(agyGroupsOf('gemini-4-argon-high'))

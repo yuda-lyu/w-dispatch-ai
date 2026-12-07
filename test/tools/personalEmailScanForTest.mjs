@@ -45,7 +45,7 @@ export let findPersonalEmailLines = (text) => {
 
 
 //不掃描之資料夾(相對根之 posix 路徑): 相依、版控內部、暫存與本機工具設定, 皆不隨包發布也不入版控
-let SKIP_DIRS = new Set(['node_modules', '.git', 'tmp', 'testPending', 'test/_tmp', '.agents', '.opencode', '.claude'])
+let SKIP_DIRS = new Set(['node_modules', '.git', 'tmp', 'testPending', 'test/_tmp', 'test/tmp', '.agents', '.opencode', '.claude']) //test/tmp: 假CLI落點, 平行測試中隨時被刪(走訪到即ENOENT)
 
 //不掃描之根目錄檔: 本機機密與指引檔(.gitignore 所列, 不入版控、不發布)
 let SKIP_ROOT_FILES = /^(\.env(\..*)?|CLAUDE.*\.md|AGENTS.*\.md)$/

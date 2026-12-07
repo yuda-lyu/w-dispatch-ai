@@ -76,6 +76,9 @@ describe('WDispatchAi', function() {
             'coolEntry', //同上: 以遞補層同一規則寫入條目冷卻
             'coolingOf', //同上: 讀出條目冷卻紀錄
             'streakOf', //同上: 讀出持久連敗次數
+            'orderGoKeys', //2026-12-07新增(Gitea #320): 多把Go金鑰之嘗試順序(遞補層同一份)
+            'agyGroupsOf', //同上: agy之model對到/usage之群組候選
+            'splitKeys', //同上: *_KEYS變數值之拆法
         ]
         assert.strict.deepEqual(r, rr)
     })
@@ -97,6 +100,7 @@ describe('WDispatchAi', function() {
             'object', //OUTCOME_TEXT
             ...fn(8), //salvageTruncatedArray ~ forgetQuota
             ...fn(4), //castBudgetMs ~ streakOf
+            ...fn(3), //orderGoKeys ~ splitKeys
         ]
         assert.strict.deepEqual(r, rr)
     })

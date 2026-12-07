@@ -15,7 +15,8 @@ netGuard()
 //   E1 掃描器抓得到各種寫法, 且不把保留網域之示意值算入;
 //   E2 全庫(SECURITY.md 以外)沒有「@ 加常見郵件網域」之字串(失敗時只列 檔:行);
 //   E3 唯一允許之站點為 SECURITY.md, 恰 1 處(兼作掃描器對真實檔案之已知正例);
-//   E4 三個 getQuota* 之 JSDoc 範例以示意值呼叫。
+//   E4 三個 getQuota* 之 JSDoc 範例以示意值呼叫;
+//   E5 暫存資料夾(根 tmp、test/_tmp、test/tmp)不掃描: 不入版控、不發布; test/tmp 為假CLI之落點, 平行測試中隨時被刪, 走訪到即 ENOENT。
 // 重跑: npx mocha --no-parallel test/unit-noPersonalEmail.test.mjs
 
 
@@ -79,6 +80,20 @@ describe('公開庫與發布包不含個人 email', function() {
             return [fn, src.includes(`await ${fn}('user@example.com')`)]
         })
         assert.deepStrictEqual(got, QUOTA_FNS.map((fn) => [fn, true]))
+    })
+
+    it('E5 暫存資料夾(根tmp、test/_tmp、test/tmp)不掃描', function() {
+        let fd = path.join(ROOT, 'test', '_tmp', 'noPersonalEmail-e5')
+        try {
+            for (let rel of ['src/a.mjs', 'test/b.test.mjs', 'tmp/c.txt', 'test/_tmp/d.txt', 'test/tmp/fake-cli/e.txt']) {
+                fs.mkdirSync(path.dirname(path.join(fd, rel)), { recursive: true })
+                fs.writeFileSync(path.join(fd, rel), 'x')
+            }
+            assert.deepStrictEqual(scanPersonalEmails(fd).files.sort(), ['src/a.mjs', 'test/b.test.mjs'])
+        }
+        finally {
+            fs.rmSync(fd, { recursive: true, force: true })
+        }
     })
 
 })

@@ -13,8 +13,8 @@
 ## R-OWNOPT-1 對外入口之 opt 只讀一般物件之自有屬性
 
 1. **規則**:①含安全、寫入目標或憑證去向之鍵的對外入口,opt 一律經 `src/readOwnOpt.mjs`(wsemi `getOptReader`):只讀一般物件之自有屬性、每鍵一次;非一般物件(類別實例、`Object.create` 之物件、`Map` 等)或**嚴格鍵**之 getter 拋錯 → 該函數之失敗通道回報(額度查詢 `params`、同步函數 throw),**不得視為未給而改用預設帳號／端點**;原始值與陣列視為 `{}`(沿既有契約;與 dspec V4「讀嚴格鍵者即拒」字面不同,待裁定).鍵層依 dspec V4:只影響逾時、識別字串與回呼之**一般鍵**於呼叫處以第 4 引數 `general` 列名(讀取拋錯取預設);新增鍵預設為嚴格,列入 `general` 前須確認該鍵不影響安全、連網、資料口徑、寫入目標或刪除時機.②寬鬆之解析函數(`parseIndexList`)以 `getOptReader` 之寬鬆讀取(非一般物件視為未給).
-2. **站點全集**(已套):`getQuotaClaude`、`getQuotaCodex`、`getQuotaAntigravity`、`filterOpencodeFree`、`resolveProviders`、`resolveCatalogue`、`createFileStore`、`createUsageCounter`、`makeArrayCoverageValidator`、`parseIndexList`;數值讀取另有 `goQuotaGate`／`subQuotaGate`／`cooling` 之 `rd.num`、`cliSpawnGate` 之 `getOptReader`(`debug` 警告).
-   - **刻意未套(內部函數,opt 由本套件組成,類別實例與繼承鍵不可能出現)**:`quota/toQuotaResult`、`quota/toQuotaWindow`、`quota/fetchQuotaJson`、`splitKeys`、`wkf/callAiWithFallback`、`wkf/runFanout`.
+2. **站點全集**(已套):`getQuotaClaude`、`getQuotaCodex`、`getQuotaAntigravity`、`filterOpencodeFree`、`resolveProviders`、`resolveCatalogue`、`createFileStore`、`createUsageCounter`、`makeArrayCoverageValidator`、`parseIndexList`、`splitKeys`(2026-12-07 Gitea #320 起自主入口匯出;唯一之鍵 `splitSemicolon` 列 `general`——純函數、契約不拋錯、只決定呼叫端自己所給字串如何切分而結果交回呼叫端,不由本函數送往任何端點;同一鍵於 `resolveProviders` 仍為嚴格鍵,R-EXPORT-1);數值讀取另有 `goQuotaGate`／`subQuotaGate`／`cooling` 之 `rd.num`、`cliSpawnGate` 之 `getOptReader`(`debug` 警告).
+   - **刻意未套(內部函數,opt 由本套件組成,類別實例與繼承鍵不可能出現)**:`quota/toQuotaResult`、`quota/toQuotaWindow`、`quota/fetchQuotaJson`、`wkf/callAiWithFallback`、`wkf/runFanout`.
    - **尚未套(對外,屬待辦)**:派工入口(四家 CLI、四家 REST、`dispatchAiFallback`、`createAiCaller`、`dispatchAiWkf`)仍以 lodash `get` 讀 opt 並以 `readSafeOpt`／`readKeyOpt` 判定安全鍵——改為自有屬性會使「以原型或類別帶設定」之使用端行為改變,涉及面大,本輪未動.
 3. **對應測試**:`test/unit-wsemiSwap.test.mjs` W5(含鍵層案);變異 O1～O3、K1～K3.
 

@@ -193,22 +193,55 @@ function monthlyResetMsOf(decision) {
 
 
 /**
- * 依月額度重置時刻由早到晚排序多把Go金鑰(穩定排序；純函數，不改輸入)
+ * 依月額度重置時刻由早到晚排序多把Go金鑰，回傳嘗試順序之索引陣列(穩定排序；純函數，不改輸入)
  *
  * 查不到重置時刻(判定為null或查詢失敗、月視窗缺漏、resetsAt缺漏或無法解析)者排在有值者之後；同時刻或皆缺漏者維持給定順序
  *
- * @param {Array} decisions 輸入各把金鑰之判定物件陣列(索引即金鑰索引，元素為checkGoQuota之結果或null)
+ * 自主入口匯出(WDispatchAi.orderGoKeys; Gitea #320)：decisions須為陣列(非陣列、類陣列物件，或不可讀〔已撤銷之Proxy、length讀取拋錯、length非0～2^32-1之整數〕者同步拋錯，訊息見下)；
+ * 元素以索引逐一讀一次，空位、非物件與讀取拋錯之元素(拋錯之getter、已撤銷之Proxy)皆視同查不到重置時刻；只讀元素之monthlyResetsAt(其他欄位不參與)
+ *
+ * @param {Array} decisions 輸入各把金鑰之物件陣列(索引即金鑰索引)，元素為含monthlyResetsAt(月視窗重置時刻之ISO字串，取自opencodeGoUsage結果之usage.monthly.resetsAt)之物件，或null(查不到)
  * @returns {Array} 回傳金鑰索引陣列(嘗試順序)，為0至decisions.length-1之排列
+ * @throws {Error} decisions非陣列時拋'invalid decisions: must be an array'，陣列不可讀時拋'invalid decisions: must be a readable array'
  * @example
  * orderGoKeys([{ monthlyResetsAt: '2027-01-03T00:00:00.000Z' }, { monthlyResetsAt: '2026-12-21T00:00:00.000Z' }, null]) // => [1, 0, 2]
  */
 function orderGoKeys(decisions) {
+    //輸入(對外入口; dspec V11、V19、V20): 先判陣列(已撤銷之Proxy於Array.isArray拋錯 ⇒ 不可讀), 長度只讀一次; 訊息不帶輸入值
+    let isArr = false
+    try {
+        isArr = Array.isArray(decisions)
+    }
+    catch {
+        throw new Error('invalid decisions: must be a readable array')
+    }
+    if (!isArr) {
+        throw new Error('invalid decisions: must be an array')
+    }
+    let n = 0
+    try {
+        n = decisions.length
+    }
+    catch {
+        throw new Error('invalid decisions: must be a readable array')
+    }
+    if (!(Number.isInteger(n) && n >= 0 && n <= 4294967295)) {
+        throw new Error('invalid decisions: must be a readable array') //只有Proxy之get陷阱能回此類長度(真陣列之length恆為0～2^32-1之整數)
+    }
     //排序鍵: 重置時刻毫秒(查不到者取最大安全整數, 大於任何可解析之Date時刻〔上限8.64e15〕); 比較器只比鍵(相減於極端值〔±8.64e15對最大安全整數〕雖不精確, 但不為0且正負號恆正確),
     //並列(差為0)依Array.prototype.sort之穩定性(ES2019起語言規格保證)維持給定順序; 比較器於並列與缺漏皆回0或一致之正負號(不回1之類偏向一側之值, 該類寫法僅在大陣列之合併階段才現形)
-    let items = decisions.map((d, i) => {
-        let ms = monthlyResetMsOf(d)
-        return { i, k: ms === null ? Number.MAX_SAFE_INTEGER : ms }
-    })
+    //逐索引讀(不用map: map略過空位而使輸出缺項); 元素讀取拋錯視同查不到
+    let items = []
+    for (let i = 0; i < n; i++) {
+        let ms = null
+        try {
+            ms = monthlyResetMsOf(decisions[i])
+        }
+        catch {
+            ms = null
+        }
+        items.push({ i, k: ms === null ? Number.MAX_SAFE_INTEGER : ms })
+    }
     items.sort((a, b) => a.k - b.k)
     return items.map((x) => x.i)
 }
