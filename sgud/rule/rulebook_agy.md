@@ -97,7 +97,7 @@
 
 ### R-AGY-5 真防寫:`readOnly` 以 `--settings` 帶 `permissions.deny`(2026-11-24 tdai3,排程第 445 項)
 
-> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_agyreadonly.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_agyreadonly.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### 文件同步點(改上列規則時一併改)
 

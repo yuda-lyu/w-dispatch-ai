@@ -57,7 +57,7 @@
 
 ### R-KEYOPT-1 金鑰型 opt(`key`、`keys`)給了而無效即拒絕,不靜默改走另一種計費(2026-11-19,wsemi 1.9.69 下游配合;dspec〈輸入參數之檢測機制〉§11)
 
-> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_keyopt.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_keyopt.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### 變異驗證(2026-10-24;於 `./tmp` 副本逐一施加,須被測試抓到)
 

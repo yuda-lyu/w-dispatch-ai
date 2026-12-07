@@ -53,7 +53,7 @@
 
 ### R-USERFN-4 可讀性探針:不借 wsemi 判斷函數對敵意輸入拋錯來成立防線(2026-11-19,wsemi 1.9.69 下游配合)
 
-> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_userfnprobe.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_userfnprobe.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### 文件同步點(改上列規則時一併改)
 

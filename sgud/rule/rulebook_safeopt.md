@@ -46,7 +46,7 @@
 10. **四家 CLI 與目錄展開之 `env`／`exes`**(排程第 553 項主控裁示②;2026-11-23 tdai1b):①`dispatchClaude`(未給 key 與 key 模式兩路)、`dispatchCodex`、`dispatchOpencode`、`dispatchAntigravity`、`runExecCli`、`filterOpencodeFree` 之 `env` 給了而非物件(`readEnvOpt`:可讀之一般物件才收;字串〔含 `''`〕、數字、布林、陣列、`Map`、函數、包裝物件、`Symbol`、`BigInt` 皆拒)→ `params`(`attempts 0`)、**於起任何子行程之前判**(`dispatchCodex` 於派工前 git 基準列舉之前、`dispatchAntigravity` 於 stdin 路徑 `--version` 探測之前);可讀之物件以物化之淺層副本交下游(只讀一次,K4;`process.env` 本身原樣);②`resolveProviders`、`resolveCatalogue`(`createAiCaller` 建構時經之)之 `env`、`exes` 給了而非物件 → 同步 throw(`assertObjOpt`,經 `checkObjOpt` 驗形狀〔`readEnvOpt` 同源〕、不執行 getter;無 `params` 通道,同不可讀者之處置;`env` 之原物件原樣使用,不複製);③`checkSafeOpts` 四家 CLI 之 `env` 同源(遞補層於發 `try` 前判);未給(`undefined`、`null`)、一般物件(含空物件)、`process.env` 照舊.訊息不回顯值.
 
 11. **影響計費之 opt 與 `env`／`exes`／`pick`／`patch` 之值**(排程第 553 項主控裁定;2026-11-23 tdai2;dspec §11〈安全相關 opt 為 K3 之例外〉之「影響下單數量或金額之 opt 視同安全相關 opt」):
-    - 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_safeoptbilling.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+    - 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_safeoptbilling.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### 盤點指令與判準
 

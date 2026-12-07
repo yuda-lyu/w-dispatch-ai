@@ -51,11 +51,11 @@
 
 ### R-REDACT 變異驗證(2026-11-24 tdai4＋tdai4b 合併,最終版;鏡像根逐項單點變異,各跑指定測試檔 `--bail`;116 項:108 殺死、8 項等價)
 
-> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_redactmut.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_redactmut.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### R-REDACT-4 變異驗證(2026-11-25 t628;鏡像根逐項單點變異,各跑指定測試檔 `--bail`;47 項:45 殺死、2 等價)
 
-> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_redactmut.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
+> 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_redactmut.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
 ### R-REDACT-5 機密值之 JSON 跳脫形收斂至 wsemi 內建(2026-11-27 dai650〔排程第 650 項〕;承 R-REDACT-4 之 L1)
 

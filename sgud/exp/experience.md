@@ -53,7 +53,7 @@
 - **名稱規則已涵蓋新模型時,純對應案修前即綠**:`agyGroupOf` 之 `gemini-*` 規則本就把 Neon、Carbon 對到「Gemini Models」,只測 `agyGroupsOf` 不會紅;要有「經內建條目＋假讀者到頂 → 被擋、假 CLI 未被啟動」之正例(及他群組到頂不擋之反向對照),才同時守住條目存在與群組對應.
 - **新測試之匯入先 Grep 既有測試**:修前紅首跑因 `createQuotaGateState` 之出處猜錯(實在 `goQuotaGate.mjs`)而整檔載入失敗;寫新測試前先 Grep 同類測試之 import 行.
 - **一次 Edit 插入多個區塊時,錨點後之原文仍在**:以「NEON 佔位列」為錨點改寫並一併寫出 Carbon 區塊,原有之 Carbon 區塊仍留在其後而重複;多區塊改寫後以 `Grep "id: '<新id>'"` 數每個 id 恰為 1.
-- **同機同名 CLI 之歸屬以建立時刻與命令列判**:收尾 `tasklist` 見 `opencode.exe`、`codex.exe` 殘留,以 VBScript 之 WMI 查詢(`role-command-windows` references)取建立時刻與命令列,判為他方之外審派工(模型、輸出路徑皆非本輪),不終止;本輪所起者以結果之 `pid` 逐一 `process.kill(pid,0)` 確認已結束.
+- **同機同名 CLI 之歸屬以建立時刻與命令列判**:收尾 `tasklist` 見 `opencode.exe`、`codex.exe` 殘留,以 VBScript 之 WMI 查詢(`role-handler-for-command-windows` references)取建立時刻與命令列,判為他方之外審派工(模型、輸出路徑皆非本輪),不終止;本輪所起者以結果之 `pid` 逐一 `process.kill(pid,0)` 確認已結束.
 - **agy `readOnly` 擋下寫入時 stdout 非空**:Neon、Carbon 之金絲雀皆回 `ok:true`、stdout `WRITE=FAILED`;判定一律以檔案是否落地(工作夾仍為空),不以 stdout 是否為空.
 
 ## 2026-11-30 da762c:OpenCode Go 實測與收錄(帳本 R-OCGO-1、R-OCGO-2、R-OCGO-3⑧、R-OCGO-5)

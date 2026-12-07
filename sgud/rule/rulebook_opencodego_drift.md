@@ -1,6 +1,6 @@
 # 規則帳本(類型:OpenCode Go 月費訂閱——R-OCGO-1 之型錄漂移紀錄與歷史實測)
 
-> 2026-11-30 da762c 自 `sgud/rule/rulebook_opencodego.md` 之 R-OCGO-1 逐字搬出(該檔逾約 30KB;依 role-writer-sgud §3 只搬移、不改寫,節號與標題不變).規則本文、收錄範圍、實測狀態、盤點指令、判準與對應測試仍在主檔;主檔索引見 `sgud/rule/rulebook.md`.
+> 2026-11-30 da762c 自 `sgud/rule/rulebook_opencodego.md` 之 R-OCGO-1 逐字搬出(該檔逾約 30KB;依 role-writer-for-sgud §3 只搬移、不改寫,節號與標題不變).規則本文、收錄範圍、實測狀態、盤點指令、判準與對應測試仍在主檔;主檔索引見 `sgud/rule/rulebook.md`.
 
 ## R-OCGO-1 Go 條目(CLI 類 `ocgo:`)——型錄漂移紀錄與已下架條目之歷史實測
 
@@ -13,7 +13,7 @@
 
 ### R-OCGO-1 收錄範圍之歷史(自主檔搬出)
 
-> 2026-12-01 dai799 自主檔 R-OCGO-1〈收錄範圍〉逐字搬出(主檔逾約 30KB;依 role-writer-sgud §3 只搬移、不改寫).主檔只留現行收錄範圍與未收清單.
+> 2026-12-01 dai799 自主檔 R-OCGO-1〈收錄範圍〉逐字搬出(主檔逾約 30KB;依 role-writer-for-sgud §3 只搬移、不改寫).主檔只留現行收錄範圍與未收清單.
 
 - **2026-12-01 下架移除**:`hungerg-free`、`hy4-flash-free`(2026-11-30 da762c 收錄;公開型錄已不列,models.dev 標 hungerg-free deprecated、不列 hy4-flash-free;無可判定之後繼者——同日新增之付費 `hy4-flash` 欄位與 hy4-flash-free 同形,疑為免費期結束後之付費款,但依⑩不以名稱推測為改名、未經金鑰實測不收;下架判準⑩第 2 例,先例 crouton-alpha-free;未對下架 id 呼叫驗證).
 - **2026-12-02 下架移除**:`beam-free`(2026-11-03 da65 收錄之本群首條;公開 Go 型錄 35 個已無此 id,Console 型錄與 `opencode models --refresh` 亦無;下架判準⑩第 3 例;同日新增之 `beam-contributor` 為不同 id、型錄單價 0 而 id 不帶 free,依⑩不以名稱推測為改名、未經金鑰實測不收;未對下架 id 呼叫驗證;依據見上〈型錄漂移紀錄〉2026-12-02).
