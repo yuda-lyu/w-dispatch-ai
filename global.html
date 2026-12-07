@@ -289,7 +289,7 @@ budget-cut(2026-11-11 da402 DA-11)為嘗試之逾時被呼叫端預算封頂(預
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WDispatchAi.mjs.html">WDispatchAi.mjs</a>, <a href="WDispatchAi.mjs.html#line60">line 60</a>
+        <a href="WDispatchAi.mjs.html">WDispatchAi.mjs</a>, <a href="WDispatchAi.mjs.html#line63">line 63</a>
     </li></ul></dd>
     
 
@@ -601,7 +601,7 @@ console.log(dfTimeoutMs)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line361">line 361</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line365">line 365</a>
     </li></ul></dd>
     
 
@@ -762,7 +762,7 @@ console.log(dfTimeoutMs)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line383">line 383</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line387">line 387</a>
     </li></ul></dd>
     
 
@@ -1946,7 +1946,7 @@ console.log(r2.error, r2.errorDetail.upstream)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line418">line 418</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line422">line 422</a>
     </li></ul></dd>
     
 
@@ -2286,13 +2286,15 @@ console.log(r2.error, r2.errorDetail.upstream)
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>由agy的model對到/usage之群組候選(依序; 判定時取所判視窗清單中實際出現之第一個, 見檔頭【適用範圍】之群組候選)</p></li></ul></dd>
+    <dd class="tag-description"><ul class="dummy"><li><p>由agy的model名稱對到/usage之額度群組候選名稱陣列(依序，判定時取視窗清單中實際出現之第一個)，對不到回傳null</p>
+<p>候選之依據見檔頭【適用範圍】之群組候選</p>
+<p>自主入口匯出(WDispatchAi.agyGroupsOf; Gitea #320)：查表函數，不拋錯；model非字串(含包裝物件)、空字串或對不到者回null；每次回傳新陣列(改動回傳值不影響其後之呼叫)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line120">line 120</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line124">line 124</a>
     </li></ul></dd>
     
 
@@ -2393,7 +2395,7 @@ console.log(agyGroupsOf('x'))
 
             
 
-            <td class="description last"><p>輸入條目model</p></td>
+            <td class="description last"><p>輸入agy之model名稱字串(如'gemini-4-argon-high')</p></td>
         </tr>
 
     
@@ -9810,7 +9812,7 @@ await test()
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line257">line 257</a>
+        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line290">line 290</a>
     </li></ul></dd>
     
 
@@ -20030,7 +20032,7 @@ let usage = createUsageCounter({ dir: './state' })
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line480">line 480</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line484">line 484</a>
     </li></ul></dd>
     
 
@@ -29101,7 +29103,7 @@ await test()
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line149">line 149</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line153">line 153</a>
     </li></ul></dd>
     
 
@@ -32146,7 +32148,7 @@ await test()
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line245">line 245</a>
+        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line278">line 278</a>
     </li></ul></dd>
     
 
@@ -37043,7 +37045,7 @@ codex不存在或RPC失敗時退回直打chatgpt.com之用量端點。
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line406">line 406</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line410">line 410</a>
     </li></ul></dd>
     
 
@@ -40128,7 +40130,7 @@ console.log(isoOfMs(1e16))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line466">line 466</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line470">line 470</a>
     </li></ul></dd>
     
 
@@ -41947,7 +41949,7 @@ console.log((await judgeTruncated({ finishReason: 'length', content: '[{"a":1},'
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line700">line 700</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line704">line 704</a>
     </li></ul></dd>
     
 
@@ -45176,7 +45178,7 @@ console.log(got)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line395">line 395</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line399">line 399</a>
     </li></ul></dd>
     
 
@@ -46135,7 +46137,7 @@ console.log(base)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line136">line 136</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line140">line 140</a>
     </li></ul></dd>
     
 
@@ -47689,14 +47691,16 @@ console.log(orStop(null, 123))
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>依月額度重置時刻由早到晚排序多把Go金鑰(穩定排序；純函數，不改輸入)</p>
-<p>查不到重置時刻(判定為null或查詢失敗、月視窗缺漏、resetsAt缺漏或無法解析)者排在有值者之後；同時刻或皆缺漏者維持給定順序</p></li></ul></dd>
+    <dd class="tag-description"><ul class="dummy"><li><p>依月額度重置時刻由早到晚排序多把Go金鑰，回傳嘗試順序之索引陣列(穩定排序；純函數，不改輸入)</p>
+<p>查不到重置時刻(判定為null或查詢失敗、月視窗缺漏、resetsAt缺漏或無法解析)者排在有值者之後；同時刻或皆缺漏者維持給定順序</p>
+<p>自主入口匯出(WDispatchAi.orderGoKeys; Gitea #320)：decisions須為陣列(非陣列、類陣列物件，或不可讀〔已撤銷之Proxy、length讀取拋錯、length非0～2^32-1之整數〕者同步拋錯，訊息見下)；
+元素以索引逐一讀一次，空位、非物件與讀取拋錯之元素(拋錯之getter、已撤銷之Proxy)皆視同查不到重置時刻；只讀元素之monthlyResetsAt(其他欄位不參與)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line205">line 205</a>
+        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line209">line 209</a>
     </li></ul></dd>
     
 
@@ -47790,7 +47794,7 @@ console.log(orStop(null, 123))
 
             
 
-            <td class="description last"><p>輸入各把金鑰之判定物件陣列(索引即金鑰索引，元素為checkGoQuota之結果或null)</p></td>
+            <td class="description last"><p>輸入各把金鑰之物件陣列(索引即金鑰索引)，元素為含monthlyResetsAt(月視窗重置時刻之ISO字串，取自opencodeGoUsage結果之usage.monthly.resetsAt)之物件，或null(查不到)</p></td>
         </tr>
 
     
@@ -47810,6 +47814,36 @@ console.log(orStop(null, 123))
 
 
 
+<h5 class="h5-throws">Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc usertext">
+        <p>decisions非陣列時拋'invalid decisions: must be an array'，陣列不可讀時拋'invalid decisions: must be a readable array'</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl class="param-type">
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
 
 
 <h5 class="h5-returns">Returns:</h5>
@@ -47861,7 +47895,7 @@ console.log(orStop(null, 123))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line231">line 231</a>
+        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line264">line 264</a>
     </li></ul></dd>
     
 
@@ -52532,7 +52566,7 @@ await test()
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line511">line 511</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line515">line 515</a>
     </li></ul></dd>
     
 
@@ -58024,7 +58058,7 @@ console.log(readOwnOpt('demo', Object.create({ a: 1 }), ['a']).err)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line493">line 493</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line497">line 497</a>
     </li></ul></dd>
     
 
@@ -62287,7 +62321,7 @@ providers與table同源產出故必然一致；
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line199">line 199</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line203">line 203</a>
     </li></ul></dd>
     
 
@@ -67172,13 +67206,15 @@ console.log(secretHeaderValues({ 'Content-Type': 'application/json', 'Authorizat
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>把金鑰清單字串拆成陣列：逗號分隔，可選地將分號視同逗號；修剪空白並濾除空項</p></li></ul></dd>
+    <dd class="tag-description"><ul class="dummy"><li><p>把金鑰清單字串拆成陣列：逗號分隔，可選地將分號視同逗號；修剪空白並濾除空項</p>
+<p>自主入口匯出(WDispatchAi.splitKeys; Gitea #320)：不拋錯；value非字串(含包裝物件)回空陣列；opt須為一般物件、只讀自有屬性且每鍵一次，
+opt非一般物件、讀取拋錯或splitSemicolon非布林值者皆視為未給而用預設true(dspec K3、V4)</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="splitKeys.mjs.html">splitKeys.mjs</a>, <a href="splitKeys.mjs.html#line37">line 37</a>
+        <a href="splitKeys.mjs.html">splitKeys.mjs</a>, <a href="splitKeys.mjs.html#line41">line 41</a>
     </li></ul></dd>
     
 
@@ -67400,7 +67436,7 @@ console.log(splitKeys('sk-a;sk-b', { splitSemicolon: false }))
                 </td>
             
 
-            <td class="description last"><p>輸入是否將分號視同逗號布林值，false代表分號保留於金鑰內，預設true</p></td>
+            <td class="description last"><p>輸入是否將分號視同逗號布林值，只有false代表分號保留於金鑰內，預設true</p></td>
         </tr>
 
     
@@ -67476,7 +67512,7 @@ console.log(splitKeys('sk-a;sk-b', { splitSemicolon: false }))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line282">line 282</a>
+        <a href="goQuotaGate.mjs.html">goQuotaGate.mjs</a>, <a href="goQuotaGate.mjs.html#line315">line 315</a>
     </li></ul></dd>
     
 
@@ -67825,7 +67861,7 @@ console.log(streakOf({ failStreak: { 'a': { k: 3, at: 1000 } } }, 'a'))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line171">line 171</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line175">line 175</a>
     </li></ul></dd>
     
 
@@ -68036,7 +68072,7 @@ console.log(streakOf({ failStreak: { 'a': { k: 3, at: 1000 } } }, 'a'))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line610">line 610</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line614">line 614</a>
     </li></ul></dd>
     
 
@@ -71135,7 +71171,7 @@ console.log(w.label, w.remainingPercent)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line329">line 329</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line333">line 333</a>
     </li></ul></dd>
     
 
@@ -72448,7 +72484,7 @@ model為<code>provider/model</code>形式者只取providerID／modelID相符之�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line535">line 535</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line539">line 539</a>
     </li></ul></dd>
     
 
@@ -73253,7 +73289,7 @@ claude／codex: scope為空之視窗一律適用，scope非空者(模型別視�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line444">line 444</a>
+        <a href="subQuotaGate.mjs.html">subQuotaGate.mjs</a>, <a href="subQuotaGate.mjs.html#line448">line 448</a>
     </li></ul></dd>
     
 
@@ -74205,7 +74241,7 @@ console.log(withOutputInfo({ ok: true, stdout: 'abc' }))
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 07 2026 19:41:21 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 07 2026 22:17:56 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
