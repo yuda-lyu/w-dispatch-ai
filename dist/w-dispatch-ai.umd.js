@@ -1,5 +1,5 @@
 /*!
- * w-dispatch-ai v1.0.143
+ * w-dispatch-ai v1.0.144
  * (c) 2018-2021 yuda-lyu(semisphere)
  * Released under the MIT License.
  */
