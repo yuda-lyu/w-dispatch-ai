@@ -764,12 +764,12 @@ describe('dispatchAiFallback', function() {
     })
 
     it('group-exhausted: 組內預算用盡或中止(未試完)者不發, 之前已試完之組照發', async function() {
-        //預算用盡: 第1把延遲300ms後401, 輪到第2把時剩餘預算不足minAttemptMs → budget-out, 本組未試完
+        //預算用盡: 第1把延遲2500ms後401, 輪到第2把時剩餘預算不足minAttemptMs → budget-out, 本組未試完(第1把嘗試前之處理可用 5000 − 3000 = 2000ms)
         let evs1 = []
         let t1 = await dispatchAiFallback('abc', {
-            providers: [{ id: 'ge-bud', kind: 'api-openai-compat', baseURL: svr.url, model: 'slow-401', keys: ['sk-x-1', 'sk-x-2'] }],
-            budgetMs: 1000,
-            minAttemptMs: 800,
+            providers: [{ id: 'ge-bud', kind: 'api-openai-compat', baseURL: svr.url, model: 'slow-401-2500', keys: ['sk-x-1', 'sk-x-2'] }],
+            budgetMs: 5000,
+            minAttemptMs: 3000,
             onEvent: (ev) => evs1.push([ev.type, ev.keyId]),
         })
         //中止: 輪到第2把時shouldStop轉true → aborted, 本組未試完
@@ -791,15 +791,15 @@ describe('dispatchAiFallback', function() {
             shouldStop: () => n3++ >= 1,
             onEvent: (ev) => evs3.push([ev.type, ev.keyId]),
         })
-        //跨組(預算): 第1組已試完(照發), 第2組首把之前剩餘預算不足 → budget-out(不發)
+        //跨組(預算): 第1組已試完(照發), 第2組首把之前剩餘預算不足 → budget-out(不發); 第1組嘗試前之處理可用 5000 − 3000 = 2000ms
         let evs4 = []
         let t4 = await dispatchAiFallback('abc', {
             providers: [
-                { id: 'ge-bud-a', kind: 'api-openai-compat', baseURL: svr.url, model: 'slow-401', keys: ['sk-q-1'] },
+                { id: 'ge-bud-a', kind: 'api-openai-compat', baseURL: svr.url, model: 'slow-401-2500', keys: ['sk-q-1'] },
                 { id: 'ge-bud-b', kind: 'claude', exe: fake.exe },
             ],
-            budgetMs: 1000,
-            minAttemptMs: 800,
+            budgetMs: 5000,
+            minAttemptMs: 3000,
             onEvent: (ev) => evs4.push([ev.type, ev.keyId]),
         })
         let r = [[t1.errorType, evs1], [t2.errorType, evs2], [t3.errorType, evs3], [t4.errorType, evs4]]

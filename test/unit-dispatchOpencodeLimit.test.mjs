@@ -34,7 +34,7 @@ function alive(pid) {
 
 
 //等候行程消失(可觀察條件, 上限ms; 作業系統回收行程物件可能稍晚於taskkill返回)
-async function waitGone(pid, ms = 5000) {
+async function waitGone(pid, ms = 30000) { //已消失即返回; 上限只在失敗時用到, 取寬以容納負載下之行程樹終止
     let t0 = Date.now()
     while (alive(pid)) {
         if (Date.now() - t0 > ms) {

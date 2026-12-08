@@ -16,8 +16,17 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_NO_TIMEOUT, T_CHILD, T_HTTP, mapForms, brief } from './tools/loadMarginForTest.mjs'
 
 netGuard()
+
+
+//SLOW_CHILD／SLOW_HTTP, 'slow-true'形態之resolve延遲: 須晚於該案之驗證時限(T_CHILD／T_HTTP)
+let SLOW_CHILD = T_CHILD + 2000
+let SLOW_HTTP = T_HTTP + 2000
+
+//capOf, 該形態之時限: 預期為驗證逾時者取caseMs(子行程／HTTP須在其內完成), 其餘預期不逾時
+let capOf = (f, caseMs) => (f.kind === 'timeout' ? caseMs : T_NO_TIMEOUT)
 
 
 //cls, 結果之stderr分類: validate拋錯(含reject)為'threw'、逾時為'timeout'、其餘''
@@ -66,36 +75,33 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
     it('CLI四家: 回傳Promise者以其resolve值判定, 拋錯/reject/逾時視同驗證失敗並註記, 永不落定者於timeoutMs內落定, 不使行程崩潰', async function() {
         //規格: 帳本R-USERFN-2; README Options shared之validate列(改寫後); CLI之validate由runExecCli判定(不交wsemi), 與子進程共用該次嘗試之timeoutMs
         let fns = { claude: dispatchClaude, codex: dispatchCodex, opencode: dispatchOpencode, agy: dispatchAntigravity }
-        let forms = userFnForms(true, false, 4000)
-        let { value: r, seen } = await captureUnhandled(() => Promise.all(Object.keys(fns).map(async (k) => {
-            let rows = []
-            for (let f of forms) {
-                let t = await fns[k]('abc', { exe: fakes[k].exe, timeoutMs: 2000, validate: f.fn })
-                rows.push([k, f.label, t.ok, t.errorType, cls(t.stderr)])
-            }
-            return rows
-        })))
+        let forms = userFnForms(true, false, SLOW_CHILD)
+        let notes = []
+        let { value: r, seen } = await captureUnhandled(() => Promise.all(Object.keys(fns).map((k) => mapForms(forms, async (f) => {
+            let t = await fns[k]('abc', { exe: fakes[k].exe, timeoutMs: capOf(f, T_CHILD), validate: f.fn })
+            notes.push(brief(`${k}/${f.label}`, t))
+            return [k, f.label, t.ok, t.errorType, cls(t.stderr)]
+        }))))
         let rr = Object.keys(fns).map((k) => forms.map((f) => [k, f.label, ...expectOf(f.kind)]))
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('REST三家: 同CLI類之判定與註記(safeValidateAsync), 永不落定者於timeoutMs內落定', async function() {
         //規格: 帳本R-USERFN-2; README Options only for dispatchApiOpenaiCompat之validate(同dispatch functions)
         let calls = {
-            compat: (v) => dispatchApiOpenaiCompat('abc', { baseURL: svr.url, key: 'sk-ufv-1', model: 'echo', timeoutMs: 1000, validate: v }),
-            responses: (v) => dispatchApiOpenaiResponses('abc', { baseURL: svr.url, key: 'sk-ufv-2', model: 'echo', timeoutMs: 1000, validate: v }),
-            systemone: (v) => dispatchApiTypesafeSystemone('abc', { baseURL: svr.url, key: 'sk-ufv-3', model: 'echo', timeoutMs: 1000, questions: { q1: { type: 'noul', instructions: 'x?' } }, validate: v }),
+            compat: (v, timeoutMs) => dispatchApiOpenaiCompat('abc', { baseURL: svr.url, key: 'sk-ufv-1', model: 'echo', timeoutMs, validate: v }),
+            responses: (v, timeoutMs) => dispatchApiOpenaiResponses('abc', { baseURL: svr.url, key: 'sk-ufv-2', model: 'echo', timeoutMs, validate: v }),
+            systemone: (v, timeoutMs) => dispatchApiTypesafeSystemone('abc', { baseURL: svr.url, key: 'sk-ufv-3', model: 'echo', timeoutMs, questions: { q1: { type: 'noul', instructions: 'x?' } }, validate: v }),
         }
-        let forms = userFnForms(true, false, 2000)
+        let forms = userFnForms(true, false, SLOW_HTTP)
+        let notes = []
         let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let k of Object.keys(calls)) {
-                for (let f of forms) {
-                    let t = await calls[k](f.fn)
-                    rows.push([k, f.label, t.ok, t.errorType, cls(t.stderr)])
-                }
-            }
-            return rows
+            let byKind = await Promise.all(Object.keys(calls).map((k) => mapForms(forms, async (f) => {
+                let t = await calls[k](f.fn, capOf(f, T_HTTP))
+                notes.push(brief(`${k}/${f.label}`, t))
+                return [k, f.label, t.ok, t.errorType, cls(t.stderr)]
+            })))
+            return byKind.flat()
         })
         let rr = []
         for (let k of Object.keys(calls)) {
@@ -103,25 +109,24 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
                 rr.push([k, f.label, ...expectOf(f.kind)])
             }
         }
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('REST截斷且acceptTruncated:true: validate之回傳形態判定同上, 不放行者為incomplete(rejected by validate)', async function() {
         //規格: README acceptTruncated列(有validate交其裁決); 帳本R-USERFN-2
         let calls = {
-            compat: (v) => dispatchApiOpenaiCompat('abc', { baseURL: svr.url, key: 'sk-ufv-4', model: 'trunc-array', timeoutMs: 1000, acceptTruncated: true, validate: v }),
-            responses: (v) => dispatchApiOpenaiResponses('abc', { baseURL: svr.url, key: 'sk-ufv-5', model: 'incomplete-partial', timeoutMs: 1000, acceptTruncated: true, validate: v }),
+            compat: (v, timeoutMs) => dispatchApiOpenaiCompat('abc', { baseURL: svr.url, key: 'sk-ufv-4', model: 'trunc-array', timeoutMs, acceptTruncated: true, validate: v }),
+            responses: (v, timeoutMs) => dispatchApiOpenaiResponses('abc', { baseURL: svr.url, key: 'sk-ufv-5', model: 'incomplete-partial', timeoutMs, acceptTruncated: true, validate: v }),
         }
-        let forms = userFnForms(true, false, 2000)
+        let forms = userFnForms(true, false, SLOW_HTTP)
+        let notes = []
         let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let k of Object.keys(calls)) {
-                for (let f of forms) {
-                    let t = await calls[k](f.fn)
-                    rows.push([k, f.label, t.ok, t.errorType, cls(t.stderr), t.ok ? true : String(t.error).includes('rejected by validate')])
-                }
-            }
-            return rows
+            let byKind = await Promise.all(Object.keys(calls).map((k) => mapForms(forms, async (f) => {
+                let t = await calls[k](f.fn, capOf(f, T_HTTP))
+                notes.push(brief(`${k}/${f.label}`, t))
+                return [k, f.label, t.ok, t.errorType, cls(t.stderr), t.ok ? true : String(t.error).includes('rejected by validate')]
+            })))
+            return byKind.flat()
         })
         let rr = []
         for (let k of Object.keys(calls)) {
@@ -129,29 +134,27 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
                 rr.push([k, f.label, ...expectOf(f.kind, 'incomplete'), true])
             }
         }
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('遞補層: 條目validate不通過(含resolve假、reject、逾時)即整組跳過換下一家', async function() {
         //規格: README失敗分流表之「輸出未過驗證 → 整組跳過」; 帳本R-USERFN-2
-        let forms = userFnForms(true, false, 3000)
-        let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let f of forms) {
-                let t = await dispatchAiFallback('abc', {
-                    providers: [
-                        { id: 'A', kind: 'claude', exe: fakes.claude.exe, timeoutMs: 1500, validate: f.fn },
-                        { id: 'B', kind: 'api-openai-compat', baseURL: svr.url, model: 'echo', keys: ['sk-ufv-6'] },
-                    ],
-                })
-                rows.push([f.label, t.ok, t.providerId, t.tried.map((x) => [x.providerId, x.outcome, x.errorType || null])])
-            }
-            return rows
-        })
+        let forms = userFnForms(true, false, SLOW_CHILD)
+        let notes = []
+        let { value: r, seen } = await captureUnhandled(() => mapForms(forms, async (f) => {
+            let t = await dispatchAiFallback('abc', {
+                providers: [
+                    { id: 'A', kind: 'claude', exe: fakes.claude.exe, timeoutMs: capOf(f, T_CHILD), validate: f.fn },
+                    { id: 'B', kind: 'api-openai-compat', baseURL: svr.url, model: 'echo', keys: ['sk-ufv-6'] },
+                ],
+            })
+            notes.push(brief(f.label, t))
+            return [f.label, t.ok, t.providerId, t.tried.map((x) => [x.providerId, x.outcome, x.errorType || null])]
+        }))
         let rr = forms.map((f) => (f.kind === 'pass'
             ? [f.label, true, 'A', [['A', 'ok', null]]]
             : [f.label, true, 'B', [['A', 'skip-group', 'validation'], ['B', 'ok', null]]]))
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('CLI重試: 前次拋錯、末次回false時, 結果stderr不殘留前次之validate threw註記', async function() {
@@ -174,13 +177,16 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
         assert.strict.deepEqual(r, rr)
     })
 
-    it('預算: 子進程耗時1.5秒且validate永不落定時, 驗證與子進程共用該次嘗試之時限, 整輪不超出budgetMs(容差0.5秒)', async function() {
+    it('預算: 子進程耗時3秒且validate永不落定時, 驗證與子進程共用該次嘗試之時限, 整輪不超出budgetMs(容差2秒)', async function() {
         //規格: README Timeout總覽(每次嘗試≤timeoutMs; budgetMs之剩餘預算壓進每次嘗試之timeoutMs, 整輪≤budgetMs); 帳本R-USERFN-2之「驗證與子進程共用該次嘗試之timeoutMs」
-        let budgetMs = 3000
+        //數值(2026-12-09 負載假紅之同形): 子行程啟動之餘裕為budgetMs − 睡眠 = 10秒(T_CHILD); 驗證若未共用該次時限(另給完整時限), 整輪≥睡眠＋budgetMs=16秒,
+        //  且stderr之等待秒數為13而非≤10, 兩者皆超出下列上界
+        let sleepMs = 3000
+        let budgetMs = sleepMs + T_CHILD
         let t0 = Date.now()
         let t = await dispatchAiFallback('abc', {
             providers: [
-                { id: 'A', kind: 'claude', exe: fakes.claude.exe, extraArgs: ['--fake-sleep=1500'], validate: () => new Promise(() => {}) },
+                { id: 'A', kind: 'claude', exe: fakes.claude.exe, extraArgs: [`--fake-sleep=${sleepMs}`], validate: () => new Promise(() => {}) },
                 { id: 'B', kind: 'claude', exe: fakes.claude.exe },
             ],
             budgetMs,
@@ -188,10 +194,11 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
         })
         let ms = Date.now() - t0
         let a = t.tried[0] || {}
+        let waitS = Number((/^validate timed out: did not settle within ([\d.]+)s/.exec(String(a.stderr)) || [])[1]) //驗證實際獲得之等待秒數(該次嘗試之剩餘時間)
         //驗證等待逾時發生在被預算封頂之嘗試(條目逾時預設300000遠大於預算)→ budget-cut、最終budget(2026-11-11 da402 DA-1, 帳本R-COOL-1; 修前為skip-group)
-        let r = [a.providerId, a.outcome, a.errorType, String(a.stderr).indexOf('validate timed out: ') === 0, ms <= budgetMs + 500, t.errorType]
+        let r = [a.providerId, a.outcome, a.errorType, waitS > 0 && waitS <= (budgetMs - sleepMs) / 1000, ms <= budgetMs + 2000, t.errorType]
         let rr = ['A', 'budget-cut', 'validation', true, true, 'budget']
-        assert.strict.deepEqual(r, rr)
+        assert.strict.deepEqual(r, rr, `ms=${ms} waitS=${waitS} ${brief('budget', t)}`)
     })
 
     it('CLI四家之env: 有狀態getter(第2次讀取才拋錯)只讀一次而照常執行; 已撤銷之Proxy以params回報, 皆不reject', async function() {
@@ -268,11 +275,26 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
             let script = (fp) => `require('fs').appendFileSync(${JSON.stringify(fp)}, Date.now() + '\\n'); process.stdout.write('out-' + 'x'.repeat(600)); process.stderr.write('err-' + 'y'.repeat(600))`
             let run = async (label, fn, validate) => {
                 let fp = path.join(fd, `${label}.txt`)
-                let r = await fn(process.execPath, ['-e', script(fp)], { maxRetries: 2, retryDelayMs: 400, timeoutMs: 20000, validate })
+                //waits, 執行期間交給計時器之全部毫秒(不限呼叫者; 只排除逾時類之長計時器與0～49毫秒之讓出): 直接核對兩者之重試間隔恰為公式值且沒有另加之等待, 不以牆鐘時間差推論(子進程啟動耗時於負載下抖動數百毫秒以上)
+                let waits = []
+                let realSetTimeout = globalThis.setTimeout
+                globalThis.setTimeout = (cb, ms, ...rest) => {
+                    if (ms >= 50 && ms < T_NO_TIMEOUT / 2) {
+                        waits.push(ms)
+                    }
+                    return realSetTimeout(cb, ms, ...rest)
+                }
+                let r = null
+                try {
+                    r = await fn(process.execPath, ['-e', script(fp)], { maxRetries: 2, retryDelayMs: 400, timeoutMs: T_NO_TIMEOUT, validate })
+                }
+                finally {
+                    globalThis.setTimeout = realSetTimeout
+                }
                 let ts = fs.readFileSync(fp, 'utf8').trim().split('\n').map(Number)
                 let gaps = ts.slice(1).map((t, i) => t - ts[i])
                 let shape = { keys: Object.keys(r).filter((k) => k !== 'errorType').sort(), ok: r.ok, stdout: r.stdout, stderr: r.stderr, code: r.code, error: r.error, attempts: r.attempts, pid: typeof r.pid, durationMs: typeof r.durationMs }
-                return { shape, gaps }
+                return { shape, gaps, waits }
             }
             let vThrow = () => {
                 throw new Error('pin-boom')
@@ -284,11 +306,11 @@ describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', funct
             let o2 = await run('o-false', runExecCli, vFalse)
             //形狀: 本層與wsemi逐欄相同(本層另補errorType, 不在比對之列)
             assert.strict.deepEqual([o1.shape, o2.shape], [w1.shape, w2.shape])
-            //重試間隔: 兩者逐次相差<400ms(子進程啟動耗時之雜訊), 且皆不短於公式值min(400×已嘗試次數, 15000)
+            //重試間隔: 兩者執行期間之等待計時器皆恰為公式值min(400×已嘗試次數, 15000)兩筆(即彼此一致、無另加之等待), 實際間隔亦不短於它(只斷言下界, 負載只使間隔變長)
             let near = [w1, o1, w2, o2].map((x) => x.gaps.length)
-            let diff = [[w1, o1], [w2, o2]].map(([w, o]) => w.gaps.every((g, i) => Math.abs(g - o.gaps[i]) < 400))
+            let asked = [w1, o1, w2, o2].map((x) => x.waits)
             let floor = [w1, o1, w2, o2].map((x) => x.gaps.every((g, i) => g >= Math.min(400 * (i + 1), 15000)))
-            assert.strict.deepEqual([near, diff, floor], [[2, 2, 2, 2], [true, true], [true, true, true, true]])
+            assert.strict.deepEqual([near, asked, floor], [[2, 2, 2, 2], [0, 1, 2, 3].map(() => [400, 800]), [true, true, true, true]], `gaps=${JSON.stringify([w1, o1, w2, o2].map((x) => x.gaps))}`)
         }
         finally {
             fs.rmSync(fd, { recursive: true, force: true })

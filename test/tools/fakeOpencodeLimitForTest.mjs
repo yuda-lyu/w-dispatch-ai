@@ -17,7 +17,7 @@
 //   go-limit-keyed 訂閱到頂依金鑰而異: 注入之OPENCODE_AUTH_CONTENT含`--fake-limited-key=<子字串>`者同go-limit(不結束), 否則於stdout印「完成」並以0結束(多把金鑰換鑰之測試用);
 //               注入之金鑰含`--fake-bad-key=<子字串>`者則印`Error: boom`並以1結束(一般失敗, 無錯誤列);
 //               `--fake-go-text=<名>`可改字樣: weekly(預設)、monthly(`(monthly, resets in 17d 6h)`)、bare(無括號)
-//   go-limit-orphan 終止失敗之情形: 注入之金鑰含`--fake-limited-key=<子字串>`者, 根行程於100毫秒後自行結束, 由detached之孫行程於600毫秒後才印出到頂列(繼承stdio, 存活15秒)——
+//   go-limit-orphan 終止失敗之情形: 注入之金鑰含`--fake-limited-key=<子字串>`者, 根行程於100毫秒後自行結束, 由detached之孫行程確認根行程已消失後才印出到頂列(繼承stdio, 存活15秒)——
 //               到頂列判中時根行程之pid已不存在, 轉接器之樹狀終止無從生效而等到execCli之逾時(error以TIMEOUT開頭、errorType仍為quota); 其餘金鑰於stdout印「完成」並以0結束
 //   other       印主要請求之一般上游錯誤列([overloaded])後印`Error: boom`並以1結束
 //   locked      立即印`database is locked`並以1結束(暫時性錯誤; 無錯誤列)
@@ -240,13 +240,14 @@ else if (scenario === 'go-limit-keyed') {
 }
 else if (scenario === 'go-limit-orphan') {
     //終止失敗之情形(對應樹狀終止失敗而等到逾時): 注入之金鑰含--fake-limited-key之子字串者, 根行程先自行結束(其pid已不存在, taskkill失敗),
-    //由detached之孫行程(繼承stdio, 令管線不關閉)於600毫秒後才印出到頂列、其後存活15秒; 其餘金鑰成功。到頂列判中時根行程已消失 ⇒ 轉接器之終止無從生效, 只能等execCli之逾時
+    //由detached之孫行程(繼承stdio, 令管線不關閉)確認根行程已消失後才印出到頂列、其後存活15秒(以根行程之pid是否存在同步, 不以固定延遲賭兩行程之先後);
+    //其餘金鑰成功。到頂列判中時根行程已消失 ⇒ 轉接器之終止無從生效, 只能等execCli之逾時
     let limitedKey = pick(/^--fake-limited-key=(.*)$/)
     let auth = process.env.OPENCODE_AUTH_CONTENT || ''
     if (limitedKey && auth.includes(limitedKey)) {
         let lines = line({ p: 'opencode-go', m: 'deepseek-v4.1-flash', small: 'true', agent: 'title', e: GO_LIMIT_TITLE }) + line({ p: 'opencode-go', m: 'deepseek-v4.1-flash', small: 'false', agent: 'build', e: GO_LIMIT })
-        let prog = 'setTimeout(() => { if (process.argv[1] === "print") { process.stderr.write(process.argv[2]) } }, 600); setTimeout(() => {}, 15000)'
-        spawn(process.execPath, ['-e', prog, 'print', printLogs ? lines : ''], { stdio: 'inherit', windowsHide: true, detached: true })
+        let prog = 'let t = setInterval(() => { try { process.kill(Number(process.argv[3]), 0) } catch { clearInterval(t); if (process.argv[1] === "print") { process.stderr.write(process.argv[2]) } } }, 50); setTimeout(() => process.exit(0), 15000)'
+        spawn(process.execPath, ['-e', prog, 'print', printLogs ? lines : '', String(process.pid)], { stdio: 'inherit', windowsHide: true, detached: true })
         try {
             gc.kill()
         }

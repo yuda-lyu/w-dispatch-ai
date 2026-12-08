@@ -12,8 +12,16 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_NO_TIMEOUT, T_CHILD, mapForms, brief } from './tools/loadMarginForTest.mjs'
 
 netGuard()
+
+
+//SLOW_CHILD, 'slow-true'形態之resolve延遲: 須晚於該案之驗證時限T_CHILD
+let SLOW_CHILD = T_CHILD + 2000
+
+//capOf, 該形態之時限: 預期為驗證逾時者取T_CHILD(子行程須在其內完成), 其餘預期不逾時
+let capOf = (f) => (f.kind === 'timeout' ? T_CHILD : T_NO_TIMEOUT)
 
 
 describe('工作流層與遞補層之注入函數(回傳形態)', function() {
@@ -39,30 +47,31 @@ describe('工作流層與遞補層之注入函數(回傳形態)', function() {
     })
 
     //假CLI之stdout為JSON回聲(含args/stdin), 故預設parse可解析出物件
-    let providers = () => ({
-        A: { kind: 'claude', exe: fake.exe, timeoutMs: 1500 },
-        B: { kind: 'claude', exe: fake.exe, timeoutMs: 1500 },
+    //條目之timeoutMs預設不逾時(T_NO_TIMEOUT): 子行程之啟動於負載下可超過秒級, 時限不是受測物者不得偏短(2026-12-09)
+    let providers = (a = T_NO_TIMEOUT, b = a) => ({
+        A: { kind: 'claude', exe: fake.exe, timeoutMs: a },
+        B: { kind: 'claude', exe: fake.exe, timeoutMs: b },
     })
+
+    //遞補歷程一筆之標記: 驗證函數拋錯／驗證等待逾時由stderr前綴辨認, 其餘取outcome
+    let mark = (x) => {
+        let s = String(x.stderr || '')
+        return s.indexOf('validate threw: ') === 0 ? 'threw' : s.indexOf('validate timed out: ') === 0 ? 'timeout' : x.outcome
+    }
 
     it('callAi之check: 回傳Promise者以resolve值判定(須為true), 拋錯/reject視同驗證失敗且遞補歷程stderr帶validate threw、逾時帶validate timed out', async function() {
         //規格: 帳本R-USERFN-2——工作流之check經轉接器之validate判定, 拋錯不在工作流層吞掉; README dispatchAiWkf段(非法回覆視為該家失敗而自動遞補)
-        let forms = userFnForms(true, false, 3000)
-        let mark = (x) => {
-            let s = String(x.stderr || '')
-            return s.indexOf('validate threw: ') === 0 ? 'threw' : s.indexOf('validate timed out: ') === 0 ? 'timeout' : x.outcome
-        }
-        let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let f of forms) {
-                let t = await callAiWithFallback('abc', { providers: providers(), spec: { use: 'A', fallback: ['B'] }, promptPrefix: '', check: f.fn })
-                rows.push([f.label, t.ok, t.errorType, t.tried.map(mark)])
-            }
-            return rows
-        })
+        let forms = userFnForms(true, false, SLOW_CHILD)
+        let notes = []
+        let { value: r, seen } = await captureUnhandled(() => mapForms(forms, async (f) => {
+            let t = await callAiWithFallback('abc', { providers: providers(capOf(f)), spec: { use: 'A', fallback: ['B'] }, promptPrefix: '', check: f.fn })
+            notes.push(brief(f.label, t))
+            return [f.label, t.ok, t.errorType, t.tried.map(mark)]
+        }))
         let rr = forms.map((f) => (f.kind === 'pass'
             ? [f.label, true, undefined, ['ok']]
             : [f.label, false, 'validation', f.kind === 'fail' ? ['skip-group', 'skip-group'] : [f.kind, f.kind]]))
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('callAi之條目validate鍵存在但值無效(undefined、null、空字串)時不得繞過工作流之parse＋check, 不過即換下一家', async function() {
@@ -87,39 +96,39 @@ describe('工作流層與遞補層之注入函數(回傳形態)', function() {
 
     it('callAi之parse: 回傳Promise者以resolve值為成果(json為物件而非Promise), null/拋錯/逾時視同驗證失敗', async function() {
         //規格: README callAi之parse((stdout)=>Object|null); 帳本R-USERFN-2之「成果取驗證時之解析結果」
-        let forms = userFnForms({ a: 1 }, null, 3000)
-        let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let f of forms) {
-                let t = await callAiWithFallback('abc', { providers: providers(), spec: { use: 'A' }, promptPrefix: '', parse: f.fn })
-                rows.push([f.label, t.ok, t.ok ? t.json : t.errorType])
-            }
-            return rows
-        })
+        let forms = userFnForms({ a: 1 }, null, SLOW_CHILD)
+        let notes = []
+        let { value: r, seen } = await captureUnhandled(() => mapForms(forms, async (f) => {
+            let t = await callAiWithFallback('abc', { providers: providers(capOf(f)), spec: { use: 'A' }, promptPrefix: '', parse: f.fn })
+            notes.push(brief(f.label, t))
+            return [f.label, t.ok, t.ok ? t.json : t.errorType]
+        }))
         let rr = forms.map((f) => [f.label, f.kind === 'pass', f.kind === 'pass' ? { a: 1 } : 'validation'])
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('callAi之呼叫層validate與條目validate皆與工作流驗證取交集(不再被靜默忽略); 條目者不過換下一家', async function() {
         //規格: README行為變更紀錄1.0.37第4條(條目validate與工作流validate取交集), 延伸至呼叫層validate(帳本R-USERFN-2)
-        let forms = userFnForms(true, false, 3000)
-        let { value: r, seen } = await captureUnhandled(async () => {
-            let rows = []
-            for (let f of forms) {
-                let top = await callAiWithFallback('abc', { providers: providers(), spec: { use: 'A', fallback: ['B'] }, promptPrefix: '', validate: f.fn })
-                let ps = providers()
-                ps.A.validate = f.fn
-                let ent = await callAiWithFallback('abc', { providers: ps, spec: { use: 'A', fallback: ['B'] }, promptPrefix: '' })
-                rows.push([f.label, top.ok, ent.ok, ent.providerId])
-            }
-            return rows
+        let forms = userFnForms(true, false, SLOW_CHILD)
+        let notes = []
+        let { value: r, seen } = await captureUnhandled(() => mapForms(forms, async (f) => {
+            let top = await callAiWithFallback('abc', { providers: providers(capOf(f)), spec: { use: 'A', fallback: ['B'] }, promptPrefix: '', validate: f.fn })
+            let ps = providers(capOf(f), T_NO_TIMEOUT) //條目validate只掛A; 預期由B成交, B不得受短時限
+            ps.A.validate = f.fn
+            let ent = await callAiWithFallback('abc', { providers: ps, spec: { use: 'A', fallback: ['B'] }, promptPrefix: '' })
+            notes.push(brief(`${f.label}/top`, top), brief(`${f.label}/ent`, ent))
+            return [f.label, top.ok, mark(top.tried[0]), ent.ok, ent.providerId, mark(ent.tried[0])] //A之歷程須確為驗證之結局(A若在驗證前即CLI逾時, 標記不符)
+        }))
+        let rr = forms.map((f) => {
+            let a = f.kind === 'pass' ? 'ok' : f.kind === 'fail' ? 'skip-group' : f.kind
+            return [f.label, f.kind === 'pass', a, true, f.kind === 'pass' ? 'A' : 'B', a]
         })
-        let rr = forms.map((f) => [f.label, f.kind === 'pass', true, f.kind === 'pass' ? 'A' : 'B'])
-        assert.strict.deepEqual([r, seen], [rr, []])
+        assert.strict.deepEqual([r, seen], [rr, []], notes.join('\n'))
     })
 
     it('runRolePipeline之階段prompt與runFanout之整合prompt: 可為async, 拋錯/reject/逾時以該段失敗回報並保留成果, 不reject', async function() {
         //規格: README行為變更紀錄1.0.48第21條(prompt函式拋錯改回失敗結果); 帳本R-USERFN-1之prompt以該段timeoutMs為上限
+        //callOpt.timeoutMs(1500)只約束prompt函式之等待(受測); 子行程之嘗試用條目之timeoutMs(providers()之T_NO_TIMEOUT, 條目優先於共用值)
         let forms = userFnForms('hi', '', 3000)
         let { value: r, seen } = await captureUnhandled(async () => {
             let rows = []

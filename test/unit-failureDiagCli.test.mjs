@@ -14,6 +14,7 @@ import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -146,9 +147,10 @@ describe('CLI失敗診斷: 非零離開碼帶回stderr尾段、errorDetail、遮
             })
 
             it('逾時: error＝TIMEOUT after Ns: <stderr尾段>, 仍以TIMEOUT開頭, errorType timeout (必要測試2)', async function() {
-                let r = await callers[kind]({ timeoutMs: 1500, extraArgs: spec({ hang: true, stderr: `${'.'.repeat(50)}\nwaiting for upstream response ${FAKE_KEY}` }) })
-                assert.strict.deepEqual([r.ok, r.errorType], [false, 'timeout'])
-                assert.strict.deepEqual(r.error.indexOf('TIMEOUT after 1.5s'), 0, r.error)
+                //timeoutMs取T_CHILD: 逾時前假CLI須已啟動並寫出stderr(其尾段入error)
+                let r = await callers[kind]({ timeoutMs: T_CHILD, extraArgs: spec({ hang: true, stderr: `${'.'.repeat(50)}\nwaiting for upstream response ${FAKE_KEY}` }) })
+                assert.strict.deepEqual([r.ok, r.errorType], [false, 'timeout'], r.error)
+                assert.strict.deepEqual(r.error.indexOf(`TIMEOUT after ${T_CHILD / 1000}s`), 0, r.error)
                 assert.strict.deepEqual(r.error.includes('waiting for upstream response'), true, r.error)
                 assert.strict.deepEqual(r.errorDetail.stderrTail.includes('waiting for upstream response'), true)
                 assert.strict.deepEqual(JSON.stringify([r.error, r.errorDetail]).includes('FAKEKEY1234567890abcdef'), false)

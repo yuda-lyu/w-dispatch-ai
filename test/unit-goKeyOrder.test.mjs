@@ -545,14 +545,23 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
             assert.strict.deepEqual(events.filter((e) => e.type === 'key-order').map((e) => e.order), [[{ keyIndex: 0, resetsAt: null }, { keyIndex: 1, resetsAt: null }]])
         })
 
-        it('有budgetMs時排序之查詢受預算約束且為首次嘗試留預算: 一把用量讀者懸置不致拖到讀者自身之逾時(7秒), 亦不餓死另一把健康之金鑰(排序等候上限為剩餘扣最低嘗試之盈餘之半; 外審da977#2)', async function() {
-            let { qg } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: () => new Promise(() => {}) })
+        it('有budgetMs時排序之查詢受預算約束且為首次嘗試留預算: 一把用量讀者懸置不致拖到讀者自身之逾時, 亦不餓死另一把健康之金鑰(排序等候上限為剩餘扣最低嘗試之盈餘之半; 外審da977#2)', async function() {
+            //讀者逾時58000(閘門之等候為其加2000, 即60秒); 預算20000、最低嘗試10000: 排序等候上限(20000 − 10000)/2 = 5000毫秒, 其後假CLI之一次嘗試可用約15000毫秒
+            let { qg } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: () => new Promise(() => {}) }, { timeoutMs: 58000 })
             let events = []
             let t0 = Date.now()
-            //預算6000、最低嘗試2000: 排序等候上限(6000 − 2000)/2 = 2000毫秒, 其後仍剩約4000毫秒(平行全套之負載下, 假CLI之一次嘗試遠小於此; 預算過小會被判budget-cut而誤紅)
-            let r = await dispatchAiFallback('abc', { providers: [goEntry()], quotaGate: qg, budgetMs: 6000, minAttemptMs: 2000, onEvent: (e) => events.push(e) })
-            assert.strict.deepEqual([r.ok, r.keyIndex, r.tried.map((t) => [t.keyIndex, t.outcome])], [true, 0, [[0, 'ok']]]) //懸置之那把(查不到重置時刻)排後, 健康之第1把照樣被試而成交; 修前版: 排序等滿預算後回budget而零嘗試
-            assert.strict.deepEqual(Date.now() - t0 < 5500, true) //未拖到讀者自身之逾時(7秒)亦未用盡預算(6秒)
+            let dtOrder = null //排序階段結束(發key-order)之時點: 其前只有同進程之查詢與計時器, 不含子行程
+            let onEvent = (e) => {
+                if (e.type === 'key-order') {
+                    dtOrder = Date.now() - t0
+                }
+                events.push(e)
+            }
+            let r = await dispatchAiFallback('abc', { providers: [goEntry()], quotaGate: qg, budgetMs: 20000, minAttemptMs: 10000, onEvent })
+            assert.strict.deepEqual([r.ok, r.keyIndex, r.tried.map((t) => [t.keyIndex, t.outcome])], [true, 0, [[0, 'ok']]], `error=${r.error}`) //懸置之那把(查不到重置時刻)排後, 健康之第1把照樣被試而成交; 修前版: 排序等滿預算後回budget而零嘗試
+            assert.strict.deepEqual(dtOrder !== null && dtOrder < 7500, true, `dtOrder=${dtOrder}`) //排序只等了盈餘之半(5000毫秒, 餘裕2500); 多等4000毫秒或用盡盈餘者即超出
+            let dt = Date.now() - t0
+            assert.strict.deepEqual(dt < 18000, true, `dt=${dt}`) //未拖到讀者自身之逾時(60秒)亦未用盡預算(20秒)
             assert.strict.deepEqual(events.filter((e) => e.type === 'key-order').map((e) => e.order), [[{ keyIndex: 0, resetsAt: T_FAR }, { keyIndex: 1, resetsAt: null }]])
         })
 

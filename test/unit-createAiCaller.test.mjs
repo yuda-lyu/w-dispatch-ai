@@ -572,8 +572,8 @@ describe('createAiCaller', function() {
             assert.strict.deepEqual([r.ok, r.attempts, r.tried, r.error], [false, 0, [], '無可用的 AI 供應商'])
         })
 
-        // 建議檔§2-2（整合）: 兩個會逾時之替身條目, 建構60000、逐次1000、minAttemptMs 500
-        it('整合: 兩家皆會逾時之條目，建構budgetMs 60000、逐次1000、minAttemptMs 500 → 第一家以約1秒逾時後預算用盡，第二家不被嘗試', async function() {
+        // 建議檔§2-2（整合）: 兩個會逾時之替身條目, 建構60000、逐次3000、minAttemptMs 500(嘗試前之處理可用約2500毫秒, 超過即判budget-out)
+        it('整合: 兩家皆會逾時之條目，建構budgetMs 60000、逐次3000、minAttemptMs 500 → 第一家以約3秒逾時後預算用盡，第二家不被嘗試', async function() {
             let ev = []
             let c = createAiCaller({
                 extraProviders: [ent('t:ib1', 'slow'), ent('t:ib2', 'slow')],
@@ -584,12 +584,12 @@ describe('createAiCaller', function() {
                 onEvent: (e) => ev.push(e),
             })
             let t0 = Date.now()
-            let r = await c.callAI('go', { budgetMs: 1000 })
+            let r = await c.callAI('go', { budgetMs: 3000 })
             let elapsed = Date.now() - t0
 
             //未依逐次值收緊時: 建構60000、條目預設逾時遠大於10秒，第一家於10秒後回'too late'而ok為true
             assert.strict.deepEqual([r.ok, r.errorType, r.error], [false, 'budget', 'budget exhausted'])
-            //第一家被逐次預算封頂(條目逾時遠大於1000、差額≥minAttemptMs、整鏈已用盡) → budget-cut即回(2026-11-11 da402 DA-1, 帳本R-COOL-1; 修前為skip-group後budget-out)
+            //第一家被逐次預算封頂(條目逾時遠大於3000、差額≥minAttemptMs、整鏈已用盡) → budget-cut即回(2026-11-11 da402 DA-1, 帳本R-COOL-1; 修前為skip-group後budget-out)
             assert.strict.deepEqual(r.tried.map((t) => [t.providerId, t.outcome, t.errorType]), [['t:ib1', 'budget-cut', 'timeout']])
             assert.strict.deepEqual(ev.filter((e) => e.type === 'try').map((e) => e.providerId), ['t:ib1']) //只嘗試一家
             assert.strict.deepEqual([reqOfKey('t:ib1').length, reqOfKey('t:ib2').length], [1, 0]) //替身端點亦只見第一家之請求

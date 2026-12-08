@@ -18,6 +18,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import { revoked, captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_HTTP } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -91,7 +92,7 @@ describe('呼叫端注入之函數與物件(外審補格)', function() {
         let count = 0
         let releaseFirst = null
         let r = await callAiWithFallback('p', {
-            providers: { A: { kind: 'api-openai-compat', ...base, timeoutMs: 150 }, B: { kind: 'api-openai-compat', ...base } },
+            providers: { A: { kind: 'api-openai-compat', ...base, timeoutMs: T_HTTP }, B: { kind: 'api-openai-compat', ...base } }, //A之HTTP須先回應(parse才被呼叫並懸置)再逾時
             spec: { use: 'A', fallback: ['B'] },
             promptPrefix: '',
             parse: () => {
@@ -505,15 +506,16 @@ describe('呼叫端注入之函數與物件(外審補格)', function() {
         assert.strict.deepEqual(rows, rr)
     })
 
-    it('時限: REST之validate與HTTP共用該次嘗試之timeoutMs(HTTP 0.8秒＋永不落定之validate, 嘗試於timeoutMs內落定而非timeoutMs+0.8秒)', async function() {
+    it('時限: REST之validate與HTTP共用該次嘗試之timeoutMs(HTTP 3秒＋永不落定之validate, 嘗試於timeoutMs內落定而非timeoutMs+3秒)', async function() {
         //規格: 帳本R-USERFN-2「REST為timeoutMs − (now − callOnce之t0)」(Q2); README validate列「共用該次嘗試之timeoutMs」; 外審opus F10
-        let slow = await slowCompatServer(800)
+        //timeoutMs 8000: HTTP(延遲3000)之外餘5000容納負載; 上限10500小於「各自計時」之11000
+        let slow = await slowCompatServer(3000)
         try {
             let t0 = Date.now()
-            let t = await dispatchApiOpenaiCompat('abc', { baseURL: slow.url, model: 'm', timeoutMs: 1500, validate: () => new Promise(() => {}) })
+            let t = await dispatchApiOpenaiCompat('abc', { baseURL: slow.url, model: 'm', timeoutMs: 8000, validate: () => new Promise(() => {}) })
             let ms = Date.now() - t0
-            let r = [t.ok, t.errorType, String(t.stderr).indexOf('validate timed out: ') === 0, ms < 1500 + 400, ms >= 1400]
-            assert.strict.deepEqual(r, [false, 'validation', true, true, true])
+            let r = [t.ok, t.errorType, String(t.stderr).indexOf('validate timed out: ') === 0, ms < 10500, ms >= 7900]
+            assert.strict.deepEqual(r, [false, 'validation', true, true, true], `ms=${ms} error=${t.error} stderr=${t.stderr}`)
         }
         finally {
             await slow.close()

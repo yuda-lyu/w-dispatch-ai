@@ -4,6 +4,7 @@ import dispatchAi from '../src/dispatchAi.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_HTTP } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -525,9 +526,9 @@ describe('dispatchApiAnthropic', function() {
 
     it('validate永不落定: 與該次嘗試共用timeoutMs(剩餘時間), 逾時以validation失敗落定且註記validate timed out', async function() {
         let t0 = Date.now()
-        let t = await call('ok', { timeoutMs: 400, validate: () => new Promise(() => {}) })
+        let t = await call('ok', { timeoutMs: T_HTTP, validate: () => new Promise(() => {}) }) //時限須先容納HTTP回應(其後才是驗證等待)
         let ms = Date.now() - t0
-        assert.strict.deepEqual([t.ok, t.errorType, t.stderr.indexOf('validate timed out') === 0, ms < 3000], [false, 'validation', true, true])
+        assert.strict.deepEqual([t.ok, t.errorType, t.stderr.indexOf('validate timed out') === 0, ms < 15000], [false, 'validation', true, true], `ms=${ms} error=${t.error}`)
     })
 
     it('經dispatchAiFallback啟用冷卻: 429之條目於下一次呼叫被降至鏈尾(請求順序可觀察), 另一條目照常成功', async function() {

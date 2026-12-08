@@ -6,6 +6,7 @@ import dispatchClaude from '../src/dispatchClaude.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -95,13 +96,31 @@ process.stdin.on('end', () => {
     }
     //--fake-stream: 多列輸出、結尾無換行、各塊間隔250ms, 測串流回調以列為單位、跨塊遮蔽、結尾補送與兩個遮罩家族之差異
     //(stdout只遮key本身; stderr另遮sk-ant-樣式與內建憑證樣式〔網址帳密、鍵值對、Bearer〕); 不呼叫process.exit, 令輸出自然排空
+    //--fake-gate=<檔>: 第二塊改為等該檔出現(由父端收到第一塊時建立; 20秒仍未出現即以離開碼9結束), 不以固定間隔賭父端已讀走第一塊
     if (opt('fake-stream') && key) {
         process.stdout.write('first ' + key.slice(0, 11))
         process.stderr.write('warn https://u1:pw12')
-        setTimeout(() => {
+        let rest = () => {
             process.stdout.write(key.slice(11) + ' password=demo ' + other + '\\nsecond https://u1:pw1234@db/a\\nlast-no-newline ' + key)
             process.stderr.write('34@db/a token=abc123 Bearer abc.def ' + other + '\\ntail-no-nl password=zzz ' + key.slice(0, 9))
-        }, 250)
+        }
+        let gate = opt('fake-gate')
+        if (!gate) {
+            setTimeout(rest, 250)
+            return
+        }
+        let n = 0
+        let t = setInterval(() => {
+            if (fs.existsSync(gate)) {
+                clearInterval(t)
+                rest()
+            }
+            else if (++n > 1000) {
+                clearInterval(t)
+                process.stderr.write('fake: gate file not seen') //握手未成立即以失敗結束, 不照常寫第二塊
+                process.exit(9)
+            }
+        }, 20)
         return
     }
     //--fake-hang: 輸出無換行之一段後卡住(等被逾時終止), 測子進程被終止時串流回調仍補送結尾無換行之一段(已遮蔽)
@@ -437,7 +456,7 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
         let errChunks = []
         let { r } = await withEnv(cleanParent(), () => run({
             key: KEY,
-            timeoutMs: 2000,
+            timeoutMs: T_CHILD, //逾時前假CLI須已啟動並寫出兩段
             onStdout: (c) => outChunks.push(c),
             onStderr: (c) => errChunks.push(c),
         }, ['--fake-hang=1']))
@@ -563,7 +582,14 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
         parent.ANTHROPIC_API_KEY = 'abcde'
         let c1 = []
         let c0 = []
-        let { r } = await withEnv(parent, () => run({ onStdout: (c) => c1.push(String(c)) }, ['--fake-leak=out', '--fake-stream=1']))
+        //假CLI之第二塊等本端收到第一塊後建立之gate檔才寫出(事件同步)
+        let gate = path.join(fake.fd, 'gate-r09-short')
+        fs.rmSync(gate, { force: true })
+        let onFirst = (c) => {
+            c1.push(String(c))
+            fs.writeFileSync(gate, '1')
+        }
+        let { r } = await withEnv(parent, () => run({ onStdout: onFirst }, ['--fake-leak=out', '--fake-stream=1', `--fake-gate=${gate}`]))
         let { r: r0 } = await withEnv(cleanParent(), () => run({ onStdout: (c) => c0.push(String(c)) }, ['--fake-leak=out']))
         assert.strict.deepEqual(
             [r.ok, c1[0], c1.join('') === r.stdout, r0.ok, r0.stdout, c0.join('')],

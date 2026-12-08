@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -32,7 +33,9 @@ process.stdin.on('data', (c) => chunks.push(c))
 process.stdin.on('end', () => {
     let rp = opt('fake-report')
     if (rp) {
-        fs.writeFileSync(rp, JSON.stringify({ args, env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY === undefined ? null : process.env.ANTHROPIC_API_KEY, FAKE_ENV: process.env.FAKE_ENV === undefined ? null : process.env.FAKE_ENV } }), 'utf8')
+        //先寫暫名再改名: 子行程可能於寫入途中被逾時終止(逾時案), 父行程只會看到完整的報告或沒有報告, 不會讀到空檔
+        fs.writeFileSync(rp + '.tmp', JSON.stringify({ args, env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY === undefined ? null : process.env.ANTHROPIC_API_KEY, FAKE_ENV: process.env.FAKE_ENV === undefined ? null : process.env.FAKE_ENV } }), 'utf8')
+        fs.renameSync(rp + '.tmp', rp)
     }
     let seq = opt('fake-seq')
     if (seq !== null) {
@@ -265,9 +268,10 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
         }
 
         it('逾時 → network，不呼叫fetch', async function() {
+            //應逾時: 400ms遠短於子行程之睡眠5000ms; 負載只使子行程更慢(可能尚未寫出報告即被終止, 故本案不使用rep; run()仍會讀已改名完成之報告)
             let f = mkFetch(REST_OK)
             let { r } = await run({ key: KEY, fetch: f, timeoutMs: 400 }, ['--fake-sleep=5000'])
-            assert.strict.deepEqual([r.errorType, r.failureKind, f.calls.length], ['timeout', 'network', 0])
+            assert.strict.deepEqual([r.errorType, r.failureKind, f.calls.length], ['timeout', 'network', 0], `durationMs=${r.durationMs} error=${r.error} stderr=${String(r.stderr).slice(0, 200)}`)
         })
 
         it('子進程未能啟動(spawn)→ other，不呼叫fetch', async function() {
@@ -389,7 +393,7 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
         })
 
         //外審#8: 交叉確認與CLI共用同一次嘗試之期限，不得重新取得完整timeout
-        it('交叉確認只用剩餘時間: timeoutMs 3000、CLI耗約1.5秒後稱沒額度、REST永不回應 → 整體約3秒內回傳(而非1.5+3秒)，restKind為network', async function() {
+        it('交叉確認只用剩餘時間: timeoutMs 13000、CLI耗約3秒後稱沒額度、REST永不回應 → 整體約13秒回傳(而非3+13秒)，restKind為network', async function() {
             let hang = async (url, init) => new Promise((resolve, reject) => {
                 init.signal.addEventListener('abort', () => {
                     let e = new Error('aborted')
@@ -397,10 +401,29 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
                     reject(e)
                 })
             })
+            //數值(負載假紅之同形): 子行程啟動之餘裕為timeoutMs − 睡眠 = T_CHILD(10秒); 若交叉確認重新取得完整timeout, 整體≥3＋13=16秒而超出上界15秒
+            let sleepMs = 3000
+            let timeoutMs = sleepMs + T_CHILD
+            //left: 交叉確認之REST請求交給計時器之毫秒(probeAnthropicKeys之中止計時器); CLI至少耗去sleepMs, 故剩餘時間不得大於timeoutMs − sleepMs(與機器快慢無關)
+            let left = []
+            let realSetTimeout = globalThis.setTimeout
+            globalThis.setTimeout = (cb, ms, ...rest) => {
+                if (/[\\/]src[\\/]probeAnthropicKeys\.mjs/.test(String(new Error('at').stack))) {
+                    left.push(ms)
+                }
+                return realSetTimeout(cb, ms, ...rest)
+            }
             let t0 = Date.now()
-            let { r } = await run({ key: KEY, fetch: hang, timeoutMs: 3000 }, [`--fake-out=${CREDIT}`, '--fake-sleep=1500', '--fake-exit=1'])
+            let r = null
+            try {
+                r = (await run({ key: KEY, fetch: hang, timeoutMs }, [`--fake-out=${CREDIT}`, `--fake-sleep=${sleepMs}`, '--fake-exit=1'])).r
+            }
+            finally {
+                globalThis.setTimeout = realSetTimeout
+            }
             let ms = Date.now() - t0
-            assert.strict.deepEqual([r.failureKind, r.crossCheck.restKind, ms < 3900, r.durationMs >= 1500 && r.durationMs < 3600], ['other', 'network', true, true])
+            assert.strict.deepEqual([left.length, left.every((x) => x <= timeoutMs - sleepMs)], [1, true], `left=${JSON.stringify(left)}`)
+            assert.strict.deepEqual([r.failureKind, r.crossCheck.restKind, ms < timeoutMs + 2000, r.durationMs >= sleepMs && r.durationMs < timeoutMs + 1500], ['other', 'network', true, true], `ms=${ms} durationMs=${r.durationMs} error=${r.error} stderr=${String(r.stderr).slice(0, 200)}`)
         })
 
         it('交叉確認之耗時併入durationMs', async function() {

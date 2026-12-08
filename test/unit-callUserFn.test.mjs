@@ -16,7 +16,7 @@ describe('callUserFn', function() {
                 let t0 = Date.now()
                 let v = await awaitUserFn(() => f.fn(), 150)
                 let ms = Date.now() - t0
-                rows.push([f.label, v.state, v.state === 'value' ? v.value : null, typeof v.msg, v.state === 'timeout' ? (ms >= 140 && ms < 1000) : true])
+                rows.push([f.label, v.state, v.state === 'value' ? v.value : null, typeof v.msg, v.state === 'timeout' ? (ms >= 140 && ms < 5000) : true]) //上限只防「未採用給定之150毫秒」(如改用數十秒之預設), 取寬容納事件迴圈停頓
             }
             return rows
         })

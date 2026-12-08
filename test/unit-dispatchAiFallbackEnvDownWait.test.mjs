@@ -21,6 +21,10 @@ netGuard()
 let MIN = 60000
 let H = 3600000
 
+//[真時間]案之預算與最低嘗試: 「一般逾時(非budget)」之前提為嘗試前之處理耗時 < MA(否則套用之逾時比條目逾時少逾MA而判為封頂), 故取秒級
+let B = 4000
+let MA = 2000
+
 function memStore(init = { cursors: {}, cooling: {} }) {
     let st = init
     return {
@@ -87,11 +91,11 @@ describe('dispatchAiFallback 環境歸因envDown之等待與工作流回傳(di40
                 let t0 = Date.now()
                 let r = await dispatchAiFallback('abc', {
                     ...base,
-                    budgetMs: 400,
-                    minAttemptMs: 100,
+                    budgetMs: B,
+                    minAttemptMs: MA,
                     store,
                     envDown: ed.fn,
-                    providers: [rest(id, `hang:ed1-${d}`, { timeoutMs: 400 })],
+                    providers: [rest(id, `hang:ed1-${d}`, { timeoutMs: B })],
                     onEvent: (e) => ev.push(e),
                 })
                 ed.cancel()
@@ -101,7 +105,7 @@ describe('dispatchAiFallback 環境歸因envDown之等待與工作流回傳(di40
                     errorType: r.errorType, //一般逾時(非budget): 條目逾時 = 預算, 差額 < minAttemptMs
                     envDown: r.envDown,
                     asked: ed.askedAt.length,
-                    remainingLtMin: ed.askedAt.length === 1 && (t0 + 400) - ed.askedAt[0] < 100, //前置條件: 詢問時剩餘預算 < minAttemptMs
+                    remainingLtMin: ed.askedAt.length === 1 && (t0 + B) - ed.askedAt[0] < MA, //前置條件: 詢問時剩餘預算 < minAttemptMs
                     exhausted: ev.filter((e) => e.type === 'group-exhausted').length,
                     n: st.cooling[id].n,
                     atKept: st.cooling[id].at > at0,
@@ -120,11 +124,11 @@ describe('dispatchAiFallback 環境歸因envDown之等待與工作流回傳(di40
             let ed = delayedEnvDown(6000)
             let r = await dispatchAiFallback('abc', {
                 ...base,
-                budgetMs: 400,
-                minAttemptMs: 100,
+                budgetMs: B,
+                minAttemptMs: MA,
                 store,
                 envDown: ed.fn,
-                providers: [rest(id, 'hang:ed2', { timeoutMs: 400 })],
+                providers: [rest(id, 'hang:ed2', { timeoutMs: B })],
             })
             ed.cancel()
             let st = store.peek()
@@ -139,11 +143,11 @@ describe('dispatchAiFallback 環境歸因envDown之等待與工作流回傳(di40
             let ed = delayedEnvDown(50)
             let r = await callAiWithFallback('abc', {
                 ...base,
-                budgetMs: 400,
-                minAttemptMs: 100,
+                budgetMs: B,
+                minAttemptMs: MA,
                 store,
                 envDown: ed.fn,
-                providers: { [id]: { kind: 'api-openai-compat', baseURL: srv.url, model: 'hang:ed3b', keys: ['sk-e3b'], timeoutMs: 400 } },
+                providers: { [id]: { kind: 'api-openai-compat', baseURL: srv.url, model: 'hang:ed3b', keys: ['sk-e3b'], timeoutMs: B } },
                 spec: { use: id },
             })
             ed.cancel()

@@ -4,6 +4,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -345,10 +346,11 @@ describe('dispatchAiFallback 遇opencode免費池用盡／免費層429', functio
     it('訂閱到頂但樹狀終止失敗而等到逾時(error以TIMEOUT開頭、errorType仍為quota): 仍依錯誤列判為該把之額度——換第二把成功, 不當逾時整組跳過、不以timeout冷卻', async function() {
         //spec: 檔頭【轉接器回報之額度用盡】例外「isKeyQuota先於isKeyIndependentFail, 即使error以TIMEOUT開頭仍換下一把」(外審terra #2);
         //  假CLI go-limit-orphan: 根行程先結束、孫行程後印到頂列, 轉接器之taskkill打在已不存在之pid上而失敗, 只能等execCli之逾時
+        //  timeoutMs取T_CHILD: 逾時前須完成假CLI與其孫行程之啟動與列印(孫行程存活15秒>該時限, 故逾時時仍握著管線); 第二把亦在同一時限內成功
         let store = memStore()
         let events = []
         let r = await dispatchAiFallback('abc', {
-            providers: [goEntry('ocgo:fake-orphan', [K('LIMITED', 1), K('GOOD', 2)], { extraArgs: ['--fake-limit=go-limit-orphan', '--fake-limited-key=LIMITED'], timeoutMs: 3000 }), entry('oc:fake-ok', 'ok')],
+            providers: [goEntry('ocgo:fake-orphan', [K('LIMITED', 1), K('GOOD', 2)], { extraArgs: ['--fake-limit=go-limit-orphan', '--fake-limited-key=LIMITED'], timeoutMs: T_CHILD }), entry('oc:fake-ok', 'ok')],
             cooldownMs: 600000,
             store,
             onEvent: (e) => events.push(e),

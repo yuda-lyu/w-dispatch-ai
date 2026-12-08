@@ -100,7 +100,7 @@ describe('fetchQuotaJson', function() {
         //規格: README行為變更紀錄1.0.48(額度查詢之網路錯誤附cause.code, 整句先經redact; 帳本R-REDACT-1)
         //8651落在本套件測試保留埠段(8650–8699)且無任何測試監聽, 用作連線拒絕之目標(只連線不監聽);
         //9為fetch規範之禁用埠, undici回cause為'bad port'而無code, 用以驗證無碼時不附
-        let r1 = await fetchQuotaJson('http://127.0.0.1:8651/nothing', { timeoutMs: 3000 })
+        let r1 = await fetchQuotaJson('http://127.0.0.1:8651/nothing', { timeoutMs: 30000 }) //Windows連未監聽之埠約2秒才回拒絕, 時限須遠大於此
         let r2 = await fetchQuotaJson('http://127.0.0.1:9/nothing', { timeoutMs: 3000 })
         let r3 = await fetchQuotaJson(svr.usageUrlClaude, { headers: { Authorization: 'Bearer tok-secret-0123\nX' }, redact: ['tok-secret-0123\nX'], timeoutMs: 3000 })
         let rr = [

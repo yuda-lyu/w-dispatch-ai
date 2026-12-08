@@ -6,6 +6,7 @@ import runExecCli, * as runExecCliNs from '../src/runExecCli.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -196,9 +197,10 @@ describe('opencode暫時性錯誤(database is locked)重試一次(R-SPAWNGATE-5)
         })
 
         it('逾時不重試(maxRetries 0 仍只一次): 假CLI寫出該字樣後掛住, 逾時 → errorType timeout、attempts 1', async function() {
+            //timeoutMs取T_CHILD: 逾時前假CLI須已啟動、寫下計數檔與該字樣
             let a = argsOf('locked-hang,ok')
-            let r = await dispatchOpencode('abc', { exe: fake.exe, spawnGate: false, extraArgs: a.extraArgs, transientRetry: FAST, timeoutMs: 800 })
-            assert.strict.deepEqual([r.ok, r.errorType, r.attempts, await countOf(a.counter)], [false, 'timeout', 1, 1])
+            let r = await dispatchOpencode('abc', { exe: fake.exe, spawnGate: false, extraArgs: a.extraArgs, transientRetry: FAST, timeoutMs: T_CHILD })
+            assert.strict.deepEqual([r.ok, r.errorType, r.attempts, await countOf(a.counter)], [false, 'timeout', 1, 1], `error=${r.error} stderr=${r.stderr}`)
         })
 
         it('事件流形式: detectTruncation(還原為stderr)與自給--format json(stdout保留原事件)兩種, error事件含該字樣皆重試', async function() {
@@ -423,17 +425,19 @@ describe('opencode暫時性錯誤(database is locked)重試一次(R-SPAWNGATE-5)
             assert.strict.deepEqual([rich.ok, rich.attempts, n2], [true, 2, 2])
         })
 
-        it('重試輪之逾時以遞補層期限封頂(即使守門未運作): 期限約3秒、重試輪掛住 → 於期限附近逾時, 不拖到timeoutMs 40秒 — 無validate與有validate兩路', async function() {
-            for (let opt of [{}, { validate: () => true }]) {
+        it('重試輪之逾時以遞補層期限封頂(即使守門未運作): 期限約10秒、重試輪掛住 → 於期限附近逾時, 不拖到timeoutMs 40秒 — 無validate與有validate兩路', async function() {
+            //期限取T_CHILD: 首次(快速失敗)與重試輪之子進程啟動並寫下計數檔皆須在期限前; 兩路並行以免各等一個期限
+            await Promise.all([{}, { validate: () => true }].map(async (opt) => {
                 let t0 = Date.now()
-                let { r, n } = await run('locked,locked-hang', { ...opt, timeoutMs: 40000, spawnGateHints: { deadlineAt: Date.now() + 3000, minAttemptMs: 500 } })
+                let { r, n } = await run('locked,locked-hang', { ...opt, timeoutMs: 40000, spawnGateHints: { deadlineAt: Date.now() + T_CHILD, minAttemptMs: 500 } })
                 let wall = Date.now() - t0
-                assert.strict.deepEqual([Object.keys(opt).length, r.ok, r.errorType, r.attempts, n, wall < 20000], [Object.keys(opt).length, false, 'timeout', 2, 2, true])
-            }
+                assert.strict.deepEqual([Object.keys(opt).length, r.ok, r.errorType, r.attempts, n, wall < 30000], [Object.keys(opt).length, false, 'timeout', 2, 2, true], `wall=${wall} error=${r.error}`)
+            }))
         })
 
-        it('預算判斷之minAttemptMs預設取守門之預設(20000): 剩餘約25秒 → 重試; 剩餘約19秒 → 不重試; spawnGate物件內之minAttemptMs與遞補層提示取較大者(排程第422項; 修前物件優先)、deadlineAt兩者取較早者(排程第417項)', async function() {
-            let { r: a } = await run('locked,ok', { spawnGateHints: { deadlineAt: Date.now() + 25000 } })
+        it('預算判斷之minAttemptMs預設取守門之預設(20000): 剩餘約30秒 → 重試; 剩餘約19秒 → 不重試; spawnGate物件內之minAttemptMs與遞補層提示取較大者(排程第422項; 修前物件優先)、deadlineAt兩者取較早者(排程第417項)', async function() {
+            //重試之對照取約30秒: 首次子進程可用 30000 − 20000 = T_CHILD之時間(超過即不重試)
+            let { r: a } = await run('locked,ok', { spawnGateHints: { deadlineAt: Date.now() + 20000 + T_CHILD } })
             assert.strict.deepEqual([a.ok, a.attempts], [true, 2])
             let { r: b, n: nb } = await run('locked,ok', { spawnGateHints: { deadlineAt: Date.now() + 19000 } })
             assert.strict.deepEqual([b.ok, b.attempts, nb], [false, 1, 1])
@@ -446,38 +450,41 @@ describe('opencode暫時性錯誤(database is locked)重試一次(R-SPAWNGATE-5)
         })
 
         //外審 terra #02(402 行為不得改變): 遞補層於 spawnGate:false 時只給 attemptHints(守門不運作、無 spawnGateHints), 暫時性重試之預算判斷只受 retryFits(attemptHints 自帶之 minAttemptMs)約束,
-        //不採守門之預設 minAttemptMs(20000)——剩餘約 5 秒、minAttemptMs 100 → 仍重試(修前即重試; 把 attemptHints 併入封頂之期限來源則會誤擋)
-        it('spawnGate:false 且遞補層期限只經 attemptHints: 暫時性重試照常(剩餘約5秒、minAttemptMs 100 → 重試, 不被守門之預設 20000 擋掉)', async function() {
+        //不採守門之預設 minAttemptMs(20000)——剩餘約 19 秒(小於該預設)、minAttemptMs 100 → 仍重試(修前即重試; 把 attemptHints 併入封頂之期限來源則會誤擋)
+        it('spawnGate:false 且遞補層期限只經 attemptHints: 暫時性重試照常(剩餘約19秒、minAttemptMs 100 → 重試, 不被守門之預設 20000 擋掉)', async function() {
             let base = Date.now()
-            let { r, n } = await run('locked,ok', { attemptHints: { deadlineAt: base + 5000, minAttemptMs: 100, entryTimeoutMs: 15000 } })
-            assert.strict.deepEqual([r.ok, r.attempts, n], [true, 2, 2])
+            let { r, n } = await run('locked,ok', { attemptHints: { deadlineAt: base + 19000, minAttemptMs: 100, entryTimeoutMs: 30000 } })
+            assert.strict.deepEqual([r.ok, r.attempts, n], [true, 2, 2], `error=${r.error}`)
         })
 
         //外審 terra #03: 暫時性重試輪之逾時另以期限封頂(即使守門未運作), 封頂之標記依取早後之來源——呼叫端期限較早者不標 cutByDeadline, 遞補層較早者標
         it('守門未運作之暫時性重試輪: 封頂標記依取早後之來源(呼叫端期限較早 → 不標 cutByDeadline; 遞補層期限較早 → 標) — 無validate與有validate兩路', async function() {
             let off = { maxCli: false, ramUsedMax: false, cpuMax: false, minGapMs: false, ticketDir: false }
-            for (let opt of [{}, { validate: () => true }]) {
+            //較早之期限取T_CHILD: 首次(快速失敗)子進程須在期限前結束才有重試輪; 四趟並行以免各等一個期限
+            await Promise.all([{}, { validate: () => true }].map(async (opt) => {
                 let base = Date.now()
-                let early = await run('locked,locked-hang', {
-                    ...opt,
-                    timeoutMs: 15000,
-                    spawnGate: { ...off, state: createGateState(), deadlineAt: base + 1000 },
-                    spawnGateHints: { deadlineAt: base + 60000, minAttemptMs: 100 },
-                    attemptHints: { deadlineAt: base + 60000, minAttemptMs: 100, entryTimeoutMs: 15000 },
-                })
-                let base2 = Date.now()
-                let late = await run('locked,locked-hang', {
-                    ...opt,
-                    timeoutMs: 15000,
-                    spawnGate: { ...off, state: createGateState(), deadlineAt: base2 + 60000 },
-                    spawnGateHints: { deadlineAt: base2 + 1000, minAttemptMs: 100 },
-                    attemptHints: { deadlineAt: base2 + 1000, minAttemptMs: 100, entryTimeoutMs: 15000 },
-                })
+                let [early, late] = await Promise.all([
+                    run('locked,locked-hang', {
+                        ...opt,
+                        timeoutMs: 15000,
+                        spawnGate: { ...off, state: createGateState(), deadlineAt: base + T_CHILD },
+                        spawnGateHints: { deadlineAt: base + 60000, minAttemptMs: 100 },
+                        attemptHints: { deadlineAt: base + 60000, minAttemptMs: 100, entryTimeoutMs: 15000 },
+                    }),
+                    run('locked,locked-hang', {
+                        ...opt,
+                        timeoutMs: 15000,
+                        spawnGate: { ...off, state: createGateState(), deadlineAt: base + 60000 },
+                        spawnGateHints: { deadlineAt: base + T_CHILD, minAttemptMs: 100 },
+                        attemptHints: { deadlineAt: base + T_CHILD, minAttemptMs: 100, entryTimeoutMs: 15000 },
+                    }),
+                ])
                 assert.strict.deepEqual(
                     [Object.keys(opt).length, early.r.errorType, 'cutByDeadline' in early.r, late.r.errorType, late.r.cutByDeadline],
                     [Object.keys(opt).length, 'timeout', false, 'timeout', true],
+                    `early: attempts=${early.r.attempts} error=${early.r.error}; late: attempts=${late.r.attempts} error=${late.r.error}`,
                 )
-            }
+            }))
         })
 
         it('重試前之等待中shouldStop轉真 → 不重試(回原失敗): 無validate與有validate兩路; 缺陷版(不等延遲或不於延遲後再判)會重試', async function() {

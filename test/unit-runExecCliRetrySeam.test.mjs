@@ -8,6 +8,7 @@ import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
@@ -270,21 +271,21 @@ describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)',
             assert.strict.deepEqual([a.spawns, a.ev, b.spawns], [1, ['attempt:1', 'done:1:false:exhausted'], 3])
         })
 
-        it('S5 重試之逾時以期限封頂: 第2次掛住 → 於期限附近逾時(TIMEOUT), 標cutByDeadline且appliedTimeoutMs < 2500; 事件 attempt1 → retry2 → attempt2 → done2(exhausted)', async function() {
-            //spec: S5(timeoutMs 20000、期限約2.5秒; 未封頂則等到20秒)
-            let { r, ev } = await run('fail,hang', { maxRetries: 1, attemptHints: { deadlineAt: Date.now() + 2500, minAttemptMs: 100, entryTimeoutMs: 20000 } })
-            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < 2500, r.attempts, ev], [true, true, true, 2, ['attempt:1', 'retry:2:20', 'attempt:2', 'done:2:false:exhausted']])
+        it('S5 重試之逾時以期限封頂: 第2次掛住 → 於期限附近逾時(TIMEOUT), 標cutByDeadline且appliedTimeoutMs < 期限; 事件 attempt1 → retry2 → attempt2 → done2(exhausted)', async function() {
+            //spec: S5(timeoutMs 20000、期限約T_CHILD; 未封頂則等到20秒。期限取T_CHILD: 首次(快速失敗之子進程)須於期限前結束才有第2次)
+            let { r, ev } = await run('fail,hang', { maxRetries: 1, attemptHints: { deadlineAt: Date.now() + T_CHILD, minAttemptMs: 100, entryTimeoutMs: 20000 } })
+            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < T_CHILD, r.attempts, ev], [true, true, true, 2, ['attempt:1', 'retry:2:20', 'attempt:2', 'done:2:false:exhausted']], `applied=${r.appliedTimeoutMs} error=${r.error}`)
         })
 
         it('S5 重試輪被封頂而逾時、其後因期限放不下下一次而中止: 仍標cutByDeadline(中止之該次之封頂標記)', async function() {
             //spec: S5(maxRetries 2: 第2次封頂逾時後, 剩餘 − 退避 < minAttemptMs 而中止; 末次即被封頂者)
-            let { r, ev } = await run('fail,hang', { maxRetries: 2, attemptHints: { deadlineAt: Date.now() + 2500, minAttemptMs: 100, entryTimeoutMs: 20000 } })
-            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < 2500, r.attempts, ev], [true, true, true, 2, ['attempt:1', 'retry:2:20', 'attempt:2', 'done:2:false:exhausted']])
+            let { r, ev } = await run('fail,hang', { maxRetries: 2, attemptHints: { deadlineAt: Date.now() + T_CHILD, minAttemptMs: 100, entryTimeoutMs: 20000 } })
+            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < T_CHILD, r.attempts, ev], [true, true, true, 2, ['attempt:1', 'retry:2:20', 'attempt:2', 'done:2:false:exhausted']], `applied=${r.appliedTimeoutMs} error=${r.error}`)
         })
 
         it('S5 先前之嘗試已以足額逾時結束者, 其後被封頂之逾時不標cutByDeadline', async function() {
-            //spec: S5(timeoutMs＝entryTimeoutMs 3000: 第1次足額逾時; 期限約6秒 → 第2次之逾時被封頂(剩餘必 < 3000)而逾時; 先前有足額逾時即不標)
-            let { r } = await run('hang', { maxRetries: 1, timeoutMs: 3000, attemptHints: { deadlineAt: Date.now() + 6000, minAttemptMs: 100, entryTimeoutMs: 3000 } })
+            //spec: S5(timeoutMs＝entryTimeoutMs 5000: 第1次足額逾時; 期限約9秒 → 第2次之逾時被封頂(剩餘必 < 5000)而逾時; 先前有足額逾時即不標。期限與足額逾時之差4秒容納負載下之終止行程樹)
+            let { r } = await run('hang', { maxRetries: 1, timeoutMs: 5000, attemptHints: { deadlineAt: Date.now() + 9000, minAttemptMs: 100, entryTimeoutMs: 5000 } })
             assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.attempts, r.cutByDeadline, r.appliedTimeoutMs], [true, 2, undefined, undefined])
         })
 
@@ -302,12 +303,12 @@ describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)',
                     state: createGateState(),
                     ticketDir: false,
                     minGapMs: false,
-                    deadlineAt: now + 10000, //呼叫端期限(早於遞補層之守門期限 → 首次之逾時由呼叫端決定)
+                    deadlineAt: now + 15000, //呼叫端期限(早於遞補層之守門期限與timeoutMs → 首次之逾時由呼叫端決定)
                 },
-                spawnGateHints: { deadlineAt: now + 20000, minAttemptMs: 100 },
-                attemptHints: { deadlineAt: now + 2500, minAttemptMs: 100, entryTimeoutMs: 20000 },
+                spawnGateHints: { deadlineAt: now + 30000, minAttemptMs: 100 },
+                attemptHints: { deadlineAt: now + T_CHILD, minAttemptMs: 100, entryTimeoutMs: 20000 },
             })
-            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < 2500, r.attempts], [true, true, true, 2])
+            assert.strict.deepEqual([String(r.error).indexOf('TIMEOUT') === 0, r.cutByDeadline, r.appliedTimeoutMs < T_CHILD, r.attempts], [true, true, true, 2], `applied=${r.appliedTimeoutMs} error=${r.error}`)
         })
 
     })
@@ -447,7 +448,8 @@ describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)',
         })
 
         it('S9 根行程已結束後才判中(終止打在已不存在之pid上而失敗): 呼叫照常resolve(errorType quota, error以TIMEOUT開頭), 發limit-stop事件, 無未處理之拒絕', async function() {
-            //spec: S9(假CLI go-limit-orphan: 根行程100毫秒後自行結束, detached之孫行程600毫秒後才印到頂列; 只能等execCli之逾時)
+            //spec: S9(假CLI go-limit-orphan: 根行程100毫秒後自行結束, detached之孫行程確認根行程已消失後才印到頂列; 只能等execCli之逾時)
+            //  timeoutMs取T_CHILD: 逾時前須完成假CLI與其孫行程之啟動與列印(孫行程存活15秒>該時限, 故逾時時仍握著管線)
             //限制(外審neon #6): 終止之reject路徑只在Windows觸發(taskkill找不到行程而非0結束); POSIX之execProcessKillPid對已不存在之根行程(ESRCH)為resolve, 本案於POSIX不能分辨「未承接」
             let got = []
             let collect = (e) => {
@@ -467,7 +469,7 @@ describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)',
                         useStoredAuth: false,
                         spawnGate: false,
                         extraArgs: ['--fake-limit=go-limit-orphan', '--fake-limited-key=LIMITED'],
-                        timeoutMs: 3000,
+                        timeoutMs: T_CHILD,
                         onTrace: (e) => {
                             if (e.type === 'limit-stop') {
                                 stops.push(typeof e.pid)

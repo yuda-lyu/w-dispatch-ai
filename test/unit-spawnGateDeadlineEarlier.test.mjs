@@ -168,14 +168,16 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
         })
     })
 
-    describe('[真時間] runExecCli 直呼: 守門後 spawn 之逾時(假 CLI 睡 3 秒; 逾時值為期限 − 守門後之現在)', function() {
+    describe('[真時間] runExecCli 直呼: 守門後 spawn 之逾時(假 CLI 睡 20 秒; 逾時值為期限 − 守門後之現在)', function() {
 
-        let layerMs = 800
+        //layerMs／callerEarlyMs為「基準時刻 → 守門後」之可用時間(逾時值須 ≥ 100): 取秒級以容納負載下之守門與排程延遲
+        let layerMs = 3000
+        let callerEarlyMs = 2500
         let callerLaterMs = 60000
 
         //runWith, 以 spawnGate 物件之 deadlineAt(callerDa)與遞補層提示(layerDa; 無則不給)呼叫; timeoutMs 60000 遠大於兩期限
         let runWith = async (callerDa, layerDa, extra = {}) => {
-            return runExecCli(fake.exe, ['--fake-sleep=3000'], {
+            return runExecCli(fake.exe, ['--fake-sleep=20000'], {
                 spawnGateKind: 'opencode',
                 spawnGate: gateObj(callerDa === undefined ? {} : { deadlineAt: callerDa }),
                 ...(layerDa === undefined ? {} : { spawnGateHints: { deadlineAt: layerDa, minAttemptMs: 100 } }),
@@ -185,8 +187,8 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
             })
         }
 
-        //S1: 呼叫端較晚 → spawn 之逾時以遞補層剩餘封頂(修前以呼叫端之值, 假 CLI 睡滿 3 秒而成功 → 本案紅)
-        it('S1 呼叫端期限較晚: spawn 之逾時以遞補層剩餘封頂(≤ 800ms, 逾時失敗); 修前未封頂而成功', async function() {
+        //S1: 呼叫端較晚 → spawn 之逾時以遞補層剩餘封頂(修前以呼叫端之值, 假 CLI 睡滿而成功 → 本案紅)
+        it('S1 呼叫端期限較晚: spawn 之逾時以遞補層剩餘封頂(≤ 遞補層期限, 逾時失敗); 修前未封頂而成功', async function() {
             let base = Date.now()
             let r = await runWith(base + callerLaterMs, base + layerMs)
             let ms = appliedMs(r)
@@ -202,23 +204,23 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
         })
 
         //S2: 呼叫端較早 → 照用呼叫端(保持)
-        it('S2 呼叫端期限較早: 照用呼叫端(逾時 ≤ 700ms), 遞補層之寬裕期限不放寬', async function() {
+        it('S2 呼叫端期限較早: 照用呼叫端(逾時 ≤ 呼叫端期限), 遞補層之寬裕期限不放寬', async function() {
             let base = Date.now()
-            let r = await runWith(base + 700, base + callerLaterMs)
+            let r = await runWith(base + callerEarlyMs, base + callerLaterMs)
             let ms = appliedMs(r)
-            assert.strict.deepEqual([r.ok, r.errorType, ms !== null && ms >= 100 && ms <= 700], [false, 'timeout', true])
+            assert.strict.deepEqual([r.ok, r.errorType, ms !== null && ms >= 100 && ms <= callerEarlyMs], [false, 'timeout', true], `appliedMs=${ms} error=${r.error}`)
         })
 
         //S3: 只給呼叫端 → 照用呼叫端(保持)
-        it('S3 只給呼叫端期限(無遞補層提示): 照用呼叫端(逾時 ≤ 700ms)', async function() {
+        it('S3 只給呼叫端期限(無遞補層提示): 照用呼叫端(逾時 ≤ 呼叫端期限)', async function() {
             let base = Date.now()
-            let r = await runWith(base + 700, undefined)
+            let r = await runWith(base + callerEarlyMs, undefined)
             let ms = appliedMs(r)
-            assert.strict.deepEqual([r.ok, r.errorType, ms !== null && ms >= 100 && ms <= 700], [false, 'timeout', true])
+            assert.strict.deepEqual([r.ok, r.errorType, ms !== null && ms >= 100 && ms <= callerEarlyMs], [false, 'timeout', true], `appliedMs=${ms} error=${r.error}`)
         })
 
         //S4(標記之來源一致): 呼叫端較晚 → 由遞補層決定 → 標 cutByDeadline; 呼叫端較早 → 由呼叫端決定 → 不標
-        it('S4 呼叫端期限較晚: 逾時由遞補層期限決定 → 結果標 cutByDeadline(appliedTimeoutMs ≤ 800)', async function() {
+        it('S4 呼叫端期限較晚: 逾時由遞補層期限決定 → 結果標 cutByDeadline(appliedTimeoutMs ≤ 遞補層期限)', async function() {
             let base = Date.now()
             let r = await runWith(base + callerLaterMs, base + layerMs, { attemptHints: { deadlineAt: base + layerMs, minAttemptMs: 100, entryTimeoutMs: 60000 } })
             assert.strict.deepEqual([r.errorType, r.cutByDeadline, typeof r.appliedTimeoutMs === 'number' && r.appliedTimeoutMs <= layerMs], ['timeout', true, true])
@@ -247,12 +249,12 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
             let sgObj = gateObj()
             Object.defineProperty(sgObj, 'deadlineAt', {
                 enumerable: true,
-                get: () => (++reads <= early ? base + 700 : base + layerMs),
+                get: () => (++reads <= early ? base + callerEarlyMs : base + layerMs),
             })
             await cliSpawnGate({ kind: 'opencode', spawnGate: sgObj }) //量測守門自身讀取呼叫端物件之次數
             early = reads + 1
             reads = 0
-            let r = await runExecCli(fake.exe, ['--fake-sleep=3000'], {
+            let r = await runExecCli(fake.exe, ['--fake-sleep=20000'], {
                 spawnGateKind: 'opencode',
                 spawnGate: sgObj,
                 spawnGateHints: { deadlineAt: base + layerMs, minAttemptMs: 100 },
@@ -261,7 +263,7 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
                 timeoutMs: 60000,
             })
             let ms = appliedMs(r)
-            assert.strict.deepEqual([r.errorType, 'cutByDeadline' in r, ms !== null && ms >= 100 && ms <= 700], ['timeout', false, true])
+            assert.strict.deepEqual([r.errorType, 'cutByDeadline' in r, ms !== null && ms >= 100 && ms <= callerEarlyMs], ['timeout', false, true], `appliedMs=${ms} error=${r.error}`)
         })
 
         //相等: 呼叫端之值並非「早於」遞補層期限 → 視為遞補層決定(沿用修前 callerBelowDa 之嚴格小於; 兩值相同故逾時值不受影響, 只影響標記)
@@ -273,7 +275,7 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
 
         it('S4 呼叫端期限較早: 逾時由呼叫端期限決定 → 結果不標 cutByDeadline(不得被判為遞補層封頂)', async function() {
             let base = Date.now()
-            let r = await runWith(base + 700, base + callerLaterMs, { attemptHints: { deadlineAt: base + callerLaterMs, minAttemptMs: 100, entryTimeoutMs: 600000 } })
+            let r = await runWith(base + callerEarlyMs, base + callerLaterMs, { attemptHints: { deadlineAt: base + callerLaterMs, minAttemptMs: 100, entryTimeoutMs: 600000 } })
             assert.strict.deepEqual([r.errorType, 'cutByDeadline' in r, 'appliedTimeoutMs' in r], ['timeout', false, false])
         })
     })
@@ -281,7 +283,7 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
     describe('dispatchAiFallback 整合: 守門等待與封頂之標記', function() {
 
         //S1(整合): 呼叫端期限遠晚於遞補層 → 守門等待不越過遞補層期限(gate 之 fail-open 事件 waitedMs ≤ budgetMs − minAttemptMs); 逾時由遞補層切短 → budget-cut
-        it('S1 [真時間] 呼叫端期限遠晚於 budgetMs: 守門等待以遞補層期限為上限(1500 ≤ waitedMs ≤ 2700, 即期限 − minAttemptMs), 被遞補層切短之逾時判為 budget-cut', async function() {
+        it('S1 [真時間] 呼叫端期限遠晚於 budgetMs: 守門等待以遞補層期限為上限(3000 ≤ waitedMs ≤ 5700, 即期限 − minAttemptMs), 被遞補層切短之逾時判為 budget-cut', async function() {
             let clock = lazyClock()
             let gev = []
             let ev = []
@@ -294,15 +296,15 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
                     timeoutMs: 30000,
                     spawnGate: gateObj({ countCli: async () => 9, now: clock.now, sleep: clock.sleep, gateWaitMaxMs: 9000, deadlineAt: Date.now() + 600000, onTrace: (e) => gev.push(e) }),
                 }],
-                budgetMs: 3000, //預算大(3 秒): 排程停頓至多容忍約 2.7 秒仍不致在嘗試前耗盡(budget-out)
+                budgetMs: 6000, //預算大(6 秒): 排程停頓至多容忍約 2.7 秒(守門起算延後)仍在下界之上
                 minAttemptMs: 300,
                 cooldownMs: 300000,
                 store: memStore(),
                 onEvent: (e) => ev.push(e),
             })
             let fo = gev.filter((e) => e.type === 'fail-open')
-            //等待 = (期限 − minAttemptMs) − 守門起算時刻; 起算時刻 ≥ 遞補層算期限之時刻, 故 ≤ 2700; 下界 1500 防「立即 fail-open、等 0 毫秒」(需起算延後逾 1.2 秒才翻轉)
-            assert.strict.deepEqual([fo.length, fo.length === 1 && fo[0].waitedMs >= 1500 && fo[0].waitedMs <= 3000 - 300], [1, true])
+            //等待 = (期限 − minAttemptMs) − 守門起算時刻; 起算時刻 ≥ 遞補層算期限之時刻, 故 ≤ 5700; 下界 3000 防「立即 fail-open、等 0 毫秒」或只等一小段(需起算延後逾 2.7 秒才翻轉)
+            assert.strict.deepEqual([fo.length, fo.length === 1 && fo[0].waitedMs >= 3000 && fo[0].waitedMs <= 6000 - 300], [1, true], `waitedMs=${fo.map((e) => e.waitedMs)}`)
             assert.strict.deepEqual([r.ok, r.errorType, r.tried.map((t) => t.outcome), ev.filter((e) => e.type === 'budget-cut').length], [false, 'budget', ['budget-cut'], 1])
         })
 
@@ -315,14 +317,14 @@ describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417�
                     id: 't417b:cli',
                     kind: 'claude',
                     exe: fake.exe,
-                    extraArgs: ['--fake-sleep=8000'],
-                    timeoutMs: 10000,
-                    spawnGate: gateObj({ deadlineAt: now + 900 }),
+                    extraArgs: ['--fake-sleep=20000'],
+                    timeoutMs: 30000,
+                    spawnGate: gateObj({ deadlineAt: now + 4500 }),
                 }],
-                //預算 1000、minAttemptMs 600: 呼叫端期限(測試時刻 + 900)恆早於遞補層期限(算期限之時刻 + 1000); 逾時後遞補層剩餘 ≈ 100 + 兩次取時之差 < 600(差 < 500ms 皆成立)——
-                //「整鏈已用盡」與「差額 ≥ minAttemptMs」皆成立, 故若標記誤依遞補層則判為 budget-cut(測試紅); 負載使取時差擴大至 500ms 內仍保有此判別力(外審 terra #13)
-                budgetMs: 1000,
-                minAttemptMs: 600,
+                //預算 5000、minAttemptMs 3000: 呼叫端期限(測試時刻 + 4500)恆早於遞補層期限(算期限之時刻 + 5000); 嘗試前之處理可用 5000 − 3000 = 2000ms(超過即 budget-out);
+                //逾時後遞補層剩餘 ≈ 500 + 兩次取時之差 < 3000, 條目逾時 30000 − 套用值 ≥ 3000 ——「整鏈已用盡」與「差額 ≥ minAttemptMs」皆成立, 故若標記誤依遞補層則判為 budget-cut(測試紅)(外審 terra #13)
+                budgetMs: 5000,
+                minAttemptMs: 3000,
                 cooldownMs: 300000,
                 store: memStore(),
                 onEvent: (e) => ev.push(e),

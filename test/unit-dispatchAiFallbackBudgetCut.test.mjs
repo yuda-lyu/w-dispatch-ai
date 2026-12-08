@@ -119,14 +119,14 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
             assert.strict.deepEqual(ev.filter((e) => e.type === 'cooled' && e.reason !== 'budget').length, 0)
         })
 
-        //設計DA-1③(opus#27、探測P2之邊界政策): 兩家各2000、預算3700、minAttemptMs 600 → 第二家被封頂約300ms(差額 < minAttemptMs) → 照條目自己之逾時(冷卻、組盡、timeout)
-        //修前亦同(本案為「邊界不得過度判為封頂」之守門, 非修前紅之案); 裁量: 負載使第一家晚結束δ時差額為300+δ, δ>300ms才翻轉
+        //設計DA-1③(opus#27、探測P2之邊界政策): 兩家各4000、預算7700、minAttemptMs 2000 → 第二家被封頂約300ms(差額 < minAttemptMs) → 照條目自己之逾時(冷卻、組盡、timeout)
+        //修前亦同(本案為「邊界不得過度判為封頂」之守門, 非修前紅之案); 裁量: 負載使第一家晚結束δ時差額為300+δ, δ>1700ms才翻轉
         it('③ 末家被封頂之差額 < minAttemptMs: 照條目自己之逾時(skip-group、cooled reason timeout、group-exhausted、最終timeout)', async function() {
             let ev = []
             let r = await dispatchAiFallback('abc', {
-                providers: [rest('p3:a', 'hang:da1-3a', { timeoutMs: 2000 }), rest('p3:b', 'hang:da1-3b', { timeoutMs: 2000 })],
-                budgetMs: 3700,
-                minAttemptMs: 600,
+                providers: [rest('p3:a', 'hang:da1-3a', { timeoutMs: 4000 }), rest('p3:b', 'hang:da1-3b', { timeoutMs: 4000 })],
+                budgetMs: 7700,
+                minAttemptMs: 2000,
                 cooldownMs: 300000,
                 store: memStore(),
                 onEvent: (e) => ev.push(e),
@@ -173,9 +173,9 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
                     exe: fake.exe,
                     extraArgs: ['--fake-sleep=8000'],
                     timeoutMs: 10000,
-                    spawnGate: { maxCli: 2, ramUsedMax: false, cpuMax: false, countCli: async () => 0, state: createGateState(), ticketDir: false, deadlineAt: now + 900 },
+                    spawnGate: { maxCli: 2, ramUsedMax: false, cpuMax: false, countCli: async () => 0, state: createGateState(), ticketDir: false, deadlineAt: now + 3000 },
                 }],
-                budgetMs: 950,
+                budgetMs: 3050, //仍只比呼叫端期限晚50ms; 嘗試前之處理可用約2.8秒才會先budget-out(原950只容0.75秒)
                 minAttemptMs: 200,
                 cooldownMs: 300000,
                 store: memStore(),
@@ -188,14 +188,14 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
         it('⑤ maxRetries 1: 首次跑滿條目逾時、重試被期限切短 → 照一般逾時(skip-group、timeout), 收件2', async function() {
             let ev = []
             let r = await dispatchAiFallback('abc', {
-                providers: [rest('p5:hang', 'hang:da1-5', { timeoutMs: 1000, maxRetries: 1, retryDelayMs: 50 })],
-                budgetMs: 1500,
+                providers: [rest('p5:hang', 'hang:da1-5', { timeoutMs: 3000, maxRetries: 1, retryDelayMs: 50 })],
+                budgetMs: 5000,
                 minAttemptMs: 100,
                 cooldownMs: 300000,
                 store: memStore(),
                 onEvent: (e) => ev.push(e),
             })
-            //收件恰為2(外審terra T02: 須確實走到「前次足額、末次被切」): 首次跑滿1000後剩約450, 退避50後重試以約400封頂; 首次結束延遲逾約300ms才會不重試
+            //收件恰為2(外審terra T02: 須確實走到「前次足額、末次被切」): 首次跑滿3000後剩約2000, 退避50後重試以約1950封頂; 首次結束延遲逾約1850ms才會不重試
             assert.strict.deepEqual([r.errorType, r.tried.map((t) => t.outcome), ev.filter((e) => e.type === 'cooled').map((e) => e.reason), srv.requests['hang:da1-5']], ['timeout', ['skip-group'], ['timeout'], 2])
         })
 
@@ -204,7 +204,7 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
             let ev = []
             let r = await dispatchAiFallback('abc', {
                 providers: [{ id: 'p8:bad', kind: 'no-such-kind' }, rest('p8:hang', 'hang:da1-8', { timeoutMs: 3000 })],
-                budgetMs: 1000,
+                budgetMs: 2000,
                 minAttemptMs: 200,
                 cooldownMs: 300000,
                 store: memStore(),
@@ -216,8 +216,8 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
         //設計DA-1⑥(terra#14): 驗證等待逾時(與被封頂之嘗試共用時限)→ budget
         it('⑥ 被封頂之嘗試中驗證等待逾時: budget-cut(修前為validation之skip-group)', async function() {
             let r = await dispatchAiFallback('abc', {
-                providers: [rest('p6:ok', 'ok:da1-6', { timeoutMs: 3000, validate: () => new Promise(() => {}) })],
-                budgetMs: 1000,
+                providers: [rest('p6:ok', 'ok:da1-6', { timeoutMs: 10000, validate: () => new Promise(() => {}) })],
+                budgetMs: 5000, //HTTP回應須在預算內(其後才是被封頂之驗證等待)
                 minAttemptMs: 200,
             })
             assert.strict.deepEqual([r.errorType, r.tried.map((t) => [t.outcome, t.errorType])], ['budget', [['budget-cut', 'validation']]])
@@ -226,10 +226,10 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
         //設計DA-1⑦(opus#2, 不退化): 鏈首被封頂而次次呼叫 → 鏈首以reason budget降序, 第二次呼叫之tried[0]為遞補
         it('⑦ 鏈首被封頂後之下一次呼叫: tried[0]為遞補(鏈首以reason budget降序一個固定視窗)', async function() {
             let store = memStore()
-            let opt = { budgetMs: 1000, minAttemptMs: 200, cooldownMs: 300000, store }
+            let opt = { minAttemptMs: 200, cooldownMs: 300000, store }
             let ev1 = []
-            let r1 = await dispatchAiFallback('abc', { ...opt, providers: [rest('p7:head', 'hang:da1-7', { timeoutMs: 3000 }), rest('p7:fb', 'ok:da1-7')], onEvent: (e) => ev1.push(e) })
-            let r2 = await dispatchAiFallback('abc', { ...opt, providers: [rest('p7:head', 'hang:da1-7', { timeoutMs: 3000 }), rest('p7:fb', 'ok:da1-7')] })
+            let r1 = await dispatchAiFallback('abc', { ...opt, budgetMs: 2000, providers: [rest('p7:head', 'hang:da1-7', { timeoutMs: 3000 }), rest('p7:fb', 'ok:da1-7')], onEvent: (e) => ev1.push(e) })
+            let r2 = await dispatchAiFallback('abc', { ...opt, budgetMs: 60000, providers: [rest('p7:head', 'hang:da1-7', { timeoutMs: 3000 }), rest('p7:fb', 'ok:da1-7')] }) //仍帶預算(有期限時之降序亦受測), 取寬使遞補之回應不受其限時
             assert.strict.deepEqual(
                 [r1.errorType, ev1.filter((e) => e.type === 'cooled').map((e) => e.reason), r2.ok, r2.tried[0].providerId],
                 ['budget', ['budget'], true, 'p7:fb'],
@@ -243,20 +243,20 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
         //設計DA-2(terra#27): 先一條目整組沒額度, 再分別觸發budget-out、budget-cut、嘗試之間中止、守門中止 → 皆帶quotaExhausted(修前皆無)
         it('[真時間] budget-out: 帶quotaExhausted', async function() {
             let r = await dispatchAiFallback('abc', {
-                providers: [goBlocked('q1:go', 'go-key-di402-q1', fake), rest('q1:hang', 'hang:da2-1', { timeoutMs: 300 }), rest('q1:ok', 'ok:da2-1')],
-                budgetMs: 600,
-                minAttemptMs: 400,
+                providers: [goBlocked('q1:go', 'go-key-di402-q1', fake), rest('q1:hang', 'hang:da2-1', { timeoutMs: 2500 }), rest('q1:ok', 'ok:da2-1')],
+                budgetMs: 4000, //懸置家之前置處理可用2000; 其足額逾時2500後剩約1500 < minAttemptMs → budget-out
+                minAttemptMs: 2000,
             })
             assert.strict.deepEqual([r.errorType, r.tried[r.tried.length - 1].outcome, r.quotaExhausted], ['budget', 'budget-out', ['q1:go']])
         })
 
         //額度閘「之後」之budget-out(外審terra T01): 第二個Go條目之用量查詢慢於剩餘預算 → 等候以剩餘預算截斷 → 閘後之期限檢查budget-out, 亦帶quotaExhausted
         it('[真時間] 額度閘之後之budget-out: 帶quotaExhausted', async function() {
-            let slowGo = { id: 'q5:go', kind: 'opencode', provider: 'opencode-go', model: 'opencode-go/x', exe: fake.exe, keys: ['go-key-di402-q5'], quotaGate: { usage: () => new Promise((resolve) => setTimeout(() => resolve({ ok: false, errorType: 'network', code: null, error: 'x' }), 1500)) } }
+            let slowGo = { id: 'q5:go', kind: 'opencode', provider: 'opencode-go', model: 'opencode-go/x', exe: fake.exe, keys: ['go-key-di402-q5'], quotaGate: { usage: () => new Promise((resolve) => setTimeout(() => resolve({ ok: false, errorType: 'network', code: null, error: 'x' }), 4000)) } }
             let ev = []
             let r = await dispatchAiFallback('abc', {
                 providers: [goBlocked('q5:blk', 'go-key-di402-q5b', fake), slowGo],
-                budgetMs: 400,
+                budgetMs: 1500, //進第二個額度閘之前之處理可用約1400ms; 其查詢4000遠大於預算
                 minAttemptMs: 100,
                 onEvent: (e) => ev.push(e),
             })
@@ -267,7 +267,7 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
         it('[真時間] budget-cut: 帶quotaExhausted', async function() {
             let r = await dispatchAiFallback('abc', {
                 providers: [goBlocked('q2:go', 'go-key-di402-q2', fake), rest('q2:hang', 'hang:da2-2', { timeoutMs: 3000 }), rest('q2:ok', 'ok:da2-2')],
-                budgetMs: 800,
+                budgetMs: 2000,
                 minAttemptMs: 200,
             })
             assert.strict.deepEqual([r.errorType, r.tried.map((t) => t.outcome), r.quotaExhausted], ['budget', ['quota-skip', 'budget-cut'], ['q2:go']])

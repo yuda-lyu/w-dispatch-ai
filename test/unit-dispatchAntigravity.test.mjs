@@ -142,14 +142,22 @@ describe('dispatchAntigravity', function() {
 
     it('經遞補層之budgetMs壓縮後, 推導之printTimeout隨壓縮後之timeoutMs走(仍大於實際生效之timeoutMs, 不退回未壓縮之330s)', async function() {
         //規格: README Timeout階梯「budgetMs把剩餘預算壓進每次嘗試之timeoutMs」與printTimeout列「自動＝timeoutMs＋30s」; 帳本R-AGY-2
+        let tSpawn = null //子行程起動之時點: 壓縮後timeoutMs之計算在此之前
+        let t0 = Date.now()
+        let onTrace = (e) => {
+            if (e.type === 'spawn' && tSpawn === null) {
+                tSpawn = Date.now()
+            }
+        }
         let r = await dispatchAiFallback('abc', {
-            providers: [{ id: 'agy:echo', kind: 'antigravity', exe: fake.exe, skipPermissions: false }],
+            providers: [{ id: 'agy:echo', kind: 'antigravity', exe: fake.exe, skipPermissions: false, onTrace }],
             budgetMs: 45000,
         })
         let o = JSON.parse(r.stdout)
         let sec = Number(String(o.args[o.args.indexOf('--print-timeout') + 1]).replace(/s$/, ''))
-        //壓縮後timeoutMs略小於45000(扣去呼叫前耗時), 故推導值為74~75秒: 大於45秒(外層先逾時)且遠小於未壓縮之330秒
-        assert.strict.deepEqual([r.ok, sec * 1000 > 45000, sec >= 74 && sec <= 75], [true, true, true])
+        //壓縮後timeoutMs略小於45000(扣去呼叫前耗時, 該耗時不超過量到之tSpawn − t0), 推導值＝floor(timeoutMs／1000)＋30: 大於45秒(外層先逾時)、不大於75秒、不小於「45000扣去呼叫前耗時」之推導值(下限隨機器快慢自行調整)
+        let least = tSpawn === null ? null : Math.floor((45000 - (tSpawn - t0)) / 1000) + 30
+        assert.strict.deepEqual([r.ok, sec * 1000 > 45000, least !== null && sec >= least && sec <= 75], [true, true, true], `sec=${sec} least=${least}`)
     })
 
     it('printTimeout明確給定時不推導', async function() {

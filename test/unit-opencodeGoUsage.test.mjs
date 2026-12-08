@@ -248,7 +248,7 @@ describe('opencodeGoUsage(Go用量端點)', function() {
                 await call('oc_sk_429'), //ratelimit
                 await call('oc_sk_500'), //http
                 await call('oc_sk_slow', { timeoutMs: 200 }), //timeout
-                await opencodeGoUsage({ key: KEY, baseURL: closedUrl, timeoutMs: 3000 }), //network
+                await opencodeGoUsage({ key: KEY, baseURL: closedUrl, timeoutMs: 30000 }), //network(Windows連已關閉之埠約2秒才回拒絕, 時限須遠大於此)
             ]
             assert.strict.deepEqual(
                 rs.map((r) => [r.errorType, r.noGoSubscription]),
@@ -280,8 +280,8 @@ describe('opencodeGoUsage(Go用量端點)', function() {
             let s2 = await fakeServerForGoUsageTest()
             let url = s2.url
             await s2.close()
-            let r = await opencodeGoUsage({ key: KEY, baseURL: url, timeoutMs: 3000 })
-            assert.strict.deepEqual([r.ok, r.errorType, r.code], [false, 'network', null])
+            let r = await opencodeGoUsage({ key: KEY, baseURL: url, timeoutMs: 30000 }) //Windows連已關閉之埠約2秒才回拒絕, 時限須遠大於此
+            assert.strict.deepEqual([r.ok, r.errorType, r.code], [false, 'network', null], `error=${r.error}`)
         })
 
         it('timeoutMs無效(負數、字串、0)回退預設: 對快速站台仍正常取得結果', async function() {
@@ -420,7 +420,7 @@ describe('opencodeGoUsage(Go用量端點)', function() {
             let s2 = await fakeServerForGoUsageTest()
             let url = s2.url
             await s2.close()
-            let r = await opencodeGoUsage({ key: 'oc_sk_network_secret_value', baseURL: url, timeoutMs: 3000 })
+            let r = await opencodeGoUsage({ key: 'oc_sk_network_secret_value', baseURL: url, timeoutMs: 30000 })
             assert.strict.deepEqual([r.errorType, JSON.stringify(r).includes('oc_sk_network_secret_value')], ['network', false])
         })
 

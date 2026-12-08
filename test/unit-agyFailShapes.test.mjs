@@ -90,7 +90,7 @@ describe('agy條目之非成功結局形狀(agy 1.4.0實測)與內建條目規�
         ])
     })
 
-    it('慢回合(timeoutMs=40000, 假agy理會--print-timeout): 自然耗時35秒者完整成功(不被agy自身逾時截斷); 自然耗時50秒者由外層先逾時, 為TIMEOUT失敗、整組跳過並寫入冷卻', async function() {
+    it('慢回合(timeoutMs=50000, 假agy理會--print-timeout): 自然耗時35秒者完整成功(不被agy自身逾時截斷); 自然耗時70秒者由外層先逾時, 為TIMEOUT失敗、整組跳過並寫入冷卻', async function() {
         //規格: README行為變更紀錄1.0.50起第32條(自然耗時介於舊內層截止點與timeoutMs者由部分輸出改為完整成功; 達timeoutMs者由「部分輸出ok:true」改為TIMEOUT失敗)與
         //printTimeout列(自動＝timeoutMs＋30s, 令外層先逾時; 有明給id且cooldownMs>0才記冷卻); 帳本R-AGY-2。
         //修前(推導為max(30, timeoutMs/1000−30)＝30秒): 兩者皆於30秒被agy自身截斷而回ok:true之部分輸出
@@ -99,20 +99,20 @@ describe('agy條目之非成功結局形狀(agy 1.4.0實測)與內建條目規�
             let store = { s: { cursors: {}, cooling: {} } }
             let r = await dispatchAiFallback(`natural=${natural}`, {
                 providers: [{ id: 'agy:slow', kind: 'antigravity', exe: fakes.slow.exe, model: 'x', skipPermissions: false, addDirs: ['.'] }],
-                timeoutMs: 40000,
+                timeoutMs: 50000, //成功者之餘裕為50 − 35 = 15秒(子進程啟動與收尾)
                 cooldownMs: 60000,
                 store: { get: () => store.s, set: (s) => { store.s = s } },
             })
             return { r, cooling: Object.keys(store.s.cooling) }
         }
-        let [a, b] = await Promise.all([run(35), run(50)])
+        let [a, b] = await Promise.all([run(35), run(70)])
         let rr = [
             [a.r.ok, a.r.stdout.trim().split('\n').pop(), a.r.tried.map((t) => t.outcome), a.cooling],
-            [b.r.ok, b.r.errorType, b.r.tried.map((t) => `${t.outcome}/${t.errorType || ''}`), b.cooling],
+            [b.r.ok, b.r.errorType, b.r.tried.map((t) => `${t.outcome}/${t.errorType || ''}`), b.cooling, String(b.r.tried[0]?.error).split(':')[0]], //外層套用者恰為給定之50秒(被放大或縮小者此字不符)
         ]
         assert.strict.deepEqual(rr, [
             [true, 'DONE', ['ok'], []],
-            [false, 'timeout', ['skip-group/timeout'], ['agy:slow']],
+            [false, 'timeout', ['skip-group/timeout'], ['agy:slow'], 'TIMEOUT after 50s'],
         ])
     })
 
