@@ -1,10 +1,10 @@
 {
   "name": "w-dispatch-ai",
-  "version": "1.0.150",
+  "version": "1.0.151",
   "description": "派發AI CLI與REST服務執行任務之轉接器,含多家遞補與工作流",
   "main": "dist/w-dispatch-ai.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.111"
+    "wsemi": "^1.9.112"
   },
   "devDependencies": {
     "w-package-tools": "^1.1.40"
