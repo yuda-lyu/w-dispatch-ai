@@ -61,11 +61,13 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
     it('標題在、官方權威來源為Go頁與其佐證頁(含當日日期)、並標明models.dev之opencode-go', function() {
         let r = [
             goHead.includes('【OpenCode Go(月費訂閱) 接入方式——動 ocgo:條目前必讀】(2026-11-03 da65, Gitea #65'),
-            goHead.includes('https://opencode.ai/v2/docs/console/go/        ← 【主】方案、模型表、各模型月額、額度比例、隱私前提、端點、Extra Usage'),
+            //2026-12-09 da1209b: 文件頁不再是各模型月額之主來源(改Console Go頁); 舊句「【主】方案、模型表、各模型月額、額度比例、…」不得再出現
+            goHead.includes('https://opencode.ai/v2/docs/console/go/        ← 【主】方案、額度比例(5小時20%／週50%／月100%, 2026-11-03抄錄; Console Go頁表未載)、隱私前提、端點、Extra Usage;'),
+            !goHead.includes('【主】方案、模型表、各模型月額、額度比例、隱私前提、端點、Extra Usage'),
             goHead.includes('https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個、2026-12-01複查35個、2026-12-02複查35個〔漂移見【條目與收錄】段之漂移紀錄〕;'),
             goHead.includes('https://models.dev/api.json 之 opencode-go'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, true])
+        assert.strict.deepEqual(r, [true, true, true, true, true])
     })
 
     it('provider分流: opencode/<id>走免費池或按量、opencode-go/<id>走Go月費額度; 同一把金鑰; Go訂閱不改變opencode/*免費上限', function() {
@@ -370,7 +372,7 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
     it('Unlimited免費期模型清單(檔頭、goQuotaGate.mjs兩處、②截斷偵測句)已不含已下架者, 只剩iceman-contributor-free(beam-free於2026-12-02下架, 以括號歷史句記)', function() {
         let gate = readSrc('../src/goQuotaGate.mjs')
         let r = [
-            goHead.includes('Unlimited之免費期模型(iceman-contributor-free)不計額度,'),
+            goHead.includes('Unlimited之免費期模型(iceman-contributor-free; 本表列為「∞」, 舊文件頁2026-11-07標示「不計額度」; 是否計入該共用額度未核實)'),
             goHead.includes('免費期模型(beam-free〔已於2026-12-02移除〕、iceman)做滿簡答／推理／read／寫檔金絲雀'),
             gate.includes('也無法讓Unlimited之免費期模型(iceman-contributor-free; 原另有beam-free, 2026-12-02因上游下架自內建目錄移除)免於被一併略過。'),
             gate.includes('免費期條目(iceman-contributor-free; 原另有beam-free, 2026-12-02已自內建目錄移除)亦被略過。'),
@@ -380,15 +382,17 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
     })
 
-    it('官方月額表: 標明未實測、依官方表、抄錄日期; 列各模型Go／Go Plus／Go Teams月額與Unlimited三者; 其餘付費模型維持「實測不到者不收」', function() {
+    //2026-12-09 da1209b: 原「官方月額表」案(2026-11-07抄錄、三欄Go／Go Plus／Go Teams)改守2026-12-09之Console Go頁表(30列、Go／Go Plus兩欄);
+    //  11-07之表不再重抄, 只留差異之漂移紀錄。完整守門見檔尾 describe『da1209b』。
+    it('官方月額表(2026-12-09 Console Go頁): 標明來源網址、分頁、匿名可讀、伺服器端渲染、抄錄日、未實測依官方表; 表已無Go Teams欄; 其餘付費模型維持「實測不到者不收」; 11-07之舊表全文不再出現', function() {
         let r = [
-            goHead.includes('★ 官方月額表〔官方Go頁〈Usage limits〉, 2026-11-07本機匿名GET抄錄; 未實測, 依官方表;'),
-            goHead.includes('GLM-5.3-Flash 60／180／65、GLM-5.3 15／120／20、GLM-5.2 60／180／65'),
-            goHead.includes('Beam Free／Iceman Contributor Free 皆Unlimited(限時免費; 2026-11-10複查官方頁另列LongCat 2.5 Free亦Unlimited〔限時、Regions須選Global〕, 未收)'),
-            !goHead.includes('Crouton Alpha Free'),
-            goHead.includes('Hy4 60／240／65、Hy4 preview 30／120／35、Hy3 60／240／65'),
-            goHead.includes('Gemini 4 Argon 30／120／35(50%折扣至2026-11-30)'),
+            goHead.includes('★ 官方月額表〔Console Go頁 https://opencode.ai/console/go 之Limits分頁(伺服器端渲染、匿名GET可讀), 2026-12-09抄錄(14:0x快照, 30個模型); 未實測, 依官方表;'),
+            goHead.includes('本表無Go Teams欄(同頁結構化資料仍列OpenCode Go Teams $20/人/月之方案; 頁面另有Individuals／Teams切換, Teams側是否另有表, 快照未載、未核)'),
             goHead.includes('其餘付費Go模型維持R-OCFREE-2「實測不到者不收」, 本機不對付費模型多次發請求;'),
+            !goHead.includes('2026-11-07本機匿名GET抄錄'),
+            !goHead.includes('GLM-5.3-Flash 60／180／65、GLM-5.3 15／120／20、GLM-5.2 60／180／65'),
+            !goHead.includes('Hy4 60／240／65、Hy4 preview 30／120／35、Hy3 60／240／65'),
+            !goHead.includes('Crouton Alpha Free'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
@@ -427,6 +431,315 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
             head.includes('oc:／zen:條目零增刪、零改動'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
+    })
+
+})
+
+
+// 2026-12-09 da1209b(排程第1044項)文字守門: Go月額表改記Console Go頁(2026-12-09, 30列)、更正「官方月額逐模型獨立」為全部Go模型共用同一組額度、
+//   補Claude Haiku 5.5之使用端實測與清單新見id(hy4-flash／hy4／glm-5.4, 不收)、補多把金鑰換鑰之副作用警示。只改註解與README, 不改src執行碼。
+// 規格來源(任務書〈要做〉1～6): 斷言一律錨定在「目標句」本身(帳本R-CONSOLE-1教訓: 只查同區段別處也會出現的字樣, 刪掉目標句仍綠)。
+describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、haiku使用端實測、換鑰副作用警示', function() {
+
+    let gate = readSrc('../src/goQuotaGate.mjs')
+    let usage = readSrc('../src/opencodeGoUsage.mjs')
+    let readme = readSrc('../README.md')
+
+    //Console Go頁(https://opencode.ai/console/go)Limits分頁2026-12-09 14:0x快照之表頭與30列原文(由快照檔機械產生, 含頁面徽章字樣; 順序同頁面)
+    let SNAPSHOT_HEADER = '| Model | Est. requests / 5 hr | Monthly limit |'
+    let SNAPSHOT_ROWS = [
+        '| Kimi K3 | Go: 98; Go Plus: 392 | Go: $15; Go Plus: $60 |',
+        '| Gemini 4 Argon | Go: 142; Go Plus: 566 | Go: $15; Go Plus: $60 |',
+        '| Qwen3.8 Max | Go: 162; Go Plus: 647 | Go: $15; Go Plus: $60 |',
+        '| Grok 4.7 | Go: 169; Go Plus: 676 | Go: $15; Go Plus: $60 |',
+        '| GLM-5.4 New | Go: 198; Go Plus: 792 | Go: $15; Go Plus: $60 |',
+        '| Qwen4 Max | Go: 463; Go Plus: 1,850 | Go: $15; Go Plus: $60 |',
+        '| Kimi K3.1 Pro | Go: 588; Go Plus: 1,180 | Go: $60; Go Plus: $120 |',
+        '| MiniMax M4 New | Go: 790; Go Plus: 3,160 | Go: $15; Go Plus: $60 |',
+        '| DeepSeek V4 Pro | Go: 1,040; Go Plus: 4,180 | Go: $15; Go Plus: $60 |',
+        '| Step 5 New Limited time | Go: 1,700; Go Plus: 5,110 | Go: $60; Go Plus: $180 |',
+        '| GPT-5.6 Luna | Go: 2,050; Go Plus: 8,200 | Go: $15; Go Plus: $60 |',
+        '| GLM-5.3 | Go: 2,640; Go Plus: 5,280 | Go: $200; Go Plus: $400 |',
+        '| Hy4 | Go: 2,710; Go Plus: 10,800 | Go: $60; Go Plus: $240 |',
+        '| MiniMax-M3 | Go: 3,210; Go Plus: 9,620 | Go: $60; Go Plus: $180 |',
+        '| MiMo-V2.6-Pro | Go: 3,260; Go Plus: 13,000 | Go: $15; Go Plus: $60 |',
+        '| Claude Haiku 5.5 | Go: 3,850; Go Plus: 15,400 | Go: $15; Go Plus: $60 |',
+        '| MiniMax M3.1 Flash | Go: 3,880; Go Plus: 15,500 | Go: $20; Go Plus: $80 |',
+        '| GPT-6 Luna | Go: 4,230; Go Plus: 16,900 | Go: $15; Go Plus: $60 |',
+        '| Qwen3.7 Plus | Go: 4,310; Go Plus: 12,900 | Go: $60; Go Plus: $180 |',
+        '| Qwen3.8 Flash | Go: 5,400; Go Plus: 16,200 | Go: $30; Go Plus: $90 |',
+        '| GLM-5.3-Flash | Go: 6,320; Go Plus: 18,900 | Go: $60; Go Plus: $180 |',
+        '| LongCat-2.5 | Go: 11,400; Go Plus: 45,700 | Go: $60; Go Plus: $240 |',
+        '| MiMo-V2.6-Flash | Go: 30,100; Go Plus: 60,200 | Go: $60; Go Plus: $120 |',
+        '| DeepSeek V4.1 Flash 1017 | Go: 43,300; Go Plus: 86,700 | Go: $100; Go Plus: $200 |',
+        '| Muse Spark 1.2 Contributor Limited regions | Go: 45,300; Go Plus: 90,600 | Go: $60; Go Plus: $120 |',
+        '| Muse Spark 1.3 Contributor Limited regions | Go: 45,300; Go Plus: 90,600 | Go: $60; Go Plus: $120 |',
+        '| Hy4 flash New | Go: 60,700; Go Plus: 121,000 | Go: $100; Go Plus: $200 |',
+        '| Beam Contributor New Limited regions · Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |',
+        '| Iceman Contributor Free Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |',
+        '| SubQ Savant 1.4 Free New Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |',
+    ]
+
+    //檔頭表: 自表頭列起、連續以「//       | 」起首之行(去前綴)
+    let headerTable = (() => {
+        let lines = goHead.split(/\r?\n/) //providers.mjs為CRLF
+        let i = lines.findIndex((s) => s === `//       ${SNAPSHOT_HEADER}`)
+        if (i < 0) {
+            return { header: '', rows: [] }
+        }
+        let rows = []
+        for (let k = i + 1; k < lines.length && lines[k].startsWith('//       | '); k++) {
+            rows.push(lines[k].slice('//       '.length))
+        }
+        return { header: lines[i].slice('//       '.length), rows }
+    })()
+
+    it('官方月額表: 檔頭表頭列在、資料列恰30列且逐列與快照原文一致(順序、欄位、數字、徽章字樣皆同)', function() {
+        assert.strict.deepEqual([SNAPSHOT_ROWS.length, headerTable.header, headerTable.rows.length], [30, SNAPSHOT_HEADER, 30])
+        assert.strict.deepEqual(headerTable.rows, SNAPSHOT_ROWS)
+    })
+
+    it('官方月額表: 與證據相關之三列另以人工鍵入之原文獨立錨定(Claude Haiku 5.5 $15、GLM-5.3 $200、Hy4 flash $100; 非由上列機械產生之夾具)', function() {
+        let r = [
+            goHead.includes('//       | Claude Haiku 5.5 | Go: 3,850; Go Plus: 15,400 | Go: $15; Go Plus: $60 |'),
+            goHead.includes('//       | GLM-5.3 | Go: 2,640; Go Plus: 5,280 | Go: $200; Go Plus: $400 |'),
+            goHead.includes('//       | Hy4 flash New | Go: 60,700; Go Plus: 121,000 | Go: $100; Go Plus: $200 |'),
+            goHead.includes('//       | Iceman Contributor Free Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true])
+    })
+
+    it('漂移紀錄: 只記相對2026-11-07舊表之差異(兩表皆有22列〔金額同19、變3〕、新增8列、已無10列、Go Teams欄消失、新增每5小時請求數欄), 不重抄全表', function() {
+        let r = [
+            goHead.includes('漂移紀錄〔相對2026-11-07抄錄之舊表: 舊文件頁〈Usage limits〉, 三欄Go／Go Plus／Go Teams、美元/月、無每5小時估計請求數欄;'),
+            goHead.includes('逐列比對(2026-12-09): 兩表皆有22列(其中金額與11-07相同19列、變動3列); 新表新增8列; 舊表有而新表已無10列; Go Teams欄消失; 新增「Est. requests / 5 hr」欄。'),
+            goHead.includes('金額變動3列: GLM-5.3 Go $15 → $200(Go Plus $120 → $400); Kimi K3.1 Pro Go $15 → $60(Go Plus $60 → $120); Gemini 4 Argon Go $30 → $15(Go Plus $120 → $60;'),
+            goHead.includes('新增8列: GLM-5.4、Qwen4 Max、MiniMax M4(皆Go $15)、Step 5(限時, Go $60)、LongCat-2.5(付費, Go $60; 11-10複查時舊表只見LongCat 2.5 Free)、Hy4 flash(Go $100)、Beam Contributor(∞, 限地區·限時)、SubQ Savant 1.4 Free(∞, 限時)。'),
+            goHead.includes('已無10列: GLM-5.2、Kimi K2.7 Code、LongCat-2.0、Step 5 Preview、Beam Free、Hy4 preview、Hy3、MiMo-V2.5、MiMo-V2.5-Pro、LongCat 2.5 Free'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true])
+    })
+
+    it('用量與額度段: 全部Go模型共用同一組5小時／週／月額度(引Console Go頁原文與FAQ原文); 各模型所列月額為只用該模型時之上限; 方案月費與Go Teams說明; 5小時窗20%經使用端實測相符、週50%未再核', function() {
+        let r = [
+            goHead.includes('★ 用量與額度〔Console Go頁Limits分頁, 2026-12-09; 5小時／週／月之比例為2026-11-03抄錄之舊文件頁〈Usage limits〉〕 ★'),
+            goHead.includes('方案月費: Go $10/月、Go Plus $40/月(Console Go頁2026-12-09; 該頁結構化資料另列Go Teams $20/人/月, 但Limits表已無Go Teams欄)'),
+            goHead.includes('★全部Go模型共用同一組5小時／週／月額度★——Console Go頁原文「All Go models draw on the same limits」'),
+            goHead.includes('FAQ「Go includes open-weight models that draw from shared 5-hour, weekly, and monthly limits. Each model\'s published limits assume using it exclusively.」(2026-12-09抄錄)'),
+            goHead.includes('各模型所列之月額與每5小時估計請求數, 是「只用該模型時」之上限'),
+            goHead.includes('不是各模型各自獨立之額度; 混用多個模型時各模型如何折算, 本套件未實測(頁面表另有「Relative request allowances」比例條欄, 快照表未收其值)'),
+            goHead.includes('其中5小時窗20%經使用端2026-12-09實測相符'),
+            goHead.includes('週50%未再核'),
+            !goHead.includes('每個模型各有月額(隨方案而異: Go $10/月、Go Plus $40/月、Go Teams $20/人/月; 例glm-5.3-flash為$60／$180／$65)'),
+            !goHead.includes('★ 用量與額度〔官方Go頁〈Usage limits〉〕 ★'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true])
+    })
+
+    it('更正「官方月額逐模型獨立」: 檔頭〈用量端點之限制〉改為共用額度之說明並逐句複核其後推得之句子; 舊句不再出現', function() {
+        let r = [
+            goHead.includes('★ 用量端點之限制 ★ 用量端點(opencodeGoUsage／goQuotaGate所用)只回該把金鑰「整把」之三視窗百分比(rolling／weekly／monthly), 無逐模型分項:'),
+            goHead.includes('〔2026-12-09更正〕本段原(2026-11-07)寫「官方月額逐模型獨立」, 與官方現載不符:'),
+            goHead.includes('即全部Go模型共用同一組5小時／週／月額度, 各模型所列為只用該模型時之上限; 據此整把金鑰之單一百分比應即該共用額度之用量(推論, 未另以多模型混用實測)。'),
+            goHead.includes('①quotaGate以單一百分比(任一視窗≥95)擋該把金鑰之全部ocgo:條目——行為不變, 且與額度共用相符'),
+            goHead.includes('不是「各模型獨立之額度被一併誤擋」之限制;'),
+            goHead.includes('②「無從得知是哪個模型用掉額度」(提出端2026-11-07實查: rolling 0%、weekly 50%、monthly 25%, 無法歸因到模型)——仍屬實(端點無逐模型分項), 但額度本即共用, 並非缺陷;'),
+            goHead.includes('③Unlimited之免費期模型(iceman-contributor-free; 本表列為「∞」, 舊文件頁2026-11-07標示「不計額度」; 是否計入該共用額度未核實), 但該把金鑰因付費模型被擋時, 它們也一併被略過;'),
+            goHead.includes('此句不依賴「逐模型獨立」, 仍成立。'),
+            !goHead.includes('不計額度, 但該把金鑰因付費模型被擋時'),
+            !goHead.includes('無逐模型分項, 而官方月額逐模型獨立:'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true])
+    })
+
+    it('更正之延伸: goQuotaGate.mjs與opencodeGoUsage.mjs檔頭依「逐模型獨立」推得之句子已改(共用額度; quotaGate以單一百分比擋全部ocgo:條目仍保留); 舊句不再出現', function() {
+        let r = [
+            gate.includes('【用量端點之限制(2026-11-07 Gitea #92補記; 不改行為)】用量端點只回「整把金鑰」之三視窗(rolling／weekly／monthly)百分比, 沒有逐模型分項'),
+            gate.includes('2026-12-09依Console Go頁更正: 全部Go模型共用同一組5小時／週／月額度(「All Go models draw on the same limits」'),
+            gate.includes('故本層以單一百分比(任一視窗≥門檻)擋該把金鑰之「全部」ocgo:條目'),
+            gate.includes('與額度共用相符, 非各模型獨立之額度被誤擋'),
+            !gate.includes('而官方各模型月額獨立(見providers.mjs檔頭【OpenCode Go】段之官方月額表)'),
+            usage.includes('全部Go模型共用同一組5小時／週／月額度(2026-12-09 Console Go頁'),
+            usage.includes('限制(2026-11-07 Gitea #92補記): 端點只回「整把金鑰」之三視窗百分比, 無逐模型分項;'),
+            !usage.includes('【三視窗語意(官方Go頁「Usage limits」)】每個模型各有月額(美元, 依方案而異), 5小時視窗＝月額20%、週＝50%、月＝100%。'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+    })
+
+    it('條目註解之月額來源與Go Teams: 條目區共通註解改指Console Go頁、已無Go Teams欄; minimax條「月額$20(最低)」限定為本目錄條目中最低; 各條月額與2026-12-09表一致', function() {
+        let r = [
+            providersSrc.includes('//「月額」為Console Go頁(2026-12-09 Limits分頁, 見檔頭★官方月額表★)之Go方案(Go Plus另計; 該表已無Go Teams欄)每模型「只用該模型時」之月額(全部Go模型共用同一組額度)'),
+            !providersSrc.includes('之Go方案(Go Plus／Go Teams另計)每模型月額'),
+            entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('月額$20(本目錄條目中最低; 2026-12-09表另有多個未收模型為$15)'),
+            !entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('月額$20(最低)'),
+            //「密集使用最先到頂」限定為只用該模型時(額度為全部Go模型共用; 外審B E1)
+            entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('5小時視窗僅$4(月額之20%), 只用該模型時, 密集使用最先到頂(額度為全部Go模型共用)。'),
+        ]
+        //各條之月額(註解) ↔ 2026-12-09表之Go月額(自SNAPSHOT_ROWS取, 列名對照: 條目id → 頁面列名)
+        let NAMES = {
+            'ocgo:opencode-go/deepseek-v4.1-flash': ['DeepSeek V4.1 Flash 1017', '月額$100'],
+            'ocgo:opencode-go/minimax-m3.1-flash': ['MiniMax M3.1 Flash', '月額$20'],
+            'ocgo:opencode-go/qwen3.8-flash': ['Qwen3.8 Flash', '月額$30'],
+            'ocgo:opencode-go/glm-5.3-flash': ['GLM-5.3-Flash', '月額$60'],
+            'ocgo:opencode-go/mimo-v2.6-flash': ['MiMo-V2.6-Flash', '月額$60'],
+            'ocgo:opencode-go/muse-spark-1.3-contributor': ['Muse Spark 1.3 Contributor Limited regions', '月額$60'],
+        }
+        for (let [id, [name, note]] of Object.entries(NAMES)) {
+            let row = SNAPSHOT_ROWS.find((s) => s.startsWith(`| ${name} | `))
+            let moGo = row ? (row.match(/Go: (\$[\d,]+|∞); Go Plus: [^|]+\|$/) || [])[1] : ''
+            //金額須完整相符: 「月額$30」不得被「月額$300」湊中(外審B I1), 故其後不可再接數字、千分位逗號或小數點
+            let noteRe = new RegExp(note.replace(/[$.]/g, '\\$&') + '(?![\\d,.])')
+            r.push([id, noteRe.test(entrySrc(id)), `月額${moGo}` === note])
+        }
+        assert.strict.deepEqual(r.slice(0, 5), [true, true, true, true, true])
+        assert.strict.deepEqual(r.slice(5).map((x) => x.join('|')), Object.entries(NAMES).map(([id]) => `${id}|true|true`))
+    })
+
+    it('Claude Haiku 5.5使用端實測(長脈絡實作一次即耗盡5小時窗): 標明使用端實測、非本套件實測、未收為條目; 數字逐項在(183步中181步逾100K、最大607K、$5.90、快取讀取75.4M token、兩把5小時窗$2.89／$3.01)', function() {
+        let r = [
+            goHead.includes('【Claude Haiku 5.5之使用端實測(使用端實測, 主控2026-12-09; 非本套件實測; 未收為條目)】'),
+            goHead.includes('Go之claude-haiku-5-5(Go月額$15)做一次實作類任務(同一工作樹改碼、跑測試): 183步中181步之脈絡逾100K token(最大607K),'),
+            goHead.includes('落在逾100K之分級價、以快取讀取為主; opencode估計約$5.90(快取讀取75.4M token約$3.77、輸出含推理約$1.24、快取寫入約$0.89);'),
+            goHead.includes('兩把金鑰之5小時窗各於opencode估約$2.89、$3.01時到頂(合計約$5.90; 月額$15之20%＝$3, 相符)'),
+            goHead.includes('長脈絡之實作類任務以Haiku跑, 月額$15使一次實作即可耗盡5小時窗; 同題DeepSeek V4.1 Flash一整輪約耗1個月額百分點。'),
+        ]
+        //未收為條目: ocgo:條目中無haiku
+        let goIds = providers.map((p) => p.id).filter((id) => id.startsWith('ocgo:'))
+        r.push(goIds.some((id) => /haiku/.test(id)))
+        assert.strict.deepEqual(r, [true, true, true, true, true, false])
+    })
+
+    it('2026-12-09清單新見hy4-flash／hy4／glm-5.4: 記入檔頭、本輪均不收、hy4-flash待第1042項實測後另議; ocgo:條目仍7條且不含此三者', function() {
+        let r = [
+            goHead.includes('【2026-12-09 Go型錄新見(本輪不收為條目)】主控2026-12-09 13:2x匿名GET Go模型清單端點'),
+            goHead.includes('列36個id, 含hy4-flash、hy4、glm-5.4、claude-haiku-5-5(完整清單本輪未重抓, 本套件未連網核對);'),
+            goHead.includes('其中glm-5.4為2026-12-02未收清單所無者(Console Go頁表列「GLM-5.4 New」, Go $15／Go Plus $60); hy4、hy4-flash已在2026-12-02未收清單'),
+            goHead.includes('hy4-flash待使用端第1042項(排程)之實測後另議; 三者本輪均不收。'),
+        ]
+        let goIds = providers.map((p) => p.id).filter((id) => id.startsWith('ocgo:'))
+        r.push(goIds.length, goIds.some((id) => /hy4|glm-5\.4/.test(id)))
+        assert.strict.deepEqual(r, [true, true, true, true, 7, false])
+    })
+
+    it('多把金鑰換鑰之副作用警示: 檔頭Go段與README各一句(換金鑰即以完整提示詞重新開始; 會寫檔之任務後一把在已被改過之環境重跑、結果不可用; 此類任務只給一把金鑰, 到頂即停; --session續接未實測); 本輪只補文件', function() {
+        let r = [
+            goHead.includes('★ 多把金鑰換鑰之副作用〔使用端實測, 2026-12-09; 本輪只補文件, 不加選項、不改遞補行為〕 ★'),
+            goHead.includes('ocgo:條目帶多把金鑰時, 換金鑰即以「完整提示詞」重新開始(另起新工作階段, 不續接前一把之工作階段);'),
+            goHead.includes('會寫檔或有其他副作用之任務, 前一把中途到頂時, 後一把在「已被前一把改過」之環境重跑, 結果不可用'),
+            goHead.includes('此類任務請只給一把金鑰, 到頂即停、由呼叫端處置(使用端已改為可寫入之任務只帶一把金鑰);'),
+            goHead.includes('以 `--session` 換金鑰續接同一工作階段是否可行, 未實測。'),
+            readme.includes('**金鑰遞補之副作用（2026-12-09，使用端實測）**：條目帶多把金鑰時，換金鑰即以完整提示詞重新開始；**會寫檔或有其他副作用之任務**，前一把中途到頂時，後一把在已被改過之環境重跑，結果不可用；此類任務請只給一把金鑰，到頂即停由呼叫端處置'),
+            readme.includes('（以 `--session` 換金鑰續接同一工作階段是否可行未實測；本輪只補文件，遞補行為不變）'),
+            readme.includes('換鑰之副作用見〈Options for dispatchAiFallback〉之「金鑰遞補之副作用」：會寫檔之任務只給一把金鑰'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+    })
+
+    it('README Go段: 全部Go模型共用同一組額度(引原文)、方案月費與Go Teams欄、percent換算句、月額欄與2026-12-09表核對、未收清單補Haiku使用端實測與新見id; 舊句已改', function() {
+        let r = [
+            readme.includes('Go 是 OpenCode Console 的月費訂閱（Go $10／Go Plus $40；Console Go 頁另列 Go Teams $20 每人，但其 Limits 表已無 Go Teams 欄）。**全部 Go 模型共用同一組 5 小時／週／月額度**'),
+            readme.includes('（Console Go 頁 2026-12-09 原文「All Go models draw on the same limits」；FAQ：「Go includes open-weight models that draw from shared 5-hour, weekly, and monthly limits. Each model\'s published limits assume using it exclusively.」）'),
+            readme.includes('各模型所列之月額與每 5 小時估計請求數是「只用該模型時」之上限，不是各模型各自獨立之額度'),
+            !readme.includes('每個模型各有月額，5 小時視窗＝月額 20%、週＝50%、月＝100%）'),
+            readme.includes('「某模型還剩幾次」須自行依官方各模型月額換算（額度為全部 Go 模型共用，各模型所列月額為只用該模型時之上限；混用多個模型時之折算本套件未實測）'),
+            readme.includes('月額欄與 Console Go 頁 2026-12-09 之表逐條核對一致'),
+            readme.includes('`claude-haiku-5-5` 之使用端實測（使用端實測、非本套件實測；未收為條目）'),
+            readme.includes('2026-12-09 清單新見 `glm-5.4`（`hy4`、`hy4-flash` 早在 2026-12-02 之未收清單），本輪均不收'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+    })
+
+})
+
+
+// 2026-12-09 da1209c(第1044項收尾; 主控裁示1): goQuotaGate.mjs〔Unlimited免費期條目之連坐〕段原稱「免費期模型於到頂金鑰上是否仍可呼叫從未實測」,
+//   與providers.mjs檔頭記載之2026-11-30 da762c實證(月視窗到頂之金鑰上, 以quotaGate: false對beam-free簡答1次, 6.9秒成功)不一致。
+//   該段改為寫明實證之條件與範圍(只該次、該模型、該視窗), 未實證之條件仍標未實證; 同類之概括句(providers.mjs、README之「到頂金鑰上仍可用」)一併加限定。純註解與README, 零行為變更。
+// 規格來源(任務書〈要做〉1): 斷言錨定在目標句本身(帳本R-CONSOLE-1教訓), 並以負向斷言守舊句不再出現。
+describe('da1209c(第1044項收尾): goQuotaGate.mjs〔Unlimited免費期條目之連坐〕段與2026-11-30實證對齊', function() {
+
+    let gate = readSrc('../src/goQuotaGate.mjs')
+    let readme = readSrc('../README.md')
+
+    //連坐段: 自段標題行至下一個「// 【」段標題行之前(不含)
+    let section = (() => {
+        let lines = gate.split(/\r?\n/)
+        let i = lines.findIndex((s) => s.startsWith('// 【Unlimited免費期條目之連坐'))
+        if (i < 0) {
+            return ''
+        }
+        let k = i + 1
+        while (k < lines.length && !lines[k].startsWith('// 【')) {
+            k++
+        }
+        return lines.slice(i, k).join('\n')
+    })()
+
+    it('連坐段可定位, 且仍保留既有首句(整把金鑰被擋、iceman-contributor-free亦被略過)', function() {
+        let r = [
+            section.length > 0,
+            section.includes('被擋的是「整把金鑰」, 故該金鑰因付費模型用量達門檻時, 免費期條目(iceman-contributor-free; 原另有beam-free, 2026-12-02已自內建目錄移除)亦被略過。'),
+            section.includes('曾評估「內建之免費期條目不受該金鑰用量門檻約束」而不採'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true])
+    })
+
+    it('2026-11-30實證之條件與範圍寫明: 只該次、該模型(beam-free, 已下架)、該視窗(月視窗到頂, 5小時與週0%)、quotaGate: false簡答1次逾時60秒、6.9秒成功', function() {
+        let r = [
+            section.includes('2026-11-30 da762c已取得一次實證(只該次、該模型、該視窗)'),
+            section.includes('月視窗已到頂(rate-limited, 100%; 5小時、週視窗0%)之一把金鑰上'),
+            section.includes('以quotaGate: false對ocgo:opencode-go/beam-free(當時之Unlimited免費期條目, 已於2026-12-02因上游下架自內建目錄移除)簡答1次(逾時60秒), 6.9秒成功。'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true])
+    })
+
+    it('未實證之條件仍標未實證: 5小時／週視窗到頂、現存iceman-contributor-free、是否計入共用額度、多次或長提示', function() {
+        let r = [
+            section.includes('仍未實證: ①5小時視窗或週視窗到頂時, 免費期模型是否仍可呼叫;'),
+            section.includes('②現存之Unlimited免費期條目iceman-contributor-free於到頂金鑰上是否可呼叫(上列實證之對象beam-free已下架);'),
+            section.includes('③Unlimited模型是否計入該共用額度;'),
+            section.includes('④多次呼叫或長提示是否同樣成功。'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true])
+    })
+
+    it('行為決定不變且理由改寫: 「故行為不改」、逾時風險限定於未實證之視窗與模型、免費池逾時只作條件句、改為待裁示(見R-OCGO-5); 舊句不再出現', function() {
+        let r = [
+            section.includes('故行為不改: 繞過門檻在未實證之視窗與模型上, 仍可能把「略過一次」換成「整個逾時(預設300秒)」'),
+            section.includes('免費池〔Console方案〕到頂時run不結束只到逾時, 免費期模型於到頂金鑰上若亦如此即只到逾時; 上列月視窗之一次實證未出現此情形'),
+            section.includes('是否內建「免費期條目免於整把金鑰之門檻」待裁示(須另加條目標記, 並隨免費期結束下架或改標), 見規則帳本R-OCGO-5。'),
+            //舊句(整段「缺證據」結論與「待實證」)不再出現; 「缺證據」只作為2026-11-07當時之理由出現
+            !section.includes('從未實測'),
+            !section.includes('是否仍可呼叫仍未實測'),
+            !section.includes('而不採: 缺證據——'),
+            section.includes('(2026-11-07當時之理由: 缺證據——'),
+            !section.includes('待實證(在用量≥門檻之金鑰上以quotaGate: false對一條免費期條目做一次短逾時呼叫)後再決定是否內建'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+    })
+
+    it('跨檔事實一致: 連坐段、providers.mjs檔頭、README三處對同一次實證記同一數字(6.9秒)與同一日期(2026-11-30), 且providers.mjs之兩處概括句已限定視窗', function() {
+        let secSec = (section.match(/(\d+\.\d)秒成功/) || [])[1]
+        let hdrSec = (goHead.match(/於月視窗已到頂之key#1以quotaGate:false簡答(\d+\.\d)s成功/) || [])[1]
+        let readmeSec = (readme.match(/(\d+\.\d) 秒成功——\*\*免費期模型於到頂金鑰上仍可用/) || [])[1]
+        let r = [
+            secSec === '6.9',
+            hdrSec === secSec,
+            readmeSec === secSec,
+            goHead.includes('2026-11-30 da762c重驗簡答7.0s, 並於月視窗已到頂之key#1'),
+            //第一處概括句(R-OCGO-1實測段): 加限定, 舊式無限定寫法不再出現
+            goHead.includes('另以quotaGate:false於到頂之key#1簡答beam-free 1次6.9s成功(月視窗到頂之金鑰上, 該次該模型仍可用; 5小時、週視窗到頂時未測; R-OCGO-5)。'),
+            !goHead.includes('6.9s成功(免費期模型於到頂金鑰上仍可用; R-OCGO-5)'),
+        ]
+        assert.strict.deepEqual(r, [true, true, true, true, true, true])
+    })
+
+    it('README第108條⑧之概括句已限定: 僅月視窗到頂之該次實測, 5小時、週視窗到頂時未測; 舊式無限定寫法不再出現', function() {
+        let r = [
+            readme.includes('6.9 秒成功——**免費期模型於到頂金鑰上仍可用**（僅第 1 把月視窗到頂之該次實測；5 小時、週視窗到頂時未測），而 `quotaGate` 預設會連同略過'),
+            !readme.includes('6.9 秒成功——**免費期模型於到頂金鑰上仍可用**，而 `quotaGate` 預設會連同略過'),
+        ]
+        assert.strict.deepEqual(r, [true, true])
     })
 
 })

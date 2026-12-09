@@ -1,6 +1,6 @@
 # 現況(state)——dai807:beam-free 兩條目因上游下架移除(2026-12-02)
 
-> 類型:opencode 免費條目／OpenCode Go 條目之上游下架對齊(連網守門紅燈);承 dai799(`state.md` 之「dai799」小節)同形狀.索引見 `sgud/state/state.md`;規則帳本 `sgud/rule/rulebook_opencodefree.md` R-OCFREE-2、`sgud/rule/rulebook_opencodego.md` R-OCGO-1⑩、型錄漂移紀錄 `sgud/rule/rulebook_opencodego_drift.md` 2026-12-02 則.只記現況,過程見 `sgud/exp/experience.md`.
+> 類型:opencode 免費條目／OpenCode Go 條目之上游下架對齊(連網守門紅燈);承 dai799(`state_da762.md` 之「dai799」小節)同形狀.索引見 `sgud/state/state.md`;規則帳本 `sgud/rule/rulebook_opencodefree.md` R-OCFREE-2、`sgud/rule/rulebook_opencodego.md` R-OCGO-1⑩、型錄漂移紀錄 `sgud/rule/rulebook_opencodego_drift.md` 2026-12-02 則.只記現況,過程見 `sgud/exp/experience.md`.
 
 ## 一、版本與未發布之改動
 

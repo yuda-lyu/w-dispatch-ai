@@ -183,7 +183,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
                 providersSrc.includes('(beam-contributor為2026-12-02新見之id: 型錄單價0、go.monthly_usage為null'),
                 providersSrc.includes('(2026-12-01型錄時之未收27個: 同上清單去掉beam-contributor; 差異見漂移紀錄2026-12-02。)'),
                 providersSrc.includes('beam-free〔已於2026-12-02自目錄移除, 此為當時記載〕＝不訓練、保留30天'),
-                providersSrc.includes('Unlimited之免費期模型(iceman-contributor-free)不計額度,'),
+                providersSrc.includes('Unlimited之免費期模型(iceman-contributor-free; 本表列為「∞」, 舊文件頁2026-11-07標示「不計額度」; 是否計入該共用額度未核實)'),
                 providersSrc.includes('//══ 以下7條為OpenCode Go(月費訂閱)之CLI類條目('),
             ]
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true])

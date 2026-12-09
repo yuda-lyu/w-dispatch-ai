@@ -171,8 +171,9 @@
 //   註記: 〔官方〕＝官方文件所載; 〔本機實測〕＝da65於本機(opencode 1.19.5、一把已訂閱Go之金鑰)2026-11-03當日實跑; 〔提出端〕＝issue #65提出端(使用端)
 //   自述之實測, 本機未重現——不得當成已驗證。
 //
-//   權威來源(2026-11-03逐頁重查; 官方文件無「Go」專頁於 /docs/go/, 一律在 /docs/console/go/):
-//     https://opencode.ai/v2/docs/console/go/        ← 【主】方案、模型表、各模型月額、額度比例、隱私前提、端點、Extra Usage
+//   權威來源(2026-11-03逐頁重查; 官方文件無「Go」專頁於 /docs/go/, 一律在 /docs/console/go/; 2026-12-09起各模型月額與每5小時估計請求數改以Console Go頁為準):
+//     https://opencode.ai/v2/docs/console/go/        ← 【主】方案、額度比例(5小時20%／週50%／月100%, 2026-11-03抄錄; Console Go頁表未載)、隱私前提、端點、Extra Usage; 其〈Usage limits〉之各模型月額已由下行之Console Go頁取代(見★官方月額表★)
+//     https://opencode.ai/console/go                 ← 【月額表主來源】(2026-12-09起)Limits分頁: 各模型Go／Go Plus之每5小時估計請求數與月額、「全部Go模型共用同一組額度」; 伺服器端渲染, 匿名GET可讀
 //     https://opencode.ai/v2/docs/console/api/inference/ ← usage.opencode.allowance(Go專屬: 本次請求計入額度之美元數)、billing_source(go／go-plus)
 //     https://opencode.ai/v2/docs/console/harnesses/ ← Go基底 /inference/go、x-opencode-session
 //     https://opencode.ai/inference/go/v1/models     ← Go公開型錄(匿名可查; 2026-11-03當日28個、2026-11-07複查30個、2026-11-10複查30個、2026-11-30複查37個、2026-12-01複查35個、2026-12-02複查35個〔漂移見【條目與收錄】段之漂移紀錄〕; 帶金鑰注入之CLI型錄 `opencode models opencode-go` 於2026-11-03為30個)
@@ -198,8 +199,11 @@
 //     本套件REST轉接器為一般HTTP呼叫, 不維持session、不是coding agent; 一般REST呼叫是否被官方允許文件未載, 保守不收。opencode CLI本身即官方支援之客戶端(自帶session標頭), 走CLI才是明確認可之路。
 //     自行要打REST者須經opt.headers帶x-opencode-session並自負其責(見診斷流程之MissingSessionID)。
 //
-//   ★ 用量與額度〔官方Go頁〈Usage limits〉〕 ★
-//     以美元月額計, 每個模型各有月額(隨方案而異: Go $10/月、Go Plus $40/月、Go Teams $20/人/月; 例glm-5.3-flash為$60／$180／$65), 5小時視窗＝月額20%、週＝50%、月＝100%;
+//   ★ 用量與額度〔Console Go頁Limits分頁, 2026-12-09; 5小時／週／月之比例為2026-11-03抄錄之舊文件頁〈Usage limits〉〕 ★
+//     方案月費: Go $10/月、Go Plus $40/月(Console Go頁2026-12-09; 該頁結構化資料另列Go Teams $20/人/月, 但Limits表已無Go Teams欄)。額度以美元月額計:
+//     ★全部Go模型共用同一組5小時／週／月額度★——Console Go頁原文「All Go models draw on the same limits」; FAQ「Go includes open-weight models that draw from shared 5-hour, weekly, and monthly limits. Each model's published limits assume using it exclusively.」(2026-12-09抄錄)。
+//     各模型所列之月額與每5小時估計請求數, 是「只用該模型時」之上限(例Claude Haiku 5.5為Go $15、DeepSeek V4.1 Flash 1017為Go $100), 不是各模型各自獨立之額度; 混用多個模型時各模型如何折算, 本套件未實測(頁面表另有「Relative request allowances」比例條欄, 快照表未收其值)。
+//     5小時視窗＝月額20%、週＝50%、月＝100%(2026-11-03文件頁說法; 其中5小時窗20%經使用端2026-12-09實測相符〔Claude Haiku 5.5月額$15之20%＝$3, 兩把金鑰之5小時窗各於約$2.89、$3.01到頂〕, 週50%未再核);
 //     到頂後可繼續用免費模型, 或於Go頁開Extra Usage改落回按量餘額(Go Teams預設開)。每次推論回應以 usage.opencode.allowance 回報本次計入額度之美元數。
 //     三視窗之查詢端點「官方文件未載」, 為實測所得、非官方承諾: GET https://opencode.ai/inference/go/v1/usage ＋ Authorization: Bearer, 見opencodeGoUsage.mjs檔頭。
 //     本套件處置: 匯出opencodeGoUsage供呼叫端排程; 遞補層(dispatchAiFallback)另於選到Go條目之某把金鑰前以quotaGate(src/goQuotaGate.mjs, 2026-11-04 Gitea #67)查該金鑰之三視窗用量,
@@ -207,6 +211,11 @@
 //     「到頂前即停」, 不倚賴Go到頂時 `opencode run` 之行為(該行為於2026-11-16由使用端實測: 週視窗到頂後run同樣不結束, 本轉接器讀到錯誤列即終止並回errorType 'quota'＋limitScope 'key'——
 //     見dispatchOpencode.mjs檔頭【OpenCode Go】段與opencodeLimit.mjs檔頭【訂閱(opencode-go)到頂】; 遞補層對該結果改換組內下一把金鑰, 見dispatchAiFallback檔頭【轉接器回報之額度用盡】); 呼叫端仍宜以timeoutMs封頂。
 //     CLI條目(含ocgo:)之實際併發另受cliSpawnGate限制(預設只對opencode: 機器上opencode.exe數達max(1, 核心數-1)、RAM已用>0.85或CPU>0.90即等, spawnGate:false關閉; 見cliSpawnGate.mjs檔頭)。
+//
+//   ★ 多把金鑰換鑰之副作用〔使用端實測, 2026-12-09; 本輪只補文件, 不加選項、不改遞補行為〕 ★
+//     ocgo:條目帶多把金鑰時, 換金鑰即以「完整提示詞」重新開始(另起新工作階段, 不續接前一把之工作階段); 會寫檔或有其他副作用之任務, 前一把中途到頂時, 後一把在「已被前一把改過」之環境重跑, 結果不可用
+//     (使用端實例: 同一工作樹改碼之任務, 第1把之5小時窗到頂後換第2把, 於已被改過之工作樹以完整提示詞另起新工作階段, 產出不可用; 事件紀錄可見兩次try與其間之額度失敗)。
+//     此類任務請只給一把金鑰, 到頂即停、由呼叫端處置(使用端已改為可寫入之任務只帶一把金鑰); 以 `--session` 換金鑰續接同一工作階段是否可行, 未實測。
 //
 //   ★ 隱私前提〔官方Go頁〈Enable restricted models〉〈Privacy〉; 工作區Settings›Privacy, 僅owner／admin可改〕 ★
 //     預設擋「以請求資料訓練之付費端點」, 允許地區為歐洲與美國(未存隱私設定之工作區另允許來自中國之Global請求)。
@@ -246,6 +255,13 @@
 //     (2026-11-30型錄時之未收27個: 同上清單去掉beam-contributor、hy4-flash、step-5, 另有kimi-k2.7-code、step-5-preview〔此二者2026-12-01已不在型錄〕; 差異見漂移紀錄2026-12-01。)
 //     (2026-11-10型錄時之未收22個: kimi-k3／k3.1-pro、glm-5.3／5.2、gpt-6-luna／5.6-luna、claude-haiku-5-5、gemini-4-argon、grok-4.7、deepseek-v4-pro、qwen3.8-max／3.7-plus、minimax-m3、
 //     longcat-2.0、longcat-2.5-free、hy3／hy4／hy4-preview、step-5-preview、mimo-v2.6-pro、kimi-k2.7-code、muse-spark-1.2-contributor; 差異見漂移紀錄2026-11-30。)
+//     【Claude Haiku 5.5之使用端實測(使用端實測, 主控2026-12-09; 非本套件實測; 未收為條目)】Go之claude-haiku-5-5(Go月額$15)做一次實作類任務(同一工作樹改碼、跑測試): 183步中181步之脈絡逾100K token(最大607K),
+//       落在逾100K之分級價、以快取讀取為主; opencode估計約$5.90(快取讀取75.4M token約$3.77、輸出含推理約$1.24、快取寫入約$0.89);
+//       兩把金鑰之5小時窗各於opencode估約$2.89、$3.01時到頂(合計約$5.90; 月額$15之20%＝$3, 相符)。
+//       長脈絡之實作類任務以Haiku跑, 月額$15使一次實作即可耗盡5小時窗; 同題DeepSeek V4.1 Flash一整輪約耗1個月額百分點。呼叫端要用Haiku跑實作類任務者先估脈絡與輪數, 不宜只看單價。
+//     【2026-12-09 Go型錄新見(本輪不收為條目)】主控2026-12-09 13:2x匿名GET Go模型清單端點(/inference/go/v1/models, 與/zen/go/v1/models同)列36個id, 含hy4-flash、hy4、glm-5.4、claude-haiku-5-5(完整清單本輪未重抓, 本套件未連網核對);
+//       其中glm-5.4為2026-12-02未收清單所無者(Console Go頁表列「GLM-5.4 New」, Go $15／Go Plus $60); hy4、hy4-flash已在2026-12-02未收清單(Console Go頁表列「Hy4」Go $60／Go Plus $240、「Hy4 flash New」Go $100／Go Plus $200)。
+//       hy4-flash待使用端第1042項(排程)之實測後另議; 三者本輪均不收。
 //     【Go型錄漂移紀錄】2026-11-07(主控任務20261107120446之ke339; 提出端Gitea #92匿名GET實查30個, 本機同日匿名GET複查屬實:
 //       公開型錄30個＝當日已收9個＋未收21個, 逐一對得上): 新增hy4(release 2026-11-04, 月額$60／$240／$65, 不訓練、保留0天, 未收)與
 //       crouton-alpha-free(release 2026-11-03, 限時免費; 當日收錄為ocgo:條目, 已於2026-11-10下架並自目錄移除, 見下一則);
@@ -266,7 +282,7 @@
 //       實測(條目原樣, 逾時120秒、validate 'nonempty'、OPENCODE_DISABLE_CLAUDE_CODE=1, 皆於UTC+8 13:00前後之離峰): beam-free、deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free簡答成交(5.0～7.0s);
 //       minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor皆4.3～5.4s即「Model access is disabled. Change model access at …/go.」(見上錯誤字樣對照; 既有條目不移除, 待裁示);
 //       deepseek-v4.1-flash另推理題、read、寫檔金絲雀(被擋未落地)皆過; hungerg-free、hy4-flash-free簡答、推理題、read、寫檔金絲雀(被擋未落地)皆過 → 依R-OCGO-1⑩收錄(脈絡長度未測, 不送大脈絡)。
-//       另以quotaGate:false於到頂之key#1簡答beam-free 1次6.9s成功(免費期模型於到頂金鑰上仍可用; R-OCGO-5)。外部呼叫合計20次(另opencodeGoUsage與`opencode models`之不呼叫模型之查詢)。
+//       另以quotaGate:false於到頂之key#1簡答beam-free 1次6.9s成功(月視窗到頂之金鑰上, 該次該模型仍可用; 5小時、週視窗到頂時未測; R-OCGO-5)。外部呼叫合計20次(另opencodeGoUsage與`opencode models`之不呼叫模型之查詢)。
 //       官方Go頁網址由 /v2/docs/console/go/ 改為 /docs/console/go/(301轉址; 上列權威來源之舊網址仍可達), 且該頁已載用量端點(GET /inference/go/v1/usage, 回應形狀同opencodeGoUsage所驗,
 //       含 'rate-limited' 狀態字、401無效金鑰、403 EntitlementError)——本檔與opencodeGoUsage.mjs之「官方文件未載」句為2026-11-03之事實, 改寫待另案(見sgud state之da762c待辦)。
 //       條目總數41 → 43(ocgo:共8 → 10條); 未設OPENCODE_GO_KEYS者仍為33條; 既有條目之id、欄位與相對順序零改動。
@@ -297,16 +313,53 @@
 //       未對下架id以真模型呼叫驗證(本輪禁用金鑰、不呼叫模型; 下架判準⑩之「依條目呼叫回ProviderModelNotFoundError」仍屬推定)。
 //       Console方案其餘oc:opencode/*(9條)皆仍在匿名/zen/v1/models與opencode models清單、zen:jev-1.13-free仍在匿名/zen/v1/models, 零改動。
 //
-//   ★ 官方月額表〔官方Go頁〈Usage limits〉, 2026-11-07本機匿名GET抄錄; 未實測, 依官方表; 單位美元/月: Go／Go Plus／Go Teams; 5小時視窗＝月額20%、週＝50%〕 ★
-//     GLM-5.3-Flash 60／180／65、GLM-5.3 15／120／20、GLM-5.2 60／180／65、Kimi K3.1 Pro 15／60／20、Kimi K3 15／60／20、Kimi K2.7 Code 60／180／65、LongCat-2.0 60／240／65、Step 5 Preview 15／60／20、
-//     Beam Free／Iceman Contributor Free 皆Unlimited(限時免費; 2026-11-10複查官方頁另列LongCat 2.5 Free亦Unlimited〔限時、Regions須選Global〕, 未收)、MiMo-V2.6-Flash 60／120／65、MiMo-V2.6-Pro 15／60／20、MiniMax M3.1 Flash 20／80／25、MiniMax M3 60／180／65、
-//     Muse Spark 1.3／1.2 Contributor 60／120／65、Qwen3.8 Max 15／60／20、Qwen3.8 Flash 30／90／35、Qwen3.7 Plus 60／180／65、DeepSeek V4.1 Flash 100／200／105、DeepSeek V4 Pro 15／60／20、
-//     Hy4 60／240／65、Hy4 preview 30／120／35、Hy3 60／240／65、Grok 4.7 15／60／20、GPT 6 Luna 15／60／20、GPT 5.6 Luna 15／60／20、Claude Haiku 5.5 15／60／20、Gemini 4 Argon 30／120／35(50%折扣至2026-11-30)。
-//     官方表另列MiMo-V2.5 60／120／65、MiMo-V2.5-Pro 15／60／20, 但公開型錄已無此二者(見上漂移紀錄)。其餘付費Go模型維持R-OCFREE-2「實測不到者不收」, 本機不對付費模型多次發請求; 上表供呼叫端依月額選extraProviders自帶條目, 非本套件實測值。
+//   ★ 官方月額表〔Console Go頁 https://opencode.ai/console/go 之Limits分頁(伺服器端渲染、匿名GET可讀), 2026-12-09抄錄(14:0x快照, 30個模型); 未實測, 依官方表; 單位: Est. requests / 5 hr＝每5小時估計請求數, Monthly limit＝美元/月, 各分Go／Go Plus〕 ★
+//     本表無Go Teams欄(同頁結構化資料仍列OpenCode Go Teams $20/人/月之方案; 頁面另有Individuals／Teams切換, Teams側是否另有表, 快照未載、未核)。全部Go模型共用同一組額度, 各列為「只用該模型時」之上限(見★用量與額度★)。「∞」＝無上限。
+//     以下30列為快照逐列原文(列名之New／Limited time／Contributor／Free／Limited regions為頁面徽章字樣; 守門測試逐列比對):
+//       | Model | Est. requests / 5 hr | Monthly limit |
+//       | Kimi K3 | Go: 98; Go Plus: 392 | Go: $15; Go Plus: $60 |
+//       | Gemini 4 Argon | Go: 142; Go Plus: 566 | Go: $15; Go Plus: $60 |
+//       | Qwen3.8 Max | Go: 162; Go Plus: 647 | Go: $15; Go Plus: $60 |
+//       | Grok 4.7 | Go: 169; Go Plus: 676 | Go: $15; Go Plus: $60 |
+//       | GLM-5.4 New | Go: 198; Go Plus: 792 | Go: $15; Go Plus: $60 |
+//       | Qwen4 Max | Go: 463; Go Plus: 1,850 | Go: $15; Go Plus: $60 |
+//       | Kimi K3.1 Pro | Go: 588; Go Plus: 1,180 | Go: $60; Go Plus: $120 |
+//       | MiniMax M4 New | Go: 790; Go Plus: 3,160 | Go: $15; Go Plus: $60 |
+//       | DeepSeek V4 Pro | Go: 1,040; Go Plus: 4,180 | Go: $15; Go Plus: $60 |
+//       | Step 5 New Limited time | Go: 1,700; Go Plus: 5,110 | Go: $60; Go Plus: $180 |
+//       | GPT-5.6 Luna | Go: 2,050; Go Plus: 8,200 | Go: $15; Go Plus: $60 |
+//       | GLM-5.3 | Go: 2,640; Go Plus: 5,280 | Go: $200; Go Plus: $400 |
+//       | Hy4 | Go: 2,710; Go Plus: 10,800 | Go: $60; Go Plus: $240 |
+//       | MiniMax-M3 | Go: 3,210; Go Plus: 9,620 | Go: $60; Go Plus: $180 |
+//       | MiMo-V2.6-Pro | Go: 3,260; Go Plus: 13,000 | Go: $15; Go Plus: $60 |
+//       | Claude Haiku 5.5 | Go: 3,850; Go Plus: 15,400 | Go: $15; Go Plus: $60 |
+//       | MiniMax M3.1 Flash | Go: 3,880; Go Plus: 15,500 | Go: $20; Go Plus: $80 |
+//       | GPT-6 Luna | Go: 4,230; Go Plus: 16,900 | Go: $15; Go Plus: $60 |
+//       | Qwen3.7 Plus | Go: 4,310; Go Plus: 12,900 | Go: $60; Go Plus: $180 |
+//       | Qwen3.8 Flash | Go: 5,400; Go Plus: 16,200 | Go: $30; Go Plus: $90 |
+//       | GLM-5.3-Flash | Go: 6,320; Go Plus: 18,900 | Go: $60; Go Plus: $180 |
+//       | LongCat-2.5 | Go: 11,400; Go Plus: 45,700 | Go: $60; Go Plus: $240 |
+//       | MiMo-V2.6-Flash | Go: 30,100; Go Plus: 60,200 | Go: $60; Go Plus: $120 |
+//       | DeepSeek V4.1 Flash 1017 | Go: 43,300; Go Plus: 86,700 | Go: $100; Go Plus: $200 |
+//       | Muse Spark 1.2 Contributor Limited regions | Go: 45,300; Go Plus: 90,600 | Go: $60; Go Plus: $120 |
+//       | Muse Spark 1.3 Contributor Limited regions | Go: 45,300; Go Plus: 90,600 | Go: $60; Go Plus: $120 |
+//       | Hy4 flash New | Go: 60,700; Go Plus: 121,000 | Go: $100; Go Plus: $200 |
+//       | Beam Contributor New Limited regions · Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |
+//       | Iceman Contributor Free Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |
+//       | SubQ Savant 1.4 Free New Limited time | Go: ∞; Go Plus: ∞ | Go: ∞; Go Plus: ∞ |
+//     漂移紀錄〔相對2026-11-07抄錄之舊表: 舊文件頁〈Usage limits〉, 三欄Go／Go Plus／Go Teams、美元/月、無每5小時估計請求數欄; 舊表共32列＝主表29列＋附註之MiMo-V2.5、MiMo-V2.5-Pro與2026-11-10複查加註之LongCat 2.5 Free; 只記差異、不重抄全表〕:
+//       逐列比對(2026-12-09): 兩表皆有22列(其中金額與11-07相同19列、變動3列); 新表新增8列; 舊表有而新表已無10列; Go Teams欄消失; 新增「Est. requests / 5 hr」欄。
+//       金額變動3列: GLM-5.3 Go $15 → $200(Go Plus $120 → $400); Kimi K3.1 Pro Go $15 → $60(Go Plus $60 → $120); Gemini 4 Argon Go $30 → $15(Go Plus $120 → $60; 11-07抄錄註「50%折扣至2026-11-30」)。
+//       新增8列: GLM-5.4、Qwen4 Max、MiniMax M4(皆Go $15)、Step 5(限時, Go $60)、LongCat-2.5(付費, Go $60; 11-10複查時舊表只見LongCat 2.5 Free)、Hy4 flash(Go $100)、Beam Contributor(∞, 限地區·限時)、SubQ Savant 1.4 Free(∞, 限時)。
+//       已無10列: GLM-5.2、Kimi K2.7 Code、LongCat-2.0、Step 5 Preview、Beam Free、Hy4 preview、Hy3、MiMo-V2.5、MiMo-V2.5-Pro、LongCat 2.5 Free(Iceman Contributor Free仍在表、仍為∞)。
+//     其餘付費Go模型維持R-OCFREE-2「實測不到者不收」, 本機不對付費模型多次發請求; 上表供呼叫端依月額選extraProviders自帶條目, 非本套件實測值。
 //
-//   ★ 用量端點之限制 ★ 用量端點(opencodeGoUsage／goQuotaGate所用)只回該把金鑰「整把」之三視窗百分比(rolling／weekly／monthly), 無逐模型分項, 而官方月額逐模型獨立:
-//     quotaGate以單一百分比(任一視窗≥95)擋該把金鑰之全部ocgo:條目, 無從得知是哪個模型用掉額度(提出端2026-11-07實查: rolling 0%、weekly 50%、monthly 25%, 無法歸因到模型)。
-//     Unlimited之免費期模型(iceman-contributor-free)不計額度, 但該把金鑰因付費模型被擋時, 它們也一併被略過; 要單獨使用者以quotaGate:false或逐條覆寫處理。
+//   ★ 用量端點之限制 ★ 用量端點(opencodeGoUsage／goQuotaGate所用)只回該把金鑰「整把」之三視窗百分比(rolling／weekly／monthly), 無逐模型分項:
+//     〔2026-12-09更正〕本段原(2026-11-07)寫「官方月額逐模型獨立」, 與官方現載不符: Console Go頁(2026-12-09)載「All Go models draw on the same limits」, FAQ載「Go includes open-weight models that draw from shared 5-hour, weekly, and monthly limits.
+//     Each model's published limits assume using it exclusively.」——即全部Go模型共用同一組5小時／週／月額度, 各模型所列為只用該模型時之上限; 據此整把金鑰之單一百分比應即該共用額度之用量(推論, 未另以多模型混用實測)。依「逐模型獨立」推得之句子逐句複核如下:
+//     ①quotaGate以單一百分比(任一視窗≥95)擋該把金鑰之全部ocgo:條目——行為不變, 且與額度共用相符(共用額度到頂時該把金鑰之付費Go模型皆受限), 不是「各模型獨立之額度被一併誤擋」之限制;
+//     ②「無從得知是哪個模型用掉額度」(提出端2026-11-07實查: rolling 0%、weekly 50%、monthly 25%, 無法歸因到模型)——仍屬實(端點無逐模型分項), 但額度本即共用, 並非缺陷; 要歸因須由呼叫端自行記錄各次呼叫之模型與用量(端點不提供);
+//     ③Unlimited之免費期模型(iceman-contributor-free; 本表列為「∞」, 舊文件頁2026-11-07標示「不計額度」; 是否計入該共用額度未核實), 但該把金鑰因付費模型被擋時, 它們也一併被略過; 要單獨使用者以quotaGate:false或逐條覆寫處理——此句不依賴「逐模型獨立」, 仍成立。
 //     (2026-11-30 da762c: 到頂之金鑰上以quotaGate:false呼叫beam-free成功, 即上句之「一併被略過」確有代價; 新收之hungerg-free、hy4-flash-free於公開型錄go.monthly_usage亦為null, 是否Unlimited未核實; 此二條已於2026-12-01因上游下架移除;
 //     beam-free〔原為Unlimited免費期條目之一〕已於2026-12-02因上游下架移除。)
 //
@@ -803,7 +856,7 @@ let providers = [
     //共通: provider為opencode-go(與model前綴同名)、金鑰變數OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)、須金鑰(不匿名)、唯讀鎖同其餘oc:條目、
     //檔位依CLI型錄(opencode 1.19.5 `opencode models opencode-go --verbose`)逐條核對。不收REST類Go條目(必帶x-opencode-session, 見檔頭)。
     //註記: 〔本機實測〕＝da65當日實呼(經resolveProviders＋dispatchAiFallback, 已訂閱Go之金鑰, variant依本條、OC_READONLY; 2026-11-30 da762c另以主控提供之2把已訂閱金鑰全數重驗, 各條註解標日期); 〔提出端〕＝issue #65自述, 本機未重驗; 〔CLI型錄〕＝型錄欄位。
-    //「月額」為官方Go頁〈Usage limits〉之Go方案(Go Plus／Go Teams另計)每模型月額, 5小時視窗為其20%、週50%; 單價為每百萬token美元(入／出)。
+    //「月額」為Console Go頁(2026-12-09 Limits分頁, 見檔頭★官方月額表★)之Go方案(Go Plus另計; 該表已無Go Teams欄)每模型「只用該模型時」之月額(全部Go模型共用同一組額度), 5小時視窗為其20%(使用端2026-12-09實測相符; 週50%為舊文件頁說法、未再核); 單價為每百萬token美元(入／出)。
     //不訓練者在前、會訓練者(iceman、muse)殿後。
     //(ocgo:opencode-go/beam-free: 2026-11-03 da65收錄為本群首條, 2026-12-02 dai807因已不在官方Go型錄而移除〔R-OCGO-1⑩〕; 收錄時之實測數據留於檔頭【OpenCode Go】段之Go型錄漂移紀錄2026-12-02, 移除依據見同段)
     {
@@ -836,8 +889,8 @@ let providers = [
             permission: OC_READONLY,
         },
         extraArgs: OC_EFFORT,
-        //官方: 不訓練、保留0天。〔CLI型錄〕release 2026-10-19, 推理, context 1000000、輸出512000、可輸入圖片, 檔位low/medium/high/xhigh/max。月額$20(最低); 單價$0.15/$0.60。
-        //〔提出端〕簡答8.7s成功。注意月額最低: 5小時視窗僅$4, 密集使用最先到頂。
+        //官方: 不訓練、保留0天。〔CLI型錄〕release 2026-10-19, 推理, context 1000000、輸出512000、可輸入圖片, 檔位low/medium/high/xhigh/max。月額$20(本目錄條目中最低; 2026-12-09表另有多個未收模型為$15); 單價$0.15/$0.60。
+        //〔提出端〕簡答8.7s成功。注意月額為本目錄條目中最低: 5小時視窗僅$4(月額之20%), 只用該模型時, 密集使用最先到頂(額度為全部Go模型共用)。
         //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(5.4s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
         //推定為該把金鑰所屬工作區之Go模型存取設定未開此模型(見檔頭錯誤字樣對照); 能否成功未證, 條目保留待裁示。
     },

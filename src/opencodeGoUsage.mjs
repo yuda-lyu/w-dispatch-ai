@@ -21,7 +21,7 @@ import fetchQuotaJson from './quota/fetchQuotaJson.mjs'
 //     "weekly": { "status": "ok", "percent": 4, "resetsAt": "2026-11-09T00:00:00.000Z" }, "monthly": { "status": "ok", "percent": 2, "resetsAt": "2026-12-03T09:36:23.000Z" } } }
 //     status實測只見'ok'; 'rate-limited'來自第三方記載與issue #65, 本機未撞限故未見過。
 //
-// 【三視窗語意(官方Go頁「Usage limits」)】每個模型各有月額(美元, 依方案而異), 5小時視窗＝月額20%、週＝50%、月＝100%。
+// 【三視窗語意(官方Go頁「Usage limits」; 2026-12-09更新)】全部Go模型共用同一組5小時／週／月額度(2026-12-09 Console Go頁: 「All Go models draw on the same limits」), 各模型所列月額(美元, 依方案而異)為只用該模型時之上限; 5小時視窗＝月額20%、週＝50%、月＝100%(2026-11-03文件頁說法; 5小時窗20%經使用端2026-12-09實測相符)。
 //   rolling＝5小時滾動視窗; weekly＝本機實測resetsAt為週一00:00Z; monthly＝帳務月(resetsAt為訂閱時刻之次月同時)。
 //   percent為0~100之整數(實測); 端點無每模型分項、無金額——「各模型月額不同、百分比如何換算成某模型還能呼叫幾次」屬呼叫端依官方表自行決定,
 //   本函數只回原值, 不換算金額。每次回應之 opencode.allowance(本次計入額度之美元數)在推論回應內, 不在此端點。

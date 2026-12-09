@@ -389,7 +389,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
             return i >= 0 && j > i ? s.slice(i, j) : ''
         }
         let t = read('README.md')
-        let st = read('sgud/state/state.md')
+        let st = read('sgud/state/state_da762.md') //2026-12-09 da1209c: da762／da762b 小節自state.md逐字搬至此檔(state.md逾30KB之整理)
         let r = [
             seg(ICE).includes('da762b補測(opencode 1.19.6, 同條目欄位): 推理題8.9s答對(47)、read工具讀相對路徑13.3s正確、寫檔金絲雀7.5s被唯讀鎖擋下未落地(errorType:\'denied\'、deniedRule bash (ls))'),
             seg(SEA).includes('da762b補測(opencode 1.19.6, 同條目欄位, variant high): 推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:\'denied\'、deniedRule bash (ls, printf \'OK\'))'),
