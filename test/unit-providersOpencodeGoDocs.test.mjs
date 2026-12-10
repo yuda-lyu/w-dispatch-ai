@@ -3,6 +3,7 @@ import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -215,16 +216,15 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
         assert.strict.deepEqual([s.includes('無法歸因於這1次'), s.includes('「用量計入」未能由此證明')], [true, true])
     })
 
-    it('目錄條目數與README／resolveProviders註解之39一致(2026-11-10 da405: 38 → 37; 2026-11-13 da-hy Gitea #137新增agy Hydrogen: 37 → 38; 2026-11-18 wda530下架oc:opencode/glm-5.3-flash-free: 38 → 37; 2026-11-21 dl583移除poolside兩條目: 37 → 35; 2026-11-24 tdai3新增oc:opencode/hy4-flash-free: 35 → 36; 2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799因上游下架移除該兩條: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39; 其中ocgo:為7條)', function() {
-        let n = providers.length
+    it('目錄條目數與README量級感受／resolveProviders註解所載一致(2026-11-10 da405: 38 → 37; 2026-11-13 da-hy Gitea #137新增agy Hydrogen: 37 → 38; 2026-11-18 wda530下架oc:opencode/glm-5.3-flash-free: 38 → 37; 2026-11-21 dl583移除poolside兩條目: 37 → 35; 2026-11-24 tdai3新增oc:opencode/hy4-flash-free: 35 → 36; 2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799因上游下架移除該兩條: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39; 2026-12-10 dai1063下架oc:opencode/flint-40b-free: 39 → 38; 其中ocgo:為7條)——2026-12-10起條數與最壞時間皆由目錄推得(test/tools/catalogScaleForTest.mjs), 不再逐輪硬寫', function() {
+        let c = countsOf(providers)
         let readme = readSrc('../README.md')
         let rp = readSrc('../src/resolveProviders.mjs')
         let r = [
-            n,
-            readme.includes('量級感受：內建providers 39條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 32 條），一個名額最壞39×300s＝195min（32 條時160min）；3階段RolePipeline最壞約9.8小時（32 條時約8.0小時'),
-            rp.includes('// => 39 []') && rp.includes('內建條目共39條〔含7條OpenCode Go之ocgo:'),
+            readme.includes(scaleSentenceOf(c)),
+            rp.includes(`// => ${c.total} []`) && rp.includes(`內建條目共${c.total}條〔含${c.go}條OpenCode Go之ocgo:`),
         ]
-        assert.strict.deepEqual(r, [39, true, true])
+        assert.strict.deepEqual(r, [true, true])
     })
 
 })

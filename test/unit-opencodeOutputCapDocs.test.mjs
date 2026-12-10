@@ -2,6 +2,7 @@ import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { DEFAULT_OUTPUT_TOKEN_MAX, OUTPUT_TOKEN_MAX_ENV } from '../src/outputTokenMax.mjs'
+import providers from '../src/providers.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
@@ -86,9 +87,10 @@ describe('providers.mjs檔頭【輸出上限與截斷診斷】段', function() {
         assert.strict.deepEqual(diag.includes(`把上限調為${DEFAULT_OUTPUT_TOKEN_MAX}`), true)
     })
 
-    it('維持32000之條目(原三條; 2026-11-30 da762新增oc:opencode/iceman-free後為四條)都明給outputTokenMax: 32000並附理由', function() {
+    it('維持32000之條目(原三條; 2026-11-30 da762新增oc:opencode/iceman-free後為四條; 2026-12-10 dai1063下架flint-40b-free後為三條)都明給outputTokenMax: 32000並附理由(行內註解條數＝目錄中outputTokenMax為32000之條數, 由目錄推得)', function() {
         let n = (providersSrc.match(/outputTokenMax: 32000, \/\//g) || []).length
-        assert.strict.deepEqual(n, 4)
+        let m = providers.filter((p) => p.outputTokenMax === 32000).length
+        assert.strict.deepEqual([n, m > 0], [m, true])
     })
 
 })

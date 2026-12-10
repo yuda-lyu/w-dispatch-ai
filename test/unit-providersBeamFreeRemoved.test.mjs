@@ -5,6 +5,7 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -33,12 +34,12 @@ let providersSrc = readSrc('../src/providers.mjs')
 let readme = readSrc('../README.md')
 
 //2026-12-02 dai807之後, 目錄中其餘條目之id(依目錄順序; 供「其餘條目之id與相對順序不變」之斷言, 取自移除前之目錄去掉兩條)
+//2026-12-10 dai1063: oc:opencode/flint-40b-free(原夾於hy4-flash-free與nemotron-3.5-lightning-free之間)因上游下架移除, 自本清單刪去(見unit-providersFlintFreeRemoved); 條數改由清單與README推得
 let OC_IDS = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
     'oc:opencode/deepseek-v4.1-flash-free',
     'oc:opencode/hy4-flash-free',
-    'oc:opencode/flint-40b-free',
     'oc:opencode/nemotron-3.5-lightning-free',
     'oc:opencode/nemotron-3.5-super-vl-free',
     'oc:opencode/iceman-free',
@@ -106,7 +107,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
 
     describe('條數與相對順序(R3)', function() {
 
-        it('oc:opencode/*恰為9條且依序為OC_IDS(連續相鄰); ocgo:恰為7條且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
+        it('oc:opencode/*恰為OC_IDS(2026-12-02為9條; 2026-12-10 dai1063移除flint-40b-free後8條)且連續相鄰; ocgo:恰為7條且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
             let ids = providers.map((p) => p.id)
             let oc = ids.filter((id) => id.startsWith('oc:opencode/'))
             let go = ids.filter((id) => id.startsWith('ocgo:'))
@@ -123,12 +124,13 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
             assert.strict.deepEqual(r, [OC_IDS, GO_IDS, true, true, true, true])
         })
 
-        it('內建providers 39條(id唯一); 全取而未設OPENCODE_GO_KEYS者32條(Go條目7條全列入skipped); 備齊金鑰者39條', function() {
+        it('內建providers條數＝README量級感受所載(2026-12-02為39條; 2026-12-10 dai1063後38條)且id唯一; 全取而未設OPENCODE_GO_KEYS者少Go條目7條(全列入skipped); 備齊金鑰者全數上陣', function() {
             let ids = providers.map((p) => p.id)
+            let t = readmeTotalsOf(readme)
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r1 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', OPENCODE_GO_KEYS: 'x5', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r = [ids.length, new Set(ids).size, r0.providers.length, r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').length, r1.providers.length]
-            assert.strict.deepEqual(r, [39, 39, 32, 7, 39])
+            assert.strict.deepEqual(r, [t.total, t.total, t.noGo, GO_IDS.length, t.total])
         })
 
         it('在場之beam-free鄰近條目欄位不變: oc:opencode/mimo-v2.6-flash-free與oc:opencode/deepseek-v4.1-flash-free現相鄰(原夾beam-free); Go首條改為deepseek-v4.1-flash且欄位原樣', function() {
@@ -189,7 +191,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
         })
 
-        it('README第110條: 移除二id、依據(兩份型錄與opencode models兩次)、beam-contributor不收之依據、41 → 39、pick列入missing、patch無作用、下游免費名單須剔除; 量級感受39條; Go段標題7條且條目表無beam-free列; 未收28個', function() {
+        it('README第110條: 移除二id、依據(兩份型錄與opencode models兩次)、beam-contributor不收之依據、41 → 39、pick列入missing、patch無作用、下游免費名單須剔除; 量級感受(條數由目錄推得; 2026-12-02時39條); Go段標題7條且條目表無beam-free列; 未收28個', function() {
             let r = [
                 readme.includes('110. ①**移除內建條目 `ocgo:opencode-go/beam-free`、`oc:opencode/beam-free`**'),
                 readme.includes('`beam-free`（`filterOpencodeFree` 之 `removed` 恰為 `oc:opencode/beam-free`）；Go 型錄含 free 者只剩 `iceman-contributor-free`'),
@@ -197,7 +199,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
                 readme.includes('內建 providers 41 → 39 條（其中 `ocgo:` 8 → 7 條、`oc:opencode/*` 10 → 9 條；未設 `OPENCODE_GO_KEYS` 者 33 → 32 條'),
                 readme.includes('`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用'),
                 readme.includes('下游若自備免費名單（如評比工具之預設免費模型清單）請同步剔除 `beam-free`'),
-                readme.includes('量級感受：內建providers 39條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 32 條）'),
+                readme.includes(scaleSentenceOf(countsOf(providers))), //2026-12-10 dai1063: 原硬寫「39條／32條」, 改由目錄推得(該日起38／31)
                 readme.includes('**OpenCode Go（月費訂閱）：7 條 `ocgo:` 條目'),
                 !readme.includes('| `beam-free` |'),
                 readme.includes('其餘 28 個 Go 模型（2026-12-02 型錄；') && readme.includes('`beam-contributor` 為 2026-12-01 新出現'),

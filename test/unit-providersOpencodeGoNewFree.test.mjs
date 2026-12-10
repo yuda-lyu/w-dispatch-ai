@@ -8,6 +8,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -114,11 +115,12 @@ describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2
             assert.strict.deepEqual(r, [GO_IDS, true, true, true, ['ocgo:opencode-go/iceman-contributor-free', 'ocgo:opencode-go/muse-spark-1.3-contributor']])
         })
 
-        it('內建providers 39條(id唯一)、ocgo: 7條; 全取而未設OPENCODE_GO_KEYS者32條(Go條目7條全列入skipped); 2026-12-02 dai807前為41／8／33／8', function() {
+        it('內建providers條數＝README量級感受所載(id唯一)、ocgo: 7條; 全取而未設OPENCODE_GO_KEYS者少Go條目7條(全列入skipped); 2026-12-02 dai807前為41／8／33／8, 其後39／7／32／7, 2026-12-10 dai1063後38／7／31／7(總數改由README推得)', function() {
             let ids = providers.map((p) => p.id)
+            let t = readmeTotalsOf(readSrc('../README.md'))
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r = [ids.length, new Set(ids).size, ids.filter((id) => id.startsWith('ocgo:')).length, r0.providers.length, r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').length]
-            assert.strict.deepEqual(r, [39, 39, 7, 32, 7])
+            assert.strict.deepEqual(r, [t.total, t.total, 7, t.noGo, 7])
         })
 
     })
@@ -209,7 +211,7 @@ describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2
             assert.strict.deepEqual(r, [true, true, true, true, true, false])
         })
 
-        it('README: 第109條(移除、依據、hy4-flash不收、43 → 41、pick列入missing、patch無作用、Console條目不受影響); Go段條目表已無兩列、標題7條(2026-12-02 dai807起; 之前8條); 第106～108條(歷史)仍在; 量級感受39條', function() {
+        it('README: 第109條(移除、依據、hy4-flash不收、43 → 41、pick列入missing、patch無作用、Console條目不受影響); Go段條目表已無兩列、標題7條(2026-12-02 dai807起; 之前8條); 第106～108條(歷史)仍在; 量級感受(條數由目錄推得; 2026-12-02時39條)', function() {
             let t = readSrc('../README.md')
             let r = [
                 t.includes('109. ①**移除內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`**（第 106 條 2026-11-30 所增）'),
@@ -223,7 +225,7 @@ describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2
                 t.includes('106. ⑥**新增內建條目 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`；OpenCode Go 全數實測**'),
                 t.includes('107. ⑦**OpenCode Go 計價與脈絡（使用端排程參考）**'),
                 t.includes('108. ⑧**Go 用量之實見與待改**'),
-                t.includes('量級感受：內建providers 39條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 32 條）'),
+                t.includes(scaleSentenceOf(countsOf(providers))), //2026-12-10 dai1063: 原硬寫「39條／32條」, 改由目錄推得(該日起38／31)
             ]
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true, true, true])
         })

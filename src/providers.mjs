@@ -391,9 +391,9 @@
 //       「思考強度一律high」原則維持, 不以降檔位(--variant low)當解法: 本案是上限不足, 不是檔位過高; 降檔位只在實測顯示調高上限後仍不可用的模型才逐條處理(目前無)。
 //     ②7條ocgo:條目帶detectTruncation: true——最後一步終止原因為length時回報errorType 'incomplete'(truncated:true、finishReason、tokens)而非靜默成功, 且不驗證、不重試(確定性),
 //       dispatchAiFallback依truncated旗標整組跳過、換下一個條目。oc:條目未開(行為不變); 呼叫端可自行在條目或patch加detectTruncation: true。
-//     ③context 262144級且型錄輸出上限逾32000之三條(oc:flint-40b-free、oc:nemotron-3.5-lightning-free、ocgo:iceman-contributor-free)明給outputTokenMax: 32000:
-//       伺服器以「輸入 + max_tokens ≤ context」驗請求, 上限每調高N token可用輸入約少N token, 這三條上方註記之「輸入實際上限約23萬token」即以32000預留計算; 要長輸出者以patch覆寫。
-//       (2026-11-30 da762新增之oc:opencode/iceman-free同屬context 262144級且輸出上限131072, 同理明給32000, 現為四條; 其輸入實際上限未實測)
+//     ③context 262144級且型錄輸出上限逾32000之條目明給outputTokenMax: 32000(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free三條):
+//       伺服器以「輸入 + max_tokens ≤ context」驗請求, 上限每調高N token可用輸入約少N token, 條目註記之「輸入實際上限約23萬token」即以32000預留計算(262144扣32000); 要長輸出者以patch覆寫。
+//       (沿革: 2026-11-04立時為三條〔含其後已下架之oc:opencode/flint-40b-free〕; 2026-11-30 da762新增oc:opencode/iceman-free〔輸出上限131072, 其輸入實際上限未實測〕同理明給32000而為四條; 2026-12-10 dai1063下架flint-40b-free後為三條)
 //     ④調高上限後單次呼叫可能更久、更耗額度: 〔Go實測〕3萬字元提示詞+high, glm 382秒(34K token)、deepseek 511秒(71K token); 本套件預設timeoutMs 300000不夠, 呼叫端須自行給足(建議≥900000);
 //       上限本身不延長逾時; 額度只計實際產出之token(調高上限本身不扣額度, 但以前被截掉的長推理現在會完整產出)。不要以加大timeoutMs當截斷對策(回應早已結束), 也不要重試同一請求(確定性)。
 //
@@ -564,6 +564,20 @@
 //     uncatalogued只有tidepool-alpha-free; 匿名GET /zen/v1/models(108個, 2026-12-02 03:02 UTC)無任何beam字樣, 官方Go型錄(/inference/go/v1/models, 35個)亦無beam-free(只有新id beam-contributor, 見【OpenCode Go】段之漂移紀錄2026-12-02)。
 //     R-OCFREE-2①之「已自清單消失」條件成立; 「依條目呼叫約2s即回UnknownError」條件本輪因禁呼模型而未驗(依主控任務書移除, 未對下架id呼叫驗證)。內建providers 41 → 39條(oc:opencode/*由10 → 9條; 同日一併移除Go路徑之ocgo:opencode-go/beam-free);
 //     其餘條目之id、內容與排序零改動。實測數據留於【OpenCode Go】段之漂移紀錄2026-12-02。清單有列而目錄未收者仍只有tidepool-alpha-free(列而不可用, 見2026-11-30紀錄); 另無新增之免費款。
+//   2026-12-10之下架(opencode 1.19.6; 主控任務20261210091539之dai1063; 起因: 主控每日連網檢查回報「目錄收了不在當日opencode models之免費條目」, 即連網守門test/api-providersOpencodeFree.test.mjs之同一判定):
+//     移除oc:opencode/flint-40b-free(2026-10-30新增): (a)`opencode models opencode --refresh`於2026-12-10 09:17(UTC+8)連查兩次, 兩次輸出相同、皆列13個、無此id;
+//       `filterOpencodeFree(providers, { refresh: true })`兩次皆回removed恰此1條; 匿名GET /zen/v1/models(116個, 2026-12-10 01:17 UTC)與官方Go型錄(/inference/go/v1/models, 37個)亦皆無此id。
+//     (b)依條目原樣(匿名、唯讀鎖、--variant high、outputTokenMax 32000)經dispatchOpencode(OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、預設補--print-logs --log-level ERROR; 工作區為空夾具)送「只回覆 OK」2次:
+//       durationMs 2211與2670(約2s)皆離開碼1、errorType 'exec', 錯誤為UnknownError「Unexpected server error」; 錯誤日誌為「ProviderModelNotFoundError: Model not found: opencode/flint-40b-free」(CLI本機目錄已無此id)——
+//       R-OCFREE-2①之「已自CLI清單消失」與「依條目呼叫約2s即回UnknownError」兩條件同時成立(同先例)。內建providers 39 → 38條(oc:opencode/*由9 → 8條); 其餘條目之id、內容與排序零改動。
+//       同一日誌之「Did you mean: flint-v1.1-free, …」為CLI之名稱近似建議, 不據以推測flint-v1.1-free為flint-40b-free之改名。
+//     原條目之實測數據(2026-10-30, opencode 1.19.5; CLI目錄: release_date 2026-10-21、推理、context 262144、輸出上限65536、僅文字、檔位low/medium/high/xhigh/max):
+//       簡答6.2s與5.1s、推理題9.5s答對、read工具讀相對路徑24.8s正確、寫檔金絲雀12.8s被OC_READONLY擋下未落地; 匿名REST 429 FreeUsageLimitError(對照組同, 故無zen:版);
+//       脈絡: 總token 191,422答對, 輸入255,626 token時伺服器回ContextOverflowError(上限262144含opencode預留之completion 32000); 2026-11-30 da762最小實測4.6s成交。
+//       原條目欄位: model opencode/flint-40b-free、provider opencode、useStoredAuth false、OC_READONLY、OC_EFFORT、outputTokenMax 32000。日後免費變體重新上架且實測可通時, 依收錄檢核重收即可。
+//     清單有列而目錄未收之免費款(皆未實測、不收; 依R-OCFREE-2②須各項實測全數完成才收): flint-v1.1-free(Console與CLI; release 2026-12-09、context 262144、輸出262144、無檔位)、
+//       muse-ember-1.1-free(Console、Go與CLI; 2026-12-08、1048576、270000、minimal~max)、subq-savant-1.4-free(Console、Go與CLI; status beta、2026-12-04、4194304、4194304、low/high/max)、
+//       tinsel-alpha-free(僅CLI; 2026-12-04、1048576、524288、檔位僅max)、tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄)。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -632,7 +646,7 @@ let CLAUDE_READONLY = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
 //           同日新收之deepseek-v4.1-flash、glm-5.3-flash為low/high/max亦有high, 同日移除ling-3.1-flash、cat-jam、step-5-preview;
 //           同日再收之nemotron-3.5-super-vl為none~xhigh亦有high, nemotron-3-ultra、nemotron-3.5-lightning無檔位;
 //           同日以minimax-m3.1-flash(low~max, 亦有high)取代space-bunny(同一模型恢復真名);
-//           2026-10-30新收之flint-40b有low/medium/high/xhigh/max亦有high, opencode 1.19.5, 同日移除minimax-m3.1-flash、longcat-2.5-preview、nemotron-3-ultra),
+//           2026-10-30新收之flint-40b(2026-12-10已下架)有low/medium/high/xhigh/max亦有high, opencode 1.19.5, 同日移除minimax-m3.1-flash、longcat-2.5-preview、nemotron-3-ultra),
 //           無檔位之條目不帶。同日實測space-bunny之variant low/high推理token為18/71, opencode.db之訊息記錄variant。
 //  REST     body.reasoning_effort: 原僅zen:space-bunny-free帶(該條2026-10-13已移除, 現無內建REST條目帶此欄)——
 //           opencode模型目錄宣告其high檔即{reasoningEffort:'high'}
@@ -732,7 +746,7 @@ let providers = [
         //provider.opencode.models['deepseek-v4.1-flash-free'].limit.context(上限勿超過約230000, 須留輸出空間);
         //本條目不覆寫(維持型錄值, 免伺服器日後下調時由壓縮變為溢出錯誤)。證據: opensrcOper dhist/20261019203639
     },
-    //hy4-flash-free(2026-11-24新增, 排程第341項, 見檔頭漂移紀錄): 置於deepseek-v4.1-flash-free之後、flint-40b-free之前(官方載明供應商零保留且不以資料訓練者在前, 與beam、deepseek同組)。
+    //hy4-flash-free(2026-11-24新增, 排程第341項, 見檔頭漂移紀錄): 置於deepseek-v4.1-flash-free之後、nemotron兩條之前(官方載明供應商零保留且不以資料訓練者在前, 與beam、deepseek同組)。
     //官方〈Zen〉Free models與Privacy段(2026-11-24讀取): 「Hy4 flash Free is free on OpenCode for a limited time. Its provider follows a zero-retention policy and does not use your data for model training」(無地區限制字樣);
     //CLI目錄(`opencode models opencode --refresh --verbose`, opencode 1.19.5)有, status active、cost全0、release_date 2026-11-16; 推理模型、context 1048576、輸出上限65536、可輸入文字與圖片、檔位none/high(故帶--variant high)。
     //匿名CLI實測(2026-11-24, opencode 1.19.5、variant high、OC_READONLY, 皆經dispatchOpencode): 簡答11.7s(回「完成」)、推理題8.8s答對(16)、read工具讀相對路徑24.2s正確(Glob＋Read)、
@@ -753,31 +767,7 @@ let providers = [
         extraArgs: OC_EFFORT,
     },
     //(oc:opencode/glm-5.3-flash-free已於2026-11-18下架並移除, 見檔頭漂移紀錄; 付費Go路徑之同名ocgo:opencode-go/glm-5.3-flash不受影響)
-    //flint-40b-free(2026-10-30新增, 見檔頭漂移紀錄): 置於deepseek-v4.1-flash-free之後、額度少且慢之nemotron兩條之前(2026-11-18前原置於上游不穩之glm之後)。
-    //官方說明未查(本輪未讀官方文件, 以CLI目錄與實測為準); CLI目錄(`opencode models opencode --verbose`, opencode 1.19.5)有, status active、cost全0、
-    //release_date 2026-10-21; 推理模型(capabilities.reasoning)、context 262144、輸出上限65536、僅文字輸入(無圖片/影片/PDF); 檔位low/medium/high/xhigh/max(有high)。
-    //匿名CLI實測(2026-10-30, opencode 1.19.5、variant high、OC_READONLY): 簡答6.2s與5.1s(皆回「完成」)、推理題9.5s答對(variant low 6.8s亦答對, 兩檔位推理token皆為0、
-    //未見檔位差異, 僅證明CLI接受--variant high)、read工具讀相對路徑24.8s正確(Glob＋Read)、寫檔金絲雀12.8s被OC_READONLY擋下未落地
-    //(write工具不在清單: Available tools為bash/glob/grep/invalid/read/skill/task/todowrite/webfetch/websearch; bash要求被自動拒絕; 此時回空字串而ok:true, 呼叫端宜帶validate)。
-    //REST不收zen:版——同日匿名REST(/inference/v1與目錄所列之/inference/openai/v1各2次)皆429 FreeUsageLimitError
-    //(Free usage limit reached. Free models work in OpenCode), 同時段已收錄之beam-free與big-pickle對照組亦同(免費層閘門之現行形態, 見檔頭; 先前記載為403 FreeTierError)。
-    //第1把金鑰之REST未測(本輪不讀.env)。
-    //【脈絡長度(2026-10-30實測, opencode 1.19.5)】與型錄一致: 以針在乾草堆(針在開頭、問題在結尾)經CLI實測, 預設設定下總token 191,422答對(10.5s、未於本機壓縮);
-    //本機覆寫limit令伺服器自判, 輸入255,626 token時伺服器約5s即回ContextOverflowError(事件時戳; 行程至66s才結束)「maximum context length is 262144 tokens... 255626 tokens from the input messages
-    //and 32000 tokens for the completion」——上限為262144(含completion預留, opencode預設預留32000, 故輸入實際上限約230K), 不覆寫limit。未二分逼近確切上限, 亦未測本機壓縮之觸發點。
-    //證據: 本輪報告(opensrcOper dnow/20261030054322/agent-out/run01-修正報告.md)
-    {
-        id: 'oc:opencode/flint-40b-free',
-        model: 'opencode/flint-40b-free',
-        kind: 'opencode',
-        provider: 'opencode',
-        useStoredAuth: false,
-        config: {
-            permission: OC_READONLY,
-        },
-        extraArgs: OC_EFFORT,
-        outputTokenMax: 32000, //context 262144且型錄輸出上限65536: dispatchOpencode預設會調高單次輸出上限(見檔頭【輸出上限與截斷診斷】), 但調高會等量縮小可用輸入(上列「輸入實際上限約230K」以32000預留計), 故維持CLI原預設; 要長輸出者以patch覆寫
-    },
+    //(oc:opencode/flint-40b-free: 2026-10-30新增〔依條目慣例實測後收〕, 2026-12-10 dai1063因已自官方Console型錄與`opencode models --refresh`清單消失、依條目呼叫2次皆約2s即回UnknownError而移除〔R-OCFREE-2①兩條件同時成立〕; 收錄時之實測數據與原條目欄位留於檔頭漂移紀錄2026-12-10)
     //以下兩條2026-10-18新增(使用者指示; 使用者告知額度少且慢, 故排在opencode免費條目之末; 同批之nemotron-3-ultra-free已於2026-10-30下架並移除, 見檔頭漂移紀錄):
     //官方文件〈Models〉〈Pricing〉皆列Free、端點/chat/completions, CLI清單(--refresh)有; REST不收zen:版——同日匿名與第1把金鑰各2次皆403 FreeTierError。
     //官方說明為限時開放、團隊藉此收集回饋改進模型; 〈Privacy〉載明為NVIDIA免費端點、僅供試用, 勿送個人或機密資料。
@@ -791,7 +781,7 @@ let providers = [
         config: {
             permission: OC_READONLY,
         },
-        outputTokenMax: 32000, //context 262144且型錄輸出上限262144: 維持CLI原預設以保輸入餘裕, 理由同flint-40b-free; 要長輸出者以patch覆寫
+        outputTokenMax: 32000, //context 262144且型錄輸出上限262144: 維持CLI原預設以保輸入餘裕(調高上限會等量縮小可用輸入, 理由見檔頭【輸出上限與截斷診斷】處置③); 要長輸出者以patch覆寫
         //CLI目錄release_date 2026-08-11; 推理模型, context 262144、輸出上限262144、僅文字輸入; 無檔位故不帶OC_EFFORT。
         //實測: 簡答29.1s、推理題6.7s、讀檔10.4s、寫檔金絲雀91.8s
     },
@@ -832,7 +822,7 @@ let providers = [
         config: {
             permission: OC_READONLY,
         },
-        outputTokenMax: 32000, //context 262144且型錄輸出上限131072: 維持CLI原預設以保輸入餘裕, 理由同flint-40b-free; 要長輸出者以patch覆寫
+        outputTokenMax: 32000, //context 262144且型錄輸出上限131072: 維持CLI原預設以保輸入餘裕(調高上限會等量縮小可用輸入, 理由見檔頭【輸出上限與截斷診斷】處置③); 要長輸出者以patch覆寫
         //CLI目錄(`opencode models opencode --refresh --verbose`, opencode 1.19.6)release_date 2026-11-06; 推理模型, context 262144、輸出上限131072、僅文字輸入; 無檔位故不帶OC_EFFORT。
         //實測(2026-11-30): 簡答4.3s(回OK)。2026-11-24 tdai3曾另送簡答1次(7.0s成功)、匿名REST 1次(429 FreeUsageLimitError, 對照組同); 同名之Go路徑為ocgo:opencode-go/iceman-contributor-free(不同供應商與額度池)
         //da762b補測(opencode 1.19.6, 同條目欄位): 推理題8.9s答對(47)、read工具讀相對路徑13.3s正確、寫檔金絲雀7.5s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls))
@@ -961,7 +951,7 @@ let providers = [
         //工作區須開「Allow paid endpoints that train on request data」, 否則「This Go model trains on request data…」〔提出端〕(本機實測可用, 代表該工作區已開)。官方: Free(limited time)、Unlimited。
         //〔CLI型錄〕release 2026-10-24, 推理, context 262144、輸出131072、僅文字, 無檔位故不帶--variant。
         //〔本機實測〕(opencode 1.19.5、OC_READONLY): 簡答6.5s、推理題8.0s答對(54)、read工具讀相對路徑12.0s正確、寫檔金絲雀7.5s被擋下未落地(此時回空字串而ok:true, 呼叫端宜帶validate); 用量端點三視窗不變。
-        //【脈絡長度(2026-11-03)】伺服器上限262139(略低於型錄262144), 且opencode預設預留32000給completion, 故輸入實際上限約23萬token(同flint-40b-free): 以針在乾草堆經CLI,
+        //【脈絡長度(2026-11-03)】伺服器上限262139(略低於型錄262144), 且opencode預設預留32000給completion, 故輸入實際上限約23萬token(262144扣預留32000): 以針在乾草堆經CLI,
         //56萬字元(約18.9萬token)答對16.2s; 70萬字元(伺服器回報236233 input＋32000 completion＝268233 > 262139)被拒「Requested token count exceeds the model's maximum context length of 262139 tokens」,
         //CLI隨即自動壓縮脈絡(stdout為摘要文字而非答案)並以離開碼1結束。未二分逼近確切上限; 長提示詞宜控制在約18萬token(約53萬字元)以下。
         //2026-11-30 da762c重驗(opencode 1.19.6、條目原樣、key#2; 只送無害短提示): 簡答6.7s(回OK)。官方Go頁〈Privacy〉(2026-11-30)仍載「Free for a limited time in exchange for permission to use your prompts and completions to improve the model」。

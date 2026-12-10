@@ -18,7 +18,7 @@ import readOwnOpt from './readOwnOpt.mjs'
 // filterOpencodeFree.mjs — 以`opencode models`之輸出過濾目錄(providers)之opencode免費條目, 回報「目前確實供應」者(帳本R-OCFREE-1)
 //
 // 【為何需要】opencode之免費模型日日漂移(2026-10-29: minimax-m3.1-flash-free、longcat-2.5-preview-free、nemotron-3-ultra-free
-//   已不在`opencode models`, 依條目呼叫約2s即回UnknownError, 而目錄仍收; 同時flint-40b-free已上線卻未收), 檔頭「能不能用一律以
+//   已不在`opencode models`, 依條目呼叫約2s即回UnknownError, 而目錄仍收; 同時清單另有新上線之免費模型而目錄未收), 檔頭「能不能用一律以
 //   `opencode models`加實測為準」之判準由本函數落實: 下游於評比或組遞補鏈前對一次, 不必每次手查。
 //   本函數只查「目錄清單」(`opencode models`, 不呼叫任何模型、不耗免費額度); 「列了」不等於「能用」(2026-10-30實測: 清單有列之條目亦可能上游故障),
 //   實際可用性仍以呼叫實測為準, 但「不在清單」依檔頭先例屬下架之必要條件, 此條可機械判定。

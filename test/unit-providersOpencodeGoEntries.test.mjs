@@ -6,6 +6,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { readmeTotals } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -158,9 +159,10 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
             assert.strict.deepEqual([goEntries.length, r], [7, []])
         })
 
-        it('內建目錄共39條(原29＋Go 8＋agy Hydrogen 1〔2026-11-13 Gitea #137〕－oc:opencode/glm-5.3-flash-free 1〔2026-11-18 下架〕－poolside兩條目〔2026-11-21 dl583移除〕＋oc:opencode/hy4-flash-free 1〔2026-11-24 tdai3新增〕＋oc:opencode/iceman-free與seaglass-alpha-free 2〔2026-11-30 da762新增〕＋codex:gpt-6.2-sol與agy Neon、Carbon 3〔2026-11-30 da762b新增〕＋ocgo:opencode-go/hungerg-free與hy4-flash-free 2〔2026-11-30 da762c新增〕－同兩條〔2026-12-01 dai799因上游下架移除〕－oc:opencode/beam-free與ocgo:opencode-go/beam-free 2〔2026-12-02 dai807因上游下架移除〕＝39), id不重複', function() {
+        it('內建目錄共39條(原29＋Go 8＋agy Hydrogen 1〔2026-11-13 Gitea #137〕－oc:opencode/glm-5.3-flash-free 1〔2026-11-18 下架〕－poolside兩條目〔2026-11-21 dl583移除〕＋oc:opencode/hy4-flash-free 1〔2026-11-24 tdai3新增〕＋oc:opencode/iceman-free與seaglass-alpha-free 2〔2026-11-30 da762新增〕＋codex:gpt-6.2-sol與agy Neon、Carbon 3〔2026-11-30 da762b新增〕＋ocgo:opencode-go/hungerg-free與hy4-flash-free 2〔2026-11-30 da762c新增〕－同兩條〔2026-12-01 dai799因上游下架移除〕－oc:opencode/beam-free與ocgo:opencode-go/beam-free 2〔2026-12-02 dai807因上游下架移除〕＝39; －oc:opencode/flint-40b-free 1〔2026-12-10 dai1063因上游下架移除〕＝38; 2026-12-10起總數以README量級感受所載為準, 不逐輪硬寫), id不重複', function() {
             let ids = providers.map((p) => p.id)
-            assert.strict.deepEqual([ids.length, new Set(ids).size], [39, 39])
+            let t = readmeTotals()
+            assert.strict.deepEqual([ids.length, new Set(ids).size], [t.total, t.total])
         })
 
     })

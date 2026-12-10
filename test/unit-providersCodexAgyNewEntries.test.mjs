@@ -9,6 +9,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import * as subQuotaGate from '../src/subQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { readmeTotals } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -230,10 +231,11 @@ describe('providers: 新增codex:gpt-6.2-sol與agy:gemini-4-neon-high／gemini-4
         ])
     })
 
-    it('S6 內建條目總數39(id唯一; 2026-11-30 da762c另增ocgo:兩條: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39); codex 4條、antigravity 7條', function() {
+    it('S6 內建條目總數＝README量級感受所載(id唯一; 2026-11-30 da762c另增ocgo:兩條: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39; 2026-12-10 dai1063下架oc:opencode/flint-40b-free: 39 → 38, 自此總數不逐輪硬寫); codex 4條、antigravity 7條', function() {
         let ids = providers.map((p) => p.id)
         let byKind = (k) => providers.filter((p) => p.kind === k).length
-        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [39, 39, 4, 7])
+        let t = readmeTotals()
+        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [t.total, t.total, 4, 7])
     })
 
     it('文件: README行為變更紀錄載明三條新增(位置、欄位、強度覆寫為max、群組Gemini Models、38 → 41)、codex舊條目保留之依據、gpt-6.2-astra不收; 已驗證版本表codex／agy列不再寫「未收」', function() {

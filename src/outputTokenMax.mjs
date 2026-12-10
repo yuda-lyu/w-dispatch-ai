@@ -24,9 +24,9 @@ import iseint from 'wsemi/src/iseint.mjs'
 // 【調高之代價(寫給選預設與覆寫的人)】
 //   ① 輸入餘裕: 多數OpenAI相容伺服器以「輸入 + max_tokens ≤ context上限」驗請求, 且opencode本機壓縮門檻亦扣除輸出保留量,
 //      故上限每調高N token, 可用輸入約少N token。context 1M之模型影響可忽略; 但context 26萬級者從32000調到128000, 單則可用輸入約少96K token
-//      (providers.mjs各條「脈絡長度」註記之約23萬token輸入上限即以32000預留計算)。因此目錄內context 262144且型錄輸出上限逾32000之三條
-//      (oc:flint-40b-free、oc:nemotron-3.5-lightning-free、ocgo:iceman-contributor-free)明給outputTokenMax: 32000維持原輸入餘裕; 需長輸出者以resolveProviders之patch覆寫。
-//      (2026-11-30 da762新增之oc:opencode/iceman-free同屬此級, 同理明給32000, 現為四條)
+//      (providers.mjs各條「脈絡長度」註記之約23萬token輸入上限即以32000預留計算)。因此目錄內context 262144且型錄輸出上限逾32000之條目
+//      (現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free三條)明給outputTokenMax: 32000維持原輸入餘裕; 需長輸出者以resolveProviders之patch覆寫。
+//      (沿革: 2026-11-04立時為三條〔含其後已下架之oc:opencode/flint-40b-free〕; 2026-11-30 da762新增oc:opencode/iceman-free後為四條; 2026-12-10 dai1063下架flint-40b-free後為三條)
 //   ② 逾時: 上限本身不延長timeoutMs; 回應若真的長到用滿上限, 耗時隨之增加(實測速度見R-OCGO-4), 超過timeoutMs者改以TIMEOUT失敗(確定性逾時, 仍不重試同檔位);
 //      本套件預設timeoutMs 300000, 呼叫端跑長提示詞+高檔位者應自行加大。
 //   ③ 額度: 只在模型「實際產出」時計費, 調高上限本身不扣額度; 以前被32000截掉的長推理現在會完整產出, 單次呼叫之token用量因此上升(Go計入5小時/週/月視窗)。

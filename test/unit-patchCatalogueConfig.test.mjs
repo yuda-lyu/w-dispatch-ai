@@ -13,6 +13,7 @@ import { checkSafeOpts, readPatchOpt, checkConfigOpt } from '../src/readSafeOpt.
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { readmeTotals } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -267,7 +268,7 @@ describe('patch逐id之值、catalogue、opencode config給了而無效 → 拒�
 
         it('O2 內建41條目逐條 checkSafeOpts(kind, entry, { keyed: true }) 皆回空字串(合法輸入之行為不變); 內建opencode條目之config皆為一般物件', function() {
             let bad = providersAll.map((p) => [p.id, checkSafeOpts(p.kind, p, { keyed: true })]).filter(([, m]) => m !== '')
-            assert.strict.deepEqual([providersAll.length, bad], [39, []]) //2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39
+            assert.strict.deepEqual([providersAll.length, bad], [readmeTotals().total, []]) //2026-11-30 da762新增oc:opencode/iceman-free與seaglass-alpha-free: 36 → 38; 同日da762b新增codex:gpt-6.2-sol與agy Neon、Carbon: 38 → 41; 同日da762c新增ocgo:opencode-go/hungerg-free與hy4-flash-free: 41 → 43; 2026-12-01 dai799該兩條因上游下架移除: 43 → 41; 2026-12-02 dai807兩條beam-free因上游下架移除: 41 → 39; 2026-12-10 dai1063下架oc:opencode/flint-40b-free: 39 → 38(自此總數以README量級感受所載為準, 不逐輪硬寫)
             let cfgKinds = providersAll.filter((p) => p.kind === 'opencode' && p.config !== undefined).map((p) => Object.prototype.toString.call(p.config))
             assert.strict.deepEqual([cfgKinds.length > 0, cfgKinds.every((t) => t === '[object Object]')], [true, true])
         })

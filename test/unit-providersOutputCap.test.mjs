@@ -11,12 +11,12 @@ netGuard()
 //
 // 對應規格句(src/outputTokenMax.mjs檔頭【調高之代價】、providers.mjs檔頭【輸出上限與截斷診斷】):
 //   P1 outputTokenMax只出現在kind opencode條目, 且為有效正整數
-//   P2 context 262144級且型錄輸出上限逾32000之三條(flint-40b-free、nemotron-3.5-lightning-free、iceman-contributor-free)明給32000維持原輸入餘裕; 其餘條目不帶(用套件預設)
+//   P2 context 262144級且型錄輸出上限逾32000之條目(立時三條: flint-40b-free、nemotron-3.5-lightning-free、iceman-contributor-free; 2026-11-30增iceman-free為四條; 2026-12-10 dai1063下架flint-40b-free後三條)明給32000維持原輸入餘裕; 其餘條目不帶(用套件預設)
 //   P3 detectTruncation只出現在kind opencode條目, 且只有ocgo:條目為true(oc:條目行為不變)
 //   P4 條目欄位經resolveProviders展開後原樣保留(可用patch覆寫)
 
 
-let PINNED = ['oc:opencode/flint-40b-free', 'oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'] //oc:opencode/iceman-free: 2026-11-30 da762新增(context 262144、型錄輸出上限131072, 同理明給32000)
+let PINNED = ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'] //oc:opencode/iceman-free: 2026-11-30 da762新增(context 262144、型錄輸出上限131072, 同理明給32000); 原首條oc:opencode/flint-40b-free於2026-12-10 dai1063因上游下架移除
 
 
 describe('providers目錄之輸出上限與截斷偵測欄位', function() {
@@ -27,7 +27,7 @@ describe('providers目錄之輸出上限與截斷偵測欄位', function() {
         assert.strict.deepEqual(r, [true, true])
     })
 
-    it('P2: outputTokenMax: 32000恰為context 262144級之四條(2026-11-30起; 原三條), 其餘條目不帶', function() {
+    it('P2: outputTokenMax: 32000恰為context 262144級之PINNED(原三條; 2026-11-30起四條; 2026-12-10 dai1063下架flint-40b-free後三條), 其餘條目不帶', function() {
         let withCap = providers.filter((p) => 'outputTokenMax' in p).map((p) => [p.id, p.outputTokenMax])
         assert.strict.deepEqual(withCap, PINNED.map((id) => [id, 32000]).sort((a, b) => providers.findIndex((p) => p.id === a[0]) - providers.findIndex((p) => p.id === b[0])))
     })

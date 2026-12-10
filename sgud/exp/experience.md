@@ -108,3 +108,10 @@
 - **整理 sgud 時之限制**:①回饋檔只能抽「已有處置列者」,本檔 93 列僅 5 列可抽,整理後仍約 60.5KB——判準無法達成時如實回報原因並列待裁示,不硬抽;②搬移 sgud 檔小節前先 Grep `test/`(含 `read('sgud/`)——`unit-providersOpencodeFreeEntries` 讀 `state.md` 之 da762b 小節,搬移後轉紅 1 案,改指新檔後綠;③以機械驗證「只搬移」時,驗證工具本身要有負對照(刪一行、改一字、改行尾、顛倒順序),首輪「改一字」之對照命中了新增之對照表表頭而未偵出,改為改動被抽出列之特定字樣後 4 項皆偵出.
 - **索引與引用之連帶改**:搬移後須逐一 Grep 全 `sgud/` 與 `test/` 找「`state.md` 之 da762 小節」「R-OCGO-3 本文」之引用,本輪改了 `rulebook_agy.md`、`rulebook_opencodefree.md`、`state_dai807.md` 各一處、`rulebook_opencodego.md` 之一處,及測試一處;本文搬走之條,標題於原位保留並加指標句,使「某檔之某條」仍可查.
 - **單行 `Edit` 於 CRLF 檔(`providers.mjs`)可行**:本輪只改一行註解;改完以 acorn 權杖比對與 `git diff --stat` 驗證行尾未被改成 LF(該檔僅 1 行有差異).
+
+## 2026-12-10 dai1063:`oc:opencode/flint-40b-free` 因上游下架移除(第 1063 項;帳本 `rulebook_opencodefree.md` R-OCFREE-2)
+
+- **下架判準①之「依條目呼叫約 2s 即回 UnknownError」之根因已由日誌證實**:CLI 本機目錄(`opencode models --refresh` 所得)無此 id 時,`opencode run -m opencode/<id>` 於 `SessionPrompt.getModel` 拋 `ProviderModelNotFoundError: Model not found …`,對外只呈現 `UnknownError`「Unexpected server error」——請求未送達模型、不耗額度.故驗 ① 之第二條件時,開 `--print-logs --log-level ERROR`(`stopOnLimit` 預設即開)並記 stderr 之 `level=ERROR` 列,即可把「約 2s 失敗」與網路或伺服器端之暫時錯誤分開.日誌之「Did you mean」為名稱近似建議,不作改名之證據.
+- **附帶條數不再於各測試硬寫**:下架一條即有 7～9 個測試檔之「內建 N 條」「量級感受」字面要改(dai799、dai807、本輪皆然).本輪新增 `test/tools/catalogScaleForTest.mjs`(由目錄推得條數與 README 量級感受句、自 README 讀回所載條數),附帶斷言改經它推得;只有該輪之專屬守門測試保留「舊 → 新」字面.下次下架時,應改者為:專屬守門(新檔)、README(第 N 條、量級感受、Options 句等)、`resolveProviders` JSDoc 條數、條目註解之參照.
+- **README〈行為變更紀錄〉新增條目之標題須寫「未發布（預計 1.0.N；…」**:`unit-readmeVersions` 以結構檢查擋「未發布」而無預計版號之標題;本輪首版標題漏寫,受影響子集未含此檔,至全套才紅 1 案.改 README 前先 Grep `test/` 內讀 README 並檢查結構之測試(`readmeVersionsForTest`、各文件守門),納入子集.
+- **工作樹之行尾本就混雜**:`src/` 有 7 檔為 CRLF(含未碰之 `WDispatchAi.mjs` 等),其餘 LF;`core.autocrlf=true` 使 `git diff` 只見內容改動.判斷是否為本輪改動行尾時,以 `git ls-files --eol` 看全庫分布,不以單檔之現況推論.
