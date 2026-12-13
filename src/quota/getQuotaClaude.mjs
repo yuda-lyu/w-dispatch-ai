@@ -191,7 +191,7 @@ function fromTopField(data, key, windowSeconds, scope) {
  * 本函數唯讀憑證、不自行刷新權杖(理由見檔頭)；不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.configDir] 輸入Claude設定目錄字串，預設取環境變數CLAUDE_CONFIG_DIR，未設則<homeDir>/.claude
  * @param {String} [opt.homeDir=os.homedir()] 輸入家目錄字串，僅於未指定configDir且未設環境變數時使用，供測試指向替身目錄
  * @param {String} [opt.userAgent='claude-code/2.1.259'] 輸入User-Agent字串，須為claude-code/<版本>形式否則端點將以嚴苛頻率限制回應429
@@ -200,7 +200,7 @@ function fromTopField(data, key, windowSeconds, scope) {
  * @param {String} [opt.profileUrl='https://api.anthropic.com/api/oauth/profile'] 輸入帳號端點網址字串，用途同usageUrl，預設官方端點
  * @param {Object} [opt.env=process.env] 輸入環境變數來源物件(讀CLAUDE_CONFIG_DIR、非訂閱模式判定用之ANTHROPIC_API_KEY等；CLAUDE_CODE_OAUTH_TOKEN不作為權杖來源，僅於無憑證時用於錯誤提示)，供測試隔離本機環境，未給(undefined、null)用process.env，給了而非一般物件或不可讀者回ok false、errorType 'params'(不退回process.env而改查預設帳號；排程第553項)
  * @param {Number} [opt.timeoutMs=20000] 輸入單次請求之逾時毫秒正整數，預設20000
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之label為顯示名〔由windowSeconds推導之基底加適用範圍，有範圍者為'基底(範圍)'，例'7天(Fable)'，已含範圍字樣，只供顯示、勿由括號剖析範圍或當比對鍵〕，scope才是機器可讀之適用範圍字串〔模型顯示名與介面名以'/'相接，全域窗口為空字串〕，歸類與比對用scope配windowSeconds與key; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
  * @example
  * //need claude code logged in
  *

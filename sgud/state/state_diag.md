@@ -2,6 +2,12 @@
 
 本檔自 2026-11-08 da110 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之8、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| CLI 失敗診斷 errorDetail、opencode 日誌對時擷取、成功結果 finish／outputChars(da110) | `sgud/state/state_diag.md` | 2026-11-08 da110(Gitea #110):四家 CLI 失敗結果加 `errorDetail` 與 `Exit code N: <尾段>`、opencode 失敗讀日誌對時擷取 `errorDetail.upstream`(`opencodeLog`)、成功結果 `finish`／`outputChars`、`baseErrorOf` 守住既有分類;待辦:codex／agy／claude 之 `finish` 恆 unknown、agy Usage 傾印、並行歸屬、直呼 REST 無此二欄、知識套件 WARN 連動(主控) |
+
 ## 一、版本與未發布之改動
 
 - 2026-11-08 da110(Gitea #110,使用端建議;**未發布**,版本號與發布由主控處理;`package.json` 仍 1.0.80,其 `wsemi` `^1.9.52` 為主控升版所致):

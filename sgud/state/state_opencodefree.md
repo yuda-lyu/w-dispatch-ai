@@ -2,6 +2,13 @@
 
 本檔自 `state.md` 依功能類型拆出(2026-11-07,全域 §14;逐字搬移,節號與標題不變);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之4、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| opencode 免費條目漂移與 `filterOpencodeFree`、OpenCode Console(原 Zen)端點與文件對齊 | `sgud/state/state_opencodefree.md` | 2026-10-30 run01(Gitea #25):免費條目漂移與 `filterOpencodeFree`;2026-11-03 da63(Gitea #63):OpenCode Console 端點與文件對齊;2026-11-18 wda530:`oc:opencode/glm-5.3-flash-free` 自 `opencode models` 消失而下架(連網守門紅燈;內建 38 → 37 條,未發布);待辦:免費池未收之免費模型(2026-11-24 tdai3 起 2 個:tidepool-alpha-free、iceman-free;hy4-flash-free 已收,見 `state_tdai3.md`) |
+| 2026-11-24 tdai3(排程第 341、445 項;免費池重新盤點與收錄 `oc:opencode/hy4-flash-free`、tidepool／iceman 不收;agy 真防寫 `readOnly`) | `sgud/state/state_tdai3.md` | 2026-11-24 tdai3(未發布,預計 1.0.112;1.0.111 已於 11-23 發布):內建 providers 35 → 36(新增 hy4-flash-free);`dispatchAntigravity` 新增 `readOnly`(`--settings` deny `write_file(*)`＋`command(*)`),內建 5 個 agy 條目自帶 `true`(行為變更:工作區內寫入被擋);README 第 89、90 條;外部呼叫 opencode 15 次、agy 13 次;待辦:發布版號、`readOnly` 預設是否隨 `skipPermissions:false`、tidepool／iceman 補測授權、下游技能同步(主控) |
+
 ## 一、版本與未發布之改動
 
 - (2026-10-30,主控任務 20261030054322 之 run01 修正輪;Gitea issue #25)**opencode 免費條目漂移修正與過濾工具**(帳本 `rulebook_opencodefree.md` R-OCFREE-1～2):①當日重查屬實,**下架三條**:`oc:opencode/minimax-m3.1-flash-free`、`longcat-2.5-preview-free`、`nemotron-3-ultra-free`(`opencode models` 兩次與 `--refresh` 皆不列、依條目呼叫 6 次皆約 1.5s UnknownError);②**新增 `oc:opencode/flint-40b-free`**(置於 glm 之後、nemotron 兩條之前;實測:簡答 5.1～6.2s、讀檔 24.8s、寫檔金絲雀被擋、context 262144〔191K 針測答對、輸入 255K 被拒〕、REST 匿名 429 故無 `zen:` 版、帶 `--variant high`);內建 providers 31 → 29 條;③**新匯出 `filterOpencodeFree(providers, opt)`**(`src/filterOpencodeFree.mjs`;`WDispatchAi` 鍵 24 → 25):以 `opencode models` 過濾目錄之免費 opencode 條目,回 `available`／`removed`／`unchecked`／`uncatalogued`／`listed`,查詢失敗回 `ok:false`＋`errorType`(`notfound`／`timeout`／`exit`／`empty`／`query`／`params`／`other`)且清單為 `null`,`query` 可注入、`refresh:true` 附 `--refresh`;④新增連網守門 `test/api-providersOpencodeFree.test.mjs`(目錄 ⊆ 當日 `opencode models --refresh`;環境不足略過);⑤README(Functions 表、行為變更紀錄第 54～56 條〔含破壞性:三個 id 被移除〕、「免費條目漂移檢查」段、量級感受 31 → 29 條)、各檔頭與 JSDoc、`providers.mjs` 檔頭 2026-10-30 漂移紀錄、`resolveProviders.mjs` JSDoc 範例條數.
@@ -30,3 +37,33 @@
 - 〔2026-12-13 dai1139b 更正:下條「須主控授權對訓練類模型送合成填充字」「補齊後排序殿後」之取捨,依使用者常設規則(有免費模型即自動實測與收錄,隱私由使用端自行決定)作廢;`iceman-free` 已於 2026-11-30 收錄,`tidepool-alpha-free` 於 2026-12-13 全項重測仍失敗(上游不可用,非隱私)而不收,見 `state_dai1139.md` 第四節;以下原文為 2026-11-24 當時之記載,留作歷史〕
 - **免費池目錄未收之免費模型(2026-11-24 現況 2 個:`tidepool-alpha-free`、`iceman-free`;`hy4-flash-free` 已收,`inkling-2-small-free`、`longcat-2.5-free` 已不在清單)**:兩者官方 Privacy 載明資料保留並用於改進模型,收錄前須補測——tidepool 缺**脈絡長度**(型錄 1M;須主控授權對訓練類模型送合成填充字,或接受不測而收),iceman 缺**推理題、read、寫檔金絲雀、脈絡長度**(型錄 262144);補齊後排序殿後(nemotron 兩條之後)並於條目註解引 Privacy 原文標隱私(R-OCFREE-2 ⑦);待裁示見 `state_tdai3.md`。**(以下為 2026-11-18 之現況紀錄,以 `filterOpencodeFree` 之 `uncatalogued` 為準)**:`opencode/hy4-flash-free`(未見於下列 11-10 紀錄,未做任何實測)、`iceman-free`、`inkling-2-small-free`、`longcat-2.5-free`;11-10 紀錄之 `minimax-m3.1-flash-free` 本輪 CLI 清單已不列.目錄 `oc:opencode/*` 7 個皆仍在清單(`removed` 為空,`glm-5.3-flash-free` 已於 2026-11-18 下架).收錄仍依 R-OCFREE-2② 須各項實測全數完成,本輪不在任務範圍、未做.
 - **(以下為 2026-11-10 之現況紀錄)免費池目錄未收之免費模型(當時 4 個)**:2026-11-10 匿名 `/zen/v1/models`(84 個)單價 0(`cost.text.input／output` 皆 0)者共 12 個含 big-pickle,目錄 `oc:opencode/*` 8 個皆仍在清單;未收 4 個:`opencode/longcat-2.5-free`(新)、`opencode/iceman-free`、`opencode/inkling-2-small-free`、`opencode/minimax-m3.1-flash-free`(2026-10-30 自目錄移除後重現於清單).2026-11-07 時為 3 個〔`filterOpencodeFree(providers,{refresh:true})` 之 `uncatalogued`;單價 0 共 11 個,`removed` 為空〕:`opencode/crouton-alpha-free`、`iceman-free`、`inkling-2-small-free`——**`crouton-alpha-free` 已自 Zen 型錄與 Go 型錄消失**(2026-11-10;其 Go 路徑條目 `ocgo:opencode-go/crouton-alpha-free` 同日因下架移除,見 `state_opencodego.md`).依 R-OCFREE-2② 須簡答／推理題／read 工具／寫檔金絲雀／目錄欄位／REST 對照組／脈絡長度全數完成才收,本輪不在任務範圍、未做;是否收錄待主控或使用者裁示(提出端 2026-11-07 稱免費池無漂移、單價 0 共 8 個,與本機查得不符).2026-11-10 以單價欄位核對,未跑 `filterOpencodeFree`.
+
+## 〔併入〕state_tdai3.md(2026-12-13 自 state_tdai3.md 逐字併入)
+
+# 現況(state)(類型:2026-11-24 tdai3——免費池重新盤點與收錄 `hy4-flash-free`(排程第 341 項)、agy 真防寫 `readOnly`(排程第 445 項))
+
+本檔自 2026-11-24 tdai3 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md` 2026-11-24 tdai3 節).
+
+## 一、版本與未發布之改動
+
+- 2026-11-24 tdai3(主控任務 20261124014253;**未發布**,版號與發布由主控處理):
+  - **版號註記**:任務書稱「完成後發布 1.0.111」,但 `npm view w-dispatch-ai time` 顯示 1.0.111 已於 2026-11-23 21:10(+8)發布、`package.json` 版號亦為 1.0.111;README 新節標題寫「未發布（預計 1.0.112」,README 舊節「預計 1.0.110」亦已過時(`unit-readmeVersions` 有提示),均待主控裁示.
+  - **第 341 項**:免費池重新盤點(`opencode models opencode --refresh --verbose`,10 個、單價皆 0);目錄 7 個 `oc:opencode/*` 皆在清單、無下架無單價改變;**新增 `oc:opencode/hy4-flash-free`**(R-OCFREE-2② 七項全過);**不收 `tidepool-alpha-free`、`iceman-free`**(官方 Privacy:資料保留並用於改進模型;缺項見帳本).內建 providers 35 → 36 條.README 第 89 條;帳本 R-OCFREE-2 之 2026-11-24 盤點與 ⑦ 隱私判準.
+  - **第 445 項**:`dispatchAntigravity` 新增 `readOnly`(預設 `false`)——`true` 加 `--settings '{"permissions":{"deny":["write_file(*)","command(*)"]}}'`;**內建 5 個 agy 條目皆自帶 `readOnly:true`**(行為變更:工作區內寫入由放行落地改為被擋);`SAFE_SPEC.antigravity` 加 `readOnly`(給了而非布林 `params` 拒絕).README 第 90 條;帳本 R-AGY-5.
+  - 外部呼叫:opencode 免費模型 15 次(CLI 11、匿名 REST 4)、agy 13 次(含 1 次 OAuth 刷新網路逾時之失敗呼叫);證據檔為任務夾 `agent-out/tdai3-外部呼叫證據.jsonl`.
+
+- **驗證(2026-11-24,修前紅／變異／全套)**:修前紅——HEAD 之 `src`／`README.md`／`test` 搭本輪 6 個測試檔 25 failing／80 passing,修後該 6 檔全綠;變異 29 個(agy A1～A15 含 A8b、hy4 B1～B13)全數殺死;`eslint --ext .mjs` 改動檔 exit 0;`audit-own-pkg` 掃描 93 檔必修 0、待判讀 0。全套(自 PATH 移除真 CLI,以 `where` 確認 agy／opencode／claude／codex 皆 absent 後執行,`quiet-run --lock`):並行 `--jobs 4` **2179 passing／13 pending／0 failing**、依序 **2179／13／0**(8m17s)、發布包解開目錄(`npm pack` 後解開,並行)**2179／13／0**(3m48s);pending 13 逐檔核對:`api-providersOpencodeFree` 2 與 `api-opencodeOutputCap` 10 以真 PATH 單獨跑 **12 passing**(後者只連本機 127.0.0.1 假服務,前者為目錄查詢)、`S5` 1 為非 win32 專屬;兩個新測試檔(31 案)連跑 10 次皆綠。
+
+## 二、功能現況(對應帳本與測試)
+
+| 功能 | 帳本 | 測試 | 狀態 |
+|---|---|---|---|
+| `oc:opencode/hy4-flash-free` 條目(欄位、排序、註解證據、檔頭漂移紀錄、README 第 89 條)與 tidepool／iceman 不收 | `rulebook_opencodefree.md` R-OCFREE-2(2026-11-24 盤點、⑦) | `test/unit-providersOpencodeFreeEntries.test.mjs`(新 describe 6 案;順序案、條數案改);`test/unit-providersOpencodeGoDocs.test.mjs`／`unit-providersOpencodeGoEntries.test.mjs`／`unit-patchCatalogueConfig.test.mjs`(條數 35 → 36) | 完成;連網守門 `api-providersOpencodeFree`(真 PATH 單獨跑)綠 |
+| agy `readOnly` 真防寫(旗標、順序、兩路徑、無效值、`extraArgs` 衝突、遞補層、內建條目、README／註解文件守門) | `rulebook_agyreadonly.md` R-AGY-5;`rulebook_safeopt.md` R-SAFEOPT-1(`readOnly` 列入站點表) | `test/unit-dispatchAntigravityReadOnly.test.mjs`(13 案);`test/unit-agyFailShapes.test.mjs`(Hydrogen 條目鍵集合含 `readOnly`) | 完成;真 agy 1.5.12 實測見帳本 R-AGY-5 實測表 |
+
+## 三、已知待辦
+
+- **待裁示(見任務報告)**:①發布版號(1.0.111 已發布);②直接呼叫 `dispatchAntigravity` 之 `readOnly` 預設是否改為 `skipPermissions:false` 時自動開(本輪不改,理由見 R-AGY-5 判準);③`tidepool-alpha-free`／`iceman-free` 是否授權補測後收錄(須對訓練類模型送合成填充字,或接受缺項收錄);④下游全域技能 `dispatch-antigravity`／`dispatch-opencode` 之同步清單(見回饋檔 2026-11-24 列).
+- **未驗證(明標)**:Claude 兩個 agy 條目(`agy:claude-sonnet-5-5-high`、`agy:claude-opus-5-5-high`)於 `readOnly:true` 下之實測(額度群組用量近滿未呼叫);舊版 agy 之 `--settings` 最低版本(changelog 只含近期版本);`agentMode:""` 路徑之 shell 繞過;Windows 以外平台;使用者自設 MCP 工具／外掛 hook 之寫入不在 deny 規則內.
+- 已知限制:被 deny 擋下時 agy 回 `ok:true` 與非空說明文字,呼叫端須以檔案是否落地判是否被擋(與工作區外自動拒絕之空輸出不同);`extraArgs` 自帶 `--settings` 時不能與 `readOnly:true` 並用.
+- `deepseek-v4.1-flash-free` 之 CLI 目錄 release_date 已由條目註解之 2026-09-10 變為 2026-10-17(僅記錄,未改條目;context、輸出上限不變).

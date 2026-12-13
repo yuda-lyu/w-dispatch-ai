@@ -2,6 +2,12 @@
 
 本檔自 2026-11-13 da-hy 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之10、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| `timeoutMs` 與其餘毫秒設定之判定單一來源 `castTimerMs`／`castPintOr`(排程第 438 項;da-hy) | `sgud/state/state_timeout.md` | 2026-11-13 da-hy:32 站點(27 檔)由 `castPintOr` 改 `castTimerMs`(1～2147483647 之整數才採用,其餘用各入口預設,不夾上限;與 wsemi 1.9.59 `execCli` 判定一致);`castPintOr` 內部改 `iseint`(其餘毫秒設定同判定);由期限導出之逾時取整;`--print-timeout` 推導不再封頂;`unit-dispatchAntigravity` 之 printTimeout 案不再依賴子進程啟動速度;未發布;待辦:次數類(`maxRetries` 等)G17② 順改、僅盤點固定之站點 |
+
 ## 一、版本與未發布之改動
 
 - 2026-11-13 da-hy(排程第 438 項;**未發布**,版本號與發布由主控處理):新增 `src/castTimerMs.mjs`,取代 27 個「`castPintOr(… timeoutMs …)`」站點(25 檔),外審後另補 5 站(`entryTimeout` 之共用層、額度閘 3 處、`transientRetry.delayMs`),共 32 站 27 檔;`castPintOr` 內部改 `iseint`(其餘毫秒設定同判定:`minAttemptMs`、`cooldownMs`、`cooldownMaxMs`、`retryDelayMs` 等;`cooling.mjs`、`attemptDeadline.mjs` 之 `ispint`＋`cint` 一併改);由期限導出之逾時向下取整(`capByDeadline`、`capByHints`);`dispatchAiFallback` 之 `entryTimeout` 逐層回退;`dispatchAntigravity` 移除 `MAX_TIMER_MS` 封頂;`getQuotaAntigravity.agyPrint` 移除 `Math.min(…, 2147483647)`;README 行為變更第 73 條(併 Hydrogen 條目)、第 32 條更正、「Timeout 總覽」補〈`timeoutMs` 之有效值〉段與選項表、agy 防寫邊界段.**行為變更**:超過 2147483647 者(CLI 修前原樣交 `execCli`〔1.9.59 起改用 120000〕、REST 修前交 `setTimeout`〔溢位 1 毫秒〕)、`Infinity`、`'0x10'`、包裝物件現一律用預設;`minAttemptMs: Infinity` 等修前得 1.8e308 者現用預設;條目自帶之無效 `timeoutMs` 不再遮蔽有效之共用值;有效值之行為不變.

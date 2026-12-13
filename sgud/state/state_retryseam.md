@@ -2,6 +2,12 @@
 
 索引見 `sgud/state/state.md`;規則見 `sgud/rule/rulebook_retryseam.md`(R-RETRYSEAM-1～2).
 
+## 〇之16、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 2026-12-03 da837(排程第 837 項;wsemi 1.9.95:CLI 非驗證失敗重試改用 `execCli` 之 `stopRetryIf`／`beforeRetry` 接縫、`dispatchOpencode` 判中之樹殺改用 `execProcessKillPid`;刪 `killProcessTree.mjs`) | `sgud/state/state_retryseam.md` | 未發布(預計 1.0.135;README 第 111 條;帳本 R-RETRYSEAM-1～2):對呼叫端行為不變(`done.reason` 之 `'stopped'` 對應回 `'exhausted'`;呼叫端之 `beforeRetry` 不轉傳);有驗證且有期限之路徑保留接管(三項無法等價);新測試 `unit-runExecCliRetrySeam`(26 案)、變異 21／21 殺死、全套 2377 passing／1 pending;待辦:POSIX 樹殺屬 wsemi 未實測、docs 殘留頁、下游技能清單(主控) |
+
 ## 一、版本與未發布之改動
 
 - 2026-12-03 da837(排程第 837 項;未發布,預計 1.0.135;`package.json` 之 `version` 仍為 1.0.134,npm 已有 1.0.134):依賴 `wsemi` 由 `^1.9.94` 升為 `^1.9.95`(其相依不再含 tree-kill);README 行為變更第 111 條;dist 已以本輪之 src 重建.

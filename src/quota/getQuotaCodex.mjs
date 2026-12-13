@@ -322,7 +322,7 @@ async function viaHttp(opt, codexHome, timeoutMs) {
  * 未給email時不比對。本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='codex'] 輸入codex執行檔名稱或路徑字串，預設'codex'
  * @param {Boolean} [opt.useAppServer=true] 輸入是否以app-server為主路徑布林值，false代表直接走備援端點，預設true
  * @param {Boolean} [opt.fallbackHttp=true] 輸入app-server失敗時是否退回備援端點布林值，預設true

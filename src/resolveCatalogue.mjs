@@ -157,9 +157,9 @@ function timeoutPatch(merged, opt = {}) {
  * 回傳之resolved即resolveProviders原始回傳(providers陣列版、table物件版同源，另含skipped、missing、hints、warnings)；
  * env為物件則用之，否則envFile有給才readEnvFile(envFile)，皆無交resolveProviders預設(process.env，此時回傳之env為null)；
  * 逾時patch與呼叫端opt.patch逐id淺合併且呼叫端優先(故opt.patch可覆寫逾時三層之結果)；
- * extraProviders不合規時throw(見mergeCatalogue)；opt非物件視為{}
+ * extraProviders不合規時throw(見mergeCatalogue)；opt給了而非一般物件(原始值、陣列等)或鍵不可讀同步throw
  *
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {Array} [opt.catalogue=內建目錄] 輸入條目物件陣列，未給(undefined、null)用內建目錄；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不改用含付費條目之內建目錄；空陣列為合法之空目錄)
  * @param {Array} [opt.extraProviders=[]] 輸入安裝方自帶條目物件陣列(各須含id；新id追加、同id逐欄覆蓋)，預設[]
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列(順序即遞補優先序)，查無之id列入resolved.missing，預設null代表全取；空陣列亦全取；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不視為未給而全取，含付費條目)
@@ -202,7 +202,7 @@ function timeoutPatch(merged, opt = {}) {
 function resolveCatalogue(opt = {}) {
 
     //呼叫端給的物件／陣列不可讀(已撤銷之Proxy等)一律同步throw(同resolveProviders; 修前由判斷函數拋錯而throw, wsemi 1.9.69起會被當成未給而靜默改用內建目錄、process.env、全取; 帳本R-USERFN-4)
-    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀同步throw(原始值照舊視為{})
+    //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀同步throw(原始值與陣列亦然, 2026-12-13第911項起不再視為{})
     let rown = readOwnOpt('w-dispatch-ai resolveCatalogue', opt, ['catalogue', 'extraProviders', 'env', 'envFile', 'pick', 'exes', 'patch', 'providerTimeouts', 'timeoutMs'], ['providerTimeouts', 'timeoutMs'])
     if (rown.err !== '') {
         throw new Error(rown.err)

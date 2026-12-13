@@ -1,5 +1,11 @@
 # 現況:冷卻、健康與預算之語意邊界(排程第 402 項、併 Gitea #130)
 
+## 〇之9、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 冷卻、健康與預算之語意邊界(排程第 402 項、併 Gitea #130;di402) | `sgud/state/state_cooling.md` | 2026-11-11 di402(+ di402b:`envDown` 等待不以剩餘預算封頂、`callAiWithFallback` 帶出 `envDown`):封頂逾時 `budget-cut`、冷卻紀錄 `{at,n,reason}` 與加長(#130)、持久連敗與 `envDown`、期限約束一切重試、`castBudgetMs`(D11 甲)、`createFileStore` 同檔共用物件、匯出 `coolEntry`／`coolingOf`／`streakOf`;未發布,須與 CA 階段同一發布窗 |
+
 ## 一、版本與未發布之改動
 
 - 2026-11-11 di402(實作第一階段,設計 da402 經主控採納;裁示 D11 甲、D13 甲):DA-1～DA-11 全數實作,**未發布**(發布由使用者／主控;須與 w-knowledge-capture 之 CA 階段**同一發布窗**——舊版讀到新冷卻格式會刪除,README〈Breaking changes〉第 72 條)。

@@ -2,6 +2,12 @@
 
 本檔自 `state.md` 依功能類型拆出(2026-11-07,全域 §14;逐字搬移,節號與標題不變);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之2、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| Anthropic API 金鑰計費與失敗細分類(dispatch-run01／run02／run03) | `sgud/state/state_anthropic.md` | 2026-10-24～25 dispatch-run01／run02／run03:Anthropic Console API 金鑰計費、`api-anthropic`、父 session 變數移除、`failureKind`、CLI「沒額度」REST 交叉確認、金鑰探測、`*_KEYS` 分號;尚未驗證項;待主控實測回填之待辦 |
+
 ## 一、版本與未發布之改動
 
 (承 `state_general.md` 之「工作區未發布之改動」清單:以下巢狀項為其子項)

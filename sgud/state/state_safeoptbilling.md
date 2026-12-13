@@ -1,3 +1,13 @@
+# 現況(state)——影響計費之 opt 給了而無效即拒絕(類型檔)
+
+## 〇之14、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 2026-11-23 tdai2(承 tdai1b 之裁示;`env` 各變數值、`exes` 各 kind 值、`pick`／`patch` 給了而無效即拒絕;影響計費之 opt 盤點與處置) | `sgud/state/state_tdai2.md` | 2026-11-23 tdai2(未發布,預計 1.0.110;README 第 87、88 條):`env` 值須為字串(`undefined` 合法＝移除,實測)、`exes` 值須為非空字串、`pick` 須為陣列、`patch` 須為物件(同步 throw);`model`〔四家 CLI 與 Typesafe〕、agy `effort`、opencode `outputTokenMax`、Anthropic `effort`／`fetch`、四個 REST `body`、claude `crossCheck`／`fetch` 給了而無效以 `params` 拒絕;盤點表含維持 K3 者;變異 70 終局全殺死;tdai2b 收尾(主控裁定):`patch` 逐 id 之值、`resolveCatalogue.catalogue`、`dispatchOpencode.config` 給了而無效即拒絕,`fetch`／`crossCheck` 保留,README 第 87、88 條;待辦:下游技能同步(主控)、全庫訊息字首統一 V19(另案) |
+
+## 〔併入〕state_tdai2.md(2026-12-13 自 state_tdai2.md 逐字併入)
+
 # 現況(state)(類型:2026-11-23 tdai2:`env`／`exes` 各值、`pick`／`patch`,與影響計費之 opt 盤點)
 
 承 `state_tdai1b.md`(2026-11-23 tdai1b);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience_20261124b.md`〈tdai2〉;2026-11-24 自 `experience.md` 抽出).

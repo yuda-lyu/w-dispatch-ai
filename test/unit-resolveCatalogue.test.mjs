@@ -181,15 +181,18 @@ describe('resolveCatalogue', function() {
         fs.rmSync(TMP, { recursive: true, force: true })
     })
 
-    // 規格句: opt非物件時回傳形狀不變
-    it('opt非物件或省略時回傳形狀不變(merged、env、resolved含providers／table／skipped／missing／hints／warnings)', function() {
+    // 規格句: opt省略(undefined、null)或一般物件時回傳形狀不變; 給了而非一般物件(原始值、陣列)同步throw(2026-12-13第911項, dspec V4, 帳本R-OWNOPT-1; 本案原斷言「opt非物件時回傳形狀不變」, 同日改寫: 案例未刪, 'x'、5、[]改斷言throw)
+    it('opt省略(undefined、null)或一般物件時回傳形狀不變(merged、env、resolved含providers／table／skipped／missing／hints／warnings); 原始值與陣列(給了而非一般物件)throw', function() {
         let shapes = []
-        for (let o of [undefined, null, 'x', 5, [], {}]) {
+        for (let o of [undefined, null, {}]) {
             let r = resolveCatalogue(o)
             shapes.push([Object.keys(r), Object.keys(r.resolved), Array.isArray(r.merged), r.merged.length === providersAll.length])
         }
         let one = [['merged', 'env', 'resolved'], ['providers', 'table', 'skipped', 'missing', 'hints', 'warnings'], true, true]
-        assert.strict.deepEqual(shapes, [one, one, one, one, one, one])
+        assert.strict.deepEqual(shapes, [one, one, one])
+        for (let o of ['x', 5, []]) {
+            assert.throws(() => resolveCatalogue(o), { message: 'invalid opt: must be a readable object' })
+        }
     })
 
     // 建議檔§7-2: 逐id優先於條目自帶; pick打錯字→missing含之且hints指向最接近id

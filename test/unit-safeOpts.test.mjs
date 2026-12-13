@@ -499,7 +499,8 @@ describe('安全相關opt給了而無效即拒絕(排程第553項)', function() 
         assert.strict.doesNotThrow(() => makeArrayCoverageValidator({ indices: [1], contentFields: undefined, maxLengths: null }))
     })
 
-    it('A7 createAiCaller之callAI(prompt, o): 逐次設定o不可讀(S2)以params回報(不送出、不reject); 一般物件與非物件(視為未給)照舊(S1)', async function() {
+    //(2026-12-13第911項改寫, dspec V4、帳本R-OWNOPT-1: 修前斷言「非物件(x、5)視為未給」; 現只有undefined、null為未給, 原始值與陣列(給了而非一般物件)以params回報、不送出; 案例未刪)
+    it('A7 createAiCaller之callAI(prompt, o): 逐次設定o不可讀(S2)以params回報(不送出、不reject); 一般物件與未給(undefined、null)照舊(S1); 原始值與陣列(給了而非一般物件)以params回報(不送出)', async function() {
         let caller = createAiCaller({ extraProviders: [{ id: 'ok:one', kind: 'claude', exe: fake.exe }], pick: ['ok:one'], catalogue: [] })
         let bad = [
             revoked(),
@@ -516,11 +517,17 @@ describe('安全相關opt給了而無效即拒絕(排程第553項)', function() 
         }
         assert.strict.deepEqual(r, bad.map(() => [false, 'params', 0, true]))
         let ok = []
-        for (let o of [undefined, null, {}, 'x', 5]) {
+        for (let o of [undefined, null, {}]) {
             let t = await caller.callAI('abc', o)
             ok.push(t.ok)
         }
-        assert.strict.deepEqual(ok, [true, true, true, true, true])
+        assert.strict.deepEqual(ok, [true, true, true])
+        let prim = []
+        for (let o of ['x', 5, true, []]) {
+            let t = await caller.callAI('abc', o)
+            prim.push([t.ok, t.errorType, t.attempts, noEcho(t)])
+        }
+        assert.strict.deepEqual(prim, ['x', 5, true, []].map(() => [false, 'params', 0, true]))
     })
 
 })

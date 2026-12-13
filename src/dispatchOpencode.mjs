@@ -10,6 +10,7 @@ import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
 import { errMsg, asText } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, checkConfigOpt } from './readSafeOpt.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
@@ -286,7 +287,7 @@ function getFormatArg(args) {
  * 本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} prompt 輸入提示詞字串，一律以stdin傳入子進程
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='opencode'] 輸入opencode執行檔名稱或絕對路徑字串，給予名稱時由execCli自系統PATH解析(.cmd/.bat只給檔名時依cmd.exe語意先搜cwd再搜PATH，cwd不可信時請給絕對路徑)，未給(undefined、null)用'opencode'，給了而非非空字串(含'')以params回報、不起子進程(不退回預設；排程第553項)
  * @param {String} [opt.model=''] 輸入模型ID字串，例如'opencode/deepseek-v4.1-flash-free'，預設''代表不帶`-m`旗標；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用CLI預設模型；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {String} [opt.key=''] 輸入該provider之API key字串，須與provider同時給予才會注入，未給(undefined、null、'')代表沿用CLI既有登入狀態；給了非字串之值回params且不起子進程(帳本R-KEYOPT-1)
@@ -362,6 +363,14 @@ async function dispatchOpencode(prompt, opt = {}) {
     if (prompt === '') {
         return getErrorResult('prompt must be a non-empty string')
     }
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以params回報、不起子行程(訊息不回顯其值);
+    //其後之get與omit只見此自有鍵之快照(原型鏈上之exe、key、env、config等不再被讀到; 未列名而轉傳execCli之鍵亦取自有鍵, getter拋錯者同以params回報)
+    let ro = readOwnOpt('w-dispatch-ai dispatchOpencode', opt, OWN_KEYS, [], { all: true })
+    if (ro.err !== '') {
+        return getErrorResult(ro.err)
+    }
+    opt = ro.o
 
     //exe、cwd為影響執行與安全之純量opt: 未給(undefined、null)用預設('opencode'、process.cwd()), 給了而無效即以params回報、不起子行程(帳本R-SAFEOPT-1; dspec §11, 不退回預設)
     //exe, 由execCli自系統PATH解析實體路徑

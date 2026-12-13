@@ -1,3 +1,15 @@
+# 現況(state)——免費模型自動實測收錄常設規則(類型檔)
+
+## 〇之18、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 2026-12-13 dai1139(第 1139 項;使用者明示「實測 muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free 與收」,R-OCFREE-2⑧、R-OCGO-1⑩;收 `oc:` 三條與 `ocgo:` subq,不收 `ocgo:` muse-ember〔兩把金鑰皆「Model access is disabled」〕) | `sgud/state/state_dai1139.md` | 未發布(1.0.152 之後之工作區改動;README 第 125 條,預計 1.0.154):內建 37 → 41(`oc:opencode/*` 7 → 10,依序 … nemotron-3.5-super-vl-free、iceman-free、muse-ember、subq-savant、flint-v1.1〔dai1139b 改序;dai1139 當時 muse、subq、flint 置於 iceman 之前〕;`ocgo:` 7 → 8〔subq 於 dai1139b 改置最末〕;未設 `OPENCODE_GO_KEYS` 者 30 → 33),明給 `outputTokenMax: 32000` 者三 → 四條,其餘 37 條零改動;新測試 `unit-providersMuseSubqFlintFree`(25 案)並同步改 8 個既有測試檔;待辦:未測項(subq 約 100 萬以上脈絡、REST 對照組;flint 脈絡長度已於 dai1139b 補測)、muse-ember Go 待工作區開啟模型後重測、下游同步(w-knowledge-capture 之 `DEFAULT_FREE_MODELS`、技能 `dispatch-opencode`;主控) |
+| 2026-12-13 dai1139b(承 dai1139;使用者常設規則「有免費模型即自動實測與加入,資料隱私與是否使用由專案方自己決定,這邊不代為決定」;主控裁示:flint 脈絡長度補測、tidepool 全項重測、改序、取捨用語改為逐字引官方原文、帳本 R-OCFREE-2⑦⑧ 改寫) | `sgud/state/state_dai1139.md`(第四節) | 未發布(同 dai1139,README 第 125 條):行為零改動,只改位置、註解、文件與測試;`oc:` 三條改接在 `iceman-free` 之後(依序 muse → subq → flint,依答錯次數與簡答中位數),`ocgo:` subq 改置最末;flint 脈絡補測答對至 252,781 token(96.4%)、伺服器實際上限即型錄 262,144(輸入加 completion 上限合計不得超過);tidepool 重測仍失敗(離開碼 1、約 72~80s、「Model is unavailable.」)不收;新測試 `unit-providersFreeStandingRule`(34 案)並同步改 8 個既有測試檔;待辦:subq 約 100 萬以上脈絡、REST 對照組、muse-ember Go 重測〔已於 dai1139c 完成,見下列〕、下游同步(主控:`DEFAULT_FREE_MODELS` 免再裁示排除、技能 `dispatch-opencode` 之取捨用語) |
+| 2026-12-13 dai1139c(同任務第三輪;主控裁示三則:收 `ocgo:opencode-go/muse-ember-1.1-free`〔key#1 四項實測皆過〕、移除 4 條付費 `ocgo:`〔minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor〕、`getQuotaClaude` 取精確百分比) | `sgud/state/state_dai1139.md`(第五節);`sgud/state/state_quotaprecise.md` | 未發布(已發布版為 1.0.153,**更正 dai1139b 報告「1.0.152」**;README 第 125 條④⑧、第 126 條,預計 1.0.154;帳本 R-OCGO-1⑩〔dai1139c 則〕、R-QUOTAPREC-1):內建 41 → 38(`oc:` 10、`ocgo:` 8 → 5、未設 Go 金鑰者 33;對 1.0.153 之 37 條 +1);qwen3.8-flash 之 xhigh 例外取消;`getQuotaClaude` 窗口之 `usedPercent`／`remainingPercent` 改取 `percent_precise`／`utilization_precise`(僅限有限 number,否則退回整數欄位)、新增 `lockedReason`(Claude 窗口獨有);100% 不等於伺服器已拒絕;測試新增 `test/unit-getQuotaClaude.test.mjs` 12 案(含 4 案 mutcheck 補案)與其餘 11 個既有測試檔之字面更新;待辦:下游同步(技能 `dispatch-opencode`、`w-trade-adaptivess` 之「進位後之顯示值」說明;主控／該套件維護方) |
+
+## 〔併入〕state_dai1139.md(2026-12-13 自 state_dai1139.md 逐字併入)
+
 # 現況(state)——dai1139:收錄 `oc:opencode/muse-ember-1.1-free`、`subq-savant-1.4-free`、`flint-v1.1-free` 與 `ocgo:opencode-go/subq-savant-1.4-free`(2026-12-13)
 
 > 類型:opencode 免費條目之收錄(使用者明示「實測…與收」);承 dai1136(`state_dai1136.md`,該輪所列「未收新款」三款即本輪所收).索引見 `sgud/state/state.md`;規則帳本 `sgud/rule/rulebook_opencodefree.md` R-OCFREE-2(2026-12-13 dai1139 則)與 `sgud/rule/rulebook_opencodego.md` R-OCGO-1(2026-12-13 dai1139 則).只記現況,過程見 `sgud/exp/experience.md`.

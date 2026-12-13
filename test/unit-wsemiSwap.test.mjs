@@ -270,7 +270,9 @@ process.exit(0)
             assert.deepStrictEqual(parseIndexList('5,6', { min: '6', max: 6 }).indices, [6])
         })
 
-        it('opt之鍵只讀一次(getter呼叫1次), 一般物件照舊; 原始值與陣列視為{}', function() {
+        //(2026-12-13第911項改寫, dspec V4、帳本R-OWNOPT-1: 修前斷言「原始值與陣列視為{}」, 即resolveCatalogue('x')照常展開、createFileStore([])回「file or dir is required」;
+        // 現只有undefined、null為未給, 原始值與陣列(給了而非一般物件)同步throw、訊息不回顯其值; 案例未刪)
+        it('opt之鍵只讀一次(getter呼叫1次), 一般物件照舊; 未給(undefined、null)照舊; 原始值與陣列(給了而非一般物件)throw', function() {
             let reads = 0
             let opt = {}
             Object.defineProperty(opt, 'dir', {
@@ -282,8 +284,11 @@ process.exit(0)
             })
             let c = createUsageCounter(opt)
             assert.deepStrictEqual([reads, c.file], [1, path.join(FD, 'ai-usage.json')])
-            assert.ok(Array.isArray(resolveCatalogue('x').merged))
-            assert.throws(() => createFileStore([]), { message: 'createFileStore: file or dir is required' })
+            assert.ok(Array.isArray(resolveCatalogue(undefined).merged))
+            assert.ok(Array.isArray(resolveCatalogue(null).merged))
+            assert.throws(() => resolveCatalogue('x'), { message: MSG })
+            assert.throws(() => createFileStore([]), { message: `createFileStore: ${MSG}` })
+            assert.throws(() => createFileStore(null), { message: 'createFileStore: file or dir is required' }) //未給: 照舊
         })
 
     })

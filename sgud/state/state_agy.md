@@ -2,6 +2,12 @@
 
 本檔自 2026-11-07 ke342 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之7、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| agy 提示詞傳法 `promptVia` 與 stdin 路徑(stream-json)(ke342);Gemini 4 Hydrogen 條目(da-hy,Gitea #137) | `sgud/state/state_agy.md` | 2026-11-13 da-hy(Gitea #137):內建新增 `agy:gemini-4-hydrogen-high`(37 → 38 條),本機實測(簡答、寫檔金絲雀分工作區內外、額度對照)寫入條目註解,未發布;2026-11-07 ke342(Gitea #94):`dispatchAntigravity` 新增 `promptVia`(argv／stdin／auto,預設 auto)與結果欄 `raw`;stdin 路徑只看 `result` 事件判成敗、無 result 一律失敗、extraArgs 衝突旗標拒絕、agy 最低版本 1.1.15 與舊版明確錯誤;待辦:是否改預設 stdin、未驗證形狀、用量欄位;2026-11-24 tdai3:新增 `readOnly` 真防寫(內建 5 條目自帶,見 `state_tdai3.md`、R-AGY-5) |
+
 ## 一、版本與未發布之改動
 
 - 2026-11-07 ke342(Gitea #94,使用端建議;**未發布**,版本號與發布由主控處理):`dispatchAntigravity` 新增選項 `promptVia`(`'argv'`／`'stdin'`／`'auto'`,預設 `'auto'`)與結果欄 `raw`;新增內部模組 `src/parseAgyStream.mjs`(解析 `--output-format stream-json` 之 NDJSON)、`src/checkAgyStdinSupport.mjs`(`agy --version` 探測,門檻 1.1.15,只快取已確認支援者);`MAX_PROMPT_LENGTH`(30000)只在 argv 路徑檢查.README 行為變更第 68 條.

@@ -2,6 +2,12 @@
 
 本檔自 `state.md` 依功能類型拆出(2026-11-07,全域 §14;逐字搬移,節號與標題不變);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之19、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` | 2026-11-01 da40／da42(Gitea #40／#42):自專案端執行殼移入之 8 個匯出與契約字面;2026-11-02 da52:逐次 `budgetMs`;r3da:`oneline` 與 `strTruncate` 站點 |
+
 ## 一、版本與未發布之改動
 
 - (2026-11-01,主控任務 20261101152333 之 da40 修正輪;Gitea #40,自專案端執行殼移入;帳本 `rulebook_aishell.md` R-AISHELL-1～4、R-CATALOGUE-1、R-CALLER-1、R-LOG-1、R-PARSE-1)**新增 8 個匯出(`WDispatchAi` 鍵 25 → 33),既有函數零改動**:①`resolveCatalogue`(`src/resolveCatalogue.mjs`,另具名匯出 `mergeCatalogue`、`timeoutPatch`):內建目錄＋`extraProviders` 合併、逾時三層取值〔`providerTimeouts[id]` → 條目自帶 → 全域〕寫進 patch、`env`／`envFile`／`pick`／`exes`,回 `{ merged, env, resolved }`;②`createAiCaller`(`src/createAiCaller.mjs`):**原始**遞補呼叫器,與 `dispatchAiWkf`／`callAiWithFallback` 並存(README 補選型表),內部取 `resolveCatalogue`,`onUsage(providerId)` 於 `try` 事件(與 `createUsageCounter` 記到條目等價,測試證明);③`logAiOutcome`／`createAiEventLogger`／`OUTCOME_TEXT`(`src/wkf/logAiOutcome.mjs`):結果日誌,成員呼叫形式、每行遮蔽金鑰樣式、不依賴 w-data-pipeline(`oneline` 內嵌);④`parseJsonArray`／`parseIndexList`／`makeArrayCoverageValidator`(`src/wkf/` 各一檔):嚴格解析與涵蓋率驗證,與寬鬆／搶救版並存;⑤README(函數表、「原始呼叫器 vs 工作流（選型）」、「目錄展開」、「把一次呼叫之結果寫進日誌」、「嚴格解析與涵蓋率驗證」、行為變更紀錄第 57～58 條)、各檔頭與 JSDoc(含 `@example`).訊息字面(`ai.extraProviders …`、`providerPick 有無效 id` 等)**保留不改字**.

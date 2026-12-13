@@ -1,3 +1,14 @@
+# 現況(state)——四家 CLI 更新調研與內建條目收錄(類型檔)
+
+## 〇之15、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 2026-11-30 da762／da762b／da762c(四家 CLI 更新調研與已驗證版本;opencode free 模型收錄與補測;agy 群組候選;codex／agy 新模型條目;OpenCode Go 實測與收錄) | `sgud/state/state_da762.md` 〈一〉〈二〉〈三〉之「da762／da762b」「da762c」小節(2026-12-09 da1209c 自本檔逐字搬出;早期之 `state_da762.md` 曾併入本檔、現以同名重建) | 未發布(預計 1.0.127;README 第 101～108 條與「各 CLI 之已驗證版本」節):claude、codex、opencode 不需改程式;agy 1.5.20 → 群組候選;新增 `oc:opencode/iceman-free`、`seaglass-alpha-free`(殿後、已補測)、`codex:gpt-6.2-sol`、`agy:gemini-4-neon-high`、`agy:gemini-4-carbon-high`、`ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free`;內建 36 → 43 條(其中 Go 路徑兩條已於 2026-12-01 dai799 移除,見下列);待辦見〈三〉 |
+| 2026-12-01 dai799(連網守門紅燈:Go 型錄已下架之 `ocgo:opencode-go/hungerg-free`、`ocgo:opencode-go/hy4-flash-free` 自目錄移除) | `sgud/state/state_da762.md` 〈一〉〈二〉〈三〉之「dai799」小節(2026-12-09 da1209c 自本檔逐字搬出) | 未發布(1.0.129 已發布後之工作區改動;README 第 109 條;其後 2026-12-02 dai807 再 41 → 39,見下列):內建 43 → 41(`ocgo:` 10 → 8;未設 `OPENCODE_GO_KEYS` 者仍 33);付費之 `hy4-flash` 不收;Console 之 `oc:opencode/hy4-flash-free` 等 10 條順查仍在、零改動 |
+
+## 〔併入〕state_da762.md(2026-12-13 自 state_da762.md 逐字併入)
+
 # 現況(state)——da762／da762b／da762c／dai799(2026-11-30～2026-12-01)
 
 > 類型:四家 CLI 更新調研、opencode 免費條目與 OpenCode Go 條目之收錄與補測、agy 群組候選、codex／agy 新模型條目、換把實測、Go 型錄下架對齊.2026-12-09 da1209c 自 `sgud/state/state.md` 之〈一〉〈二〉〈三〉逐字搬出(該檔逾約 30KB;依 role-writer-for-sgud §3 只搬移、不改寫,節號與標題不變,不刪內容);索引見 `sgud/state/state.md`;規則帳本見 `sgud/rule/rulebook.md` 索引.只記現況,過程見 `sgud/exp/experience.md`.

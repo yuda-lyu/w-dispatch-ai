@@ -1,6 +1,5 @@
 import get from 'lodash-es/get.js'
 import isarr from 'wsemi/src/isarr.mjs'
-import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
@@ -8,6 +7,7 @@ import cdbl from 'wsemi/src/cdbl.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import splitKeys from './splitKeys.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import { errField, errMsg, probeReadable } from './callUserFn.mjs'
 import { readStrOpt } from './readSafeOpt.mjs'
 import { redactApiKeyText } from './redactText.mjs'
@@ -232,7 +232,7 @@ async function probeOnce(key, opt) {
  * 本函數不會reject
  *
  * @param {Array|String} keys 輸入金鑰字串陣列；亦可直接給`ANTHROPIC_KEYS`之原始字串(以逗號分隔，分號視同逗號，同resolveProviders)
- * @param {Object} [opt={}] 輸入設定物件
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)
  * @param {Function} [opt.fetch=globalThis.fetch] 輸入fetch函數，可注入以利測試，預設全域fetch
  * @param {String} [opt.baseURL='https://api.anthropic.com'] 輸入API基底網址字串，未給(undefined、null)用官方端點，給了而非非空字串(含'')整體以params回報(results為空、不送請求；排程第553項)
  * @param {String} [opt.model='claude-haiku-5-5'] 輸入探測用模型ID字串，預設claude-haiku-5-5
@@ -273,6 +273,14 @@ async function probeAnthropicKeys(keys, opt = {}) {
     if (!po.ok) {
         return paramsFail(po.msg)
     }
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件以params回報、不送請求(訊息不回顯其值):
+    //baseURL(金鑰送往之端點)、model(計費)、fetch(實際發請求者)不得讀自原型鏈; 四鍵皆為嚴格鍵(讀取拋錯即params, 同修前; 主控裁示: 嚴格僅及讀取, timeoutMs給了而值無效仍照舊取預設)
+    let rown = readOwnOpt('w-dispatch-ai probeAnthropicKeys', opt, ['baseURL', 'model', 'fetch', 'timeoutMs'])
+    if (rown.err !== '') {
+        return paramsFail(rown.err)
+    }
+    opt = rown.o
     let rbase = null
     let rmodel = null
     try {
@@ -308,7 +316,7 @@ async function probeAnthropicKeys(keys, opt = {}) {
     if (!isestr(model)) {
         model = DEFAULT_MODEL
     }
-    let popt = isobj(opt) ? opt : {}
+    let popt = opt //已為上方之自有鍵快照(無原型物件)
 
     let results = []
     for (let i = 0; i < list.length; i++) {

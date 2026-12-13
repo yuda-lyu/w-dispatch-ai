@@ -1,4 +1,5 @@
 import omit from 'lodash-es/omit.js'
+import readOwnOpt from '../readOwnOpt.mjs'
 import runFanout from './runFanout.mjs'
 import runRolePipeline from './runRolePipeline.mjs'
 
@@ -30,7 +31,7 @@ let A_ONLY_KEYS = ['task', 'agents', 'integrate', 'check', 'schema', 'minCandida
  * 後段同runRolePipeline(stages各階段可自帶AI／fallback／提示詞)，其input即前段成果；
  * 本函數不會reject
  *
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回失敗結果，帶errorType 'params'，不起任何嘗試)，預設{}
  * @param {Object} opt.providers 輸入provider定義表物件(名稱 → 條目)
  * @param {String} opt.task 輸入前段各名額共用之任務提示詞字串
  * @param {Array} opt.agents 輸入前段名額規格陣列(同runFanout)
@@ -75,6 +76,14 @@ let A_ONLY_KEYS = ['task', 'agents', 'integrate', 'check', 'schema', 'minCandida
  */
 async function runFanoutPipeline(opt = {}) {
     let t0 = Date.now()
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以失敗結果回報(errorType 'params')、不起任何嘗試(訊息不回顯其值);
+    //須於本層先判: 下方omit會把類別實例、原始值與陣列攤平成一般物件, 交下層時已看不出原型鏈上之鍵
+    let rown = readOwnOpt('w-dispatch-ai runFanoutPipeline', opt, ['providers', 'task', 'agents', 'integrate', 'check', 'schema', 'minCandidates', 'callOpt', 'stages'], [], { all: true })
+    if (rown.err !== '') {
+        return { ok: false, result: null, A: null, B: null, totalMs: 0, error: rown.err, errorType: 'params' }
+    }
+    opt = rown.o
 
     //前段: Fanout(多開 → 整合), 剔除後段專屬鍵後原樣轉傳
     let rA = await runFanout(omit(opt, B_ONLY_KEYS))

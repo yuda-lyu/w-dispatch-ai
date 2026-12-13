@@ -7,6 +7,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from '../dispatchAiFallback.mjs'
 import dfTimeoutMs from '../dfTimeoutMs.mjs'
+import readOwnOpt from '../readOwnOpt.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { awaitUserFn, settleUserValue, readCallerObj, probeReadable, errMsg, asText } from '../callUserFn.mjs'
@@ -121,7 +122,7 @@ function buildChain(providers, spec) {
  * 本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} prompt 輸入提示詞字串
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {Object} opt.providers 輸入provider定義表物件(名稱 → dispatchAiFallback條目，條目內含kind、model、keys、exe、provider、config等)
  * @param {Object} opt.spec 輸入名額規格物件{ use:'主模型名稱', fallback:['遞補名稱', ...] }
  * @param {Function} [opt.check=null] 輸入結果檢核函數(json)=>Boolean或回傳Promise(以resolve值判定)，須恰為true才通過，拋錯、reject或逾時(與該次嘗試共用timeoutMs)視同不過，預設null代表只要能解析出JSON即通過
@@ -174,6 +175,14 @@ async function callAiWithFallback(prompt, opt = {}) {
     if (prompt === '') {
         return { ok: false, json: null, error: 'prompt must be a non-empty string', errorType: 'params', ms: 0, tried: [] }
     }
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以params回報、不起任何嘗試(訊息不回顯其值);
+    //其後之get與omit只見此自有鍵之快照(原型鏈上之providers、spec、validate、timeoutMs等不再被讀到; 未列名而轉傳遞補層之鍵亦取自有鍵, getter拋錯者同以params回報)
+    let rown = readOwnOpt('w-dispatch-ai callAiWithFallback', opt, OWN_KEYS, [], { all: true })
+    if (rown.err !== '') {
+        return { ok: false, json: null, error: rown.err, errorType: 'params', ms: 0, tried: [] }
+    }
+    opt = rown.o
 
     //providers(定義表)與spec, 呼叫端物件: 物化(只讀一次), 不可讀(拋錯之getter、已撤銷之Proxy)以params回報並標明是哪一個, 不reject
     let rprov = readCallerObj(get(opt, 'providers', null), 'providers')

@@ -129,7 +129,7 @@ function normalizeQueryResult(v) {
  * 本函數不會reject
  *
  * @param {Array} [providers=providers.mjs之內建目錄] 輸入條目物件陣列(同resolveProviders第一參數)，預設內建目錄；非陣列或條目不可讀回params錯誤結果
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='opencode'] 輸入opencode執行檔名稱或絕對路徑字串，預設'opencode'
  * @param {Boolean} [opt.refresh=false] 輸入是否附`--refresh`(自models.dev更新本機快取，須連網)布林值，預設false
  * @param {Number} [opt.timeoutMs=30000] 輸入查詢逾時毫秒正整數，預設30000

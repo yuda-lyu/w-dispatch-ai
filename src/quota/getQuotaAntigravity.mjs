@@ -230,7 +230,7 @@ async function agyPrint(exe, cmd, o) {
  * 回應無groups陣列、有群組卻無任何群組帶buckets陣列、或有桶卻一個窗口也讀不出時視為格式已變，回ok為false且errorType為parse(withCredits已查得之點數仍保留)；groups為空陣列或所有群組buckets皆空陣列＝agy未回報任何限額(ok為true、windows為空，各scope皆缺席＝未知)；只有部分群組改名者不報錯，表現為該scope缺席
  *
  * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='agy'] 輸入agy執行檔名稱或路徑字串，預設'agy'
  * @param {Boolean} [opt.checkVersion=true] 輸入是否先以`agy --version`把關版本布林值，低於1.1.11即回unsupported而不執行(舊版會把/usage當prompt跑而耗額度)，預設true
  * @param {Boolean} [opt.withCredits=false] 輸入是否另執行`/credits`取得G1點數餘額布林值，會多一次約5秒之啟動，預設false

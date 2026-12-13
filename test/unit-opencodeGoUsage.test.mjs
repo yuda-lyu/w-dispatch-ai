@@ -401,19 +401,59 @@ describe('opencodeGoUsage(Go用量端點)', function() {
 
         it('最後防線(內部未預期例外, 其訊息夾帶金鑰)之訊息以***遮蔽金鑰(經全庫單一入口, 字樣與其他入口一致), 不reject', async function() {
             //規格(2026-11-24 tdai4): 全庫遮罩字樣統一為'***'; 此站點原為自寫之split/join(字樣[REDACTED]), 改經redactText單一入口。
-            //以baseURL之getter於金鑰通過驗證(setKey)之後拋出夾帶金鑰之例外, 走到最外層之catch
+            //2026-12-13第911項改寫: 修前以baseURL之getter於金鑰通過驗證(setKey)之後拋出夾帶金鑰之例外觸發; 現opt於入口先取自有屬性快照(getter於快照階段即被讀取, 拋錯即params, 見下一案),
+            //  已不經此路徑, 故改以替身fetch回傳「讀status即拋出夾帶金鑰之例外」之回應物件觸發(status於fetchQuotaJson之保護區之外讀取, 例外一路上浮至本函數最外層之catch); 全程不連網(fetch為替身, 另有netGuard)
             let K = 'oc_sk_final_defense_key'
-            let opt = {
-                key: K,
-                get baseURL() {
-                    throw new Error(`boom with ${K} inside`)
-                },
+            let ori = globalThis.fetch
+            let calls = 0
+            globalThis.fetch = async () => {
+                calls++
+                return {
+                    headers: { get: () => null },
+                    body: null,
+                    text: async () => '{}',
+                    get status() {
+                        throw new Error(`boom with ${K} inside`)
+                    },
+                }
             }
-            let r = await opencodeGoUsage(opt)
+            let r = null
+            try {
+                r = await opencodeGoUsage({ key: K, baseURL: srv.url })
+            }
+            finally {
+                globalThis.fetch = ori
+            }
             assert.strict.deepEqual(
-                [r.ok, r.errorType, r.error, JSON.stringify(r).includes(K)],
-                [false, 'other', 'unexpected error: boom with *** inside', false],
+                [calls, r.ok, r.errorType, r.error, JSON.stringify(r).includes(K)],
+                [1, false, 'other', 'unexpected error: boom with *** inside', false],
             )
+        })
+
+        //規格(2026-12-13第911項, 裁示: 嚴格僅及讀取, 讀取拋錯即params): 三鍵(key、baseURL、timeoutMs)之getter拋出夾帶金鑰之例外時, 於快照階段即以固定訊息回params(不轉述例外文字、不含金鑰), 不送請求
+        //  (修前timeoutMs之getter拋錯者於最外層之catch回other; 修前key、baseURL之getter拋錯同回other)
+        it('三鍵(key、baseURL、timeoutMs)之getter拋錯: 快照階段即params(固定訊息, 不夾帶金鑰), 零請求', async function() {
+            let K = 'oc_sk_getter_throw_key'
+            let rs = []
+            for (let opt of [
+                { key: K, get baseURL() { throw new Error(`boom with ${K} inside`) } },
+                { get key() { throw new Error(`boom with ${K} inside`) }, baseURL: srv.url },
+                { key: K, baseURL: srv.url, get timeoutMs() { throw new Error(`boom with ${K} inside`) } },
+            ]) {
+                let r = await opencodeGoUsage(opt)
+                rs.push([r.ok, r.errorType, JSON.stringify(r).includes(K), /^invalid opt\.(baseURL|key|timeoutMs): must be readable$/.test(String(r.error))])
+            }
+            assert.strict.deepEqual([rs, srv.requests.length], [[[false, 'params', false, true], [false, 'params', false, true], [false, 'params', false, true]], 0])
+        })
+
+        //規格(2026-12-13第911項, 裁示: 一般鍵給了而無效照舊取預設): timeoutMs給了而無效('abc')視為未給而用預設逾時, 不因本輪改為params(以假站台查詢, 不連網)
+        it('一般鍵timeoutMs給了而無效(\'abc\'、-1、0): 照舊取預設逾時、查詢成功(不params)', async function() {
+            let rs = []
+            for (let t of ['abc', -1, 0]) {
+                let r = await opencodeGoUsage({ key: KEY, baseURL: srv.url, timeoutMs: t })
+                rs.push([r.ok, r.errorType])
+            }
+            assert.strict.deepEqual([rs, srv.requests.length], [[[true, undefined], [true, undefined], [true, undefined]], 3])
         })
 
         it('網路錯誤之訊息不含金鑰', async function() {

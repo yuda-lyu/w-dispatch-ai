@@ -2,6 +2,12 @@
 
 索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之17、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 2026-12-04 日期處理用 wsemi 日期函數(排程第 846、866 項) | `sgud/state/state_date.md` | 846 已發布(1.0.137);866 未發布(預計 1.0.138;README 第 114 條;帳本 R-DATE-1):`claudeLimitUntil` 之時區換算改 `time2msTZ`、`wsemi` `^1.9.98`、dist 已重建 |
+
 ## 一、版本與未發布之改動
 
 - 已發布:第 846 項(`createUsageCounter` 預設日期改 `nowDay2str`、`claudeLimitUntil` 之日期是否存在改 `isday`;README 第 112 條;含於 npm 1.0.137).

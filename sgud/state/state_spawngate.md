@@ -2,6 +2,13 @@
 
 本檔自 `state.md` 依功能類型拆出(2026-11-07,全域 §14;逐字搬移,節號與標題不變);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之6、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| CLI spawn 守門、Go 用量冷卻、放行最小間隔與暫時性重試、訂閱類用量門檻與額度帳(da67／da320／ke340／da116) | `sgud/state/state_spawngate.md` | 2026-11-04 da67(Gitea #67):`cliSpawnGate`、`quotaGate`;2026-11-05 da320(Gitea #85):`minGapMs` 與 `database is locked` 暫時性重試;2026-11-07 ke340(Gitea #93):`quotaGate` 擴及 claude 無金鑰者／codex／antigravity(預設開啟)、額度帳 `store.quota`、`quota-skip` 加 `source`、與 Go 共用判定件;2026-11-09 da116(Gitea #116):額度帳記帳號識別 `account`(email 雜湊)、帳命中後依節流判準定期重探、帳號改變或用量已低於門檻即作廢(`quota-ledger-void` 事件)、`forgetQuota` 明示清帳;待辦:無 CLI 入口、`account` 雜湊之待裁示、真實換帳號端到端待使用端觀察 |
+| 2026-12-07 da977(排程第 977 項;OpenCode Go 多把金鑰依月額度重置時刻排序,新選項 `goKeyOrder`) | `sgud/state/state_da977.md` | 已發布 1.0.143(2026-12-07;README 第 121 條;帳本 R-GOKEYORDER-1):有 2 把以上金鑰之 `ocgo:` 條目預設(`'monthlyReset'`)嘗試前並行查各把用量(共用 `quotaGate` 快取)、依月視窗 `resetsAt` 由早到晚排序、缺漏或失敗者排後、並列穩定,排序結果即嘗試順序(不輪轉);`'given'` 同修前;單把／非 Go／`quotaGate: false` 不查不排;`key-order` 事件;**預設行為變更**(Breaking changes);新測試 `unit-goKeyOrder`(43 案;排序受預算與中止約束);與使用端既有取法對拍規格內 0 不一致;`budgetMs` 邊界主控裁 (a) 維持並寫明(README 第 121 條⑦);待辦:下游同步(使用端、主控) |
+
 ## 一、版本與未發布之改動
 
 - (2026-11-04,主控任務 20261104001754 之 da67 修正輪;Gitea #67,使用端建議;帳本 `rulebook_spawngate.md` R-SPAWNGATE-1～3)**CLI spawn 前之機器級守門 `spawnGate` 與 Go 用量冷卻 `quotaGate`**(不改 `package.json` 之 `version`,待主控複審後發布;**含行為變更**:opencode 條目預設在機器忙碌時會等待):①新內部模組 `src/cliSpawnGate.mjs`(`cliSpawnGate`、`resolveSpawnGate`、`createCountCli`、`createCpuSampler`、`readTickets`／`writeTicket` 等;**不新增 `WDispatchAi` 匯出**)與 `src/goQuotaGate.mjs`;②守門於 `runExecCli`(四家共用單一入口)每次 spawn 前呼叫(驗證重試每次重守;`execCli` 自理之非驗證重試不重守,已知限制),四個轉接器只加 `spawnGateKind`;③**預設只對 opencode 啟用**(`opencode.exe` 數達 `max(1, 核心數−1)`、RAM 已用 >0.85、CPU >0.90 即每 10 秒再查,等逾 10 分鐘放行),claude／codex／antigravity 預設不限(零成本)——與 issue 原案四家合計計數不同,依本機實測(opencode.exe 占約 1.1 核心、claude.exe／codex.exe 等候時 0.0%～4.9%)與主控疑慮 1;預設只守「真的該 CLI」(exe 為 opencode;假 exe 不守);④同一瞬間整批放行:行程內 FIFO 互斥＋預約、取新 CPU 樣後放行前重查、跨行程預約票(`os.tmpdir()/w-dispatch-ai-spawngate/`);⑤fail-open:逾時、探針拋錯／逾時／非法值、守門例外皆放行;等待不計入 `timeoutMs`、遞補層有 `budgetMs` 時計入(`spawnGateHints`),`shouldStop` 於等待中生效;結果等過才帶 `gateWaitedMs`／`gateFailOpen`;⑥`quotaGate`(遞補層,預設開):Go 條目某把金鑰前查 `opencodeGoUsage`,任一視窗 percent ≥95(三鍵各可調)或明說 `rate-limited` 即略過該把金鑰(事件 `quota-skip`、`tried[].outcome: 'quota-skip'`、`errorType: 'quota'`、併入沒額度處置),快取 60 秒、並行共用、端點失敗與欄位缺少一律不擋(`quota-gate-error` 事件);取代 da65 之「遞補層不接用量」(`unit-providersOpencodeGoDocs` 文字守門隨之改斷言新句);⑦`createAiCaller` 建構選項加 `spawnGate`、`quotaGate`;`getErrorType.mjs` 一覽補 `aborted` 另一來源與 `quota`;README(行為變更第 63 條、Options 兩表、Result 段、Timeout 總覽加 `spawnGate.gateWaitMaxMs` 列、新段「CLI spawn 守門」)、各檔頭與 JSDoc 同步.新測試:`unit-cliSpawnGate`、`unit-cliSpawnGateAdapters`、`unit-goQuotaGate`、`api-cliSpawnGateReal`(真實 tasklist／ps)與 `test/tools/spawnGateWorldForTest.mjs`.
@@ -35,3 +42,32 @@
 - **訂閱類門檻待辦(ke340,Gitea #93)**:①`antigravity` 的 `/usage` 9.5 秒(本機),首次與每 5 分鐘快取到期時多等該查詢,agy 版本變動時群組對應(顯示字串)可能對不到而取全部視窗(過擋);②Claude 字樣只認「月縮寫 日, 時[:分]am|pm (IANA 時區)」,無日期之同日形式(`resets 5pm (…)`)未見過、不解析;codex／agy 字樣未見過、不內建(由呼叫端注入 `quotaUntilOf`);③(已於 da116 改為定期重探與帳號比對,見下條)~~帳在重置前不重查~~;④Go 金鑰因付費模型用量達門檻而整把略過、連 Unlimited 免費期條目一併略過——**未處理**(R-OCGO-5,待在 ≥95% 之 Go 金鑰上以 `quotaGate:false` 對 beam-free 做一次短逾時呼叫實證);⑤發布後觀察:下次 Claude 週額度到頂時段日誌應只見「額度帳：…略過」;`quota-gate-error`(`unsupported`／`auth`)是否過多;⑥全域技能 `dispatch-claude`／`dispatch-codex`／`dispatch-antigravity` 若提及「遞補層額度到頂時之行為」須由主控同步(本輪不改 AI 設定庫).
 - **額度帳帳號識別待辦(da116,Gitea #116)**:①無命令列入口(`package.json` 無 `bin`),建議 4 之「CLI 子命令」未做,使用端以 `forgetQuota` 一行呼叫(待裁示:是否新增 `bin`);②帳內 `account` 為 email 之無鹽雜湊(刻意偏離建議檔草案之 email 本文,待裁示);③偵測延遲上限 30 分鐘(`entry:` 帳與舊格式帳 6 小時),可由 `accountCheckMs`／`recheckEveryMs` 調整;④**未以真實讀者實測**(派工禁止呼叫真實用量 API):三家讀者回應之 `email` 欄位本機形狀已見於 `getQuota*` 單元測試與 ke340 實跑記錄(claude 取 `~/.claude.json`、codex 取 app-server、agy 取日誌),真實換帳號之端到端待使用端發布後觀察(換帳號後 30 分鐘內日誌應見「額度帳：…之帳因登入帳號改變…而作廢」);⑤發布後觀察:有額度帳期間每家族每 30 分鐘多一次讀者查詢(agy 約 10 秒)是否造成 `quota-gate-error` 增加.
 - **minGapMs／暫時性重試待辦(da320,Gitea #85)**:①回報之 `Error: Unexpected error database is locked` 字樣在本機未重現(僅冷資料庫建表競爭〔另一種訊息〕),**預設 1500 ms 與重試辨識皆未經對原現象之直接驗證**;待提出端以實際工作負載觀察(提案驗證 §3-3),若仍見失敗請附完整 `stderr`／`stdout` 與同時啟動之行程數,據以調整預設或增辨識字樣;②「近同時啟動」是否因錯開而避免失敗,僅有冷資料庫 3 個實例相隔 1500 ms 全成功 1 批(樣本小),已就緒資料庫與真模型執行中之競爭無法量測(免費池當日不可用);③冷資料庫 `Failed query: CREATE TABLE …` 形狀目前不納入重試辨識(待裁示:是否增為第二字樣);④N 個併發最後一個多等約 (N−1)×1.5 秒。
+
+## 〔併入〕state_da977.md(2026-12-13 自 state_da977.md 逐字併入)
+
+# 現況(state)(類型:OpenCode Go 多把金鑰依月額度重置時刻排序 goKeyOrder)
+
+索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
+
+## 一、版本與未發布之改動
+
+- 已發布 1.0.143(2026-12-07;主控重跑全套 2482 通過;改動起點為 1.0.142 commit 4f2167c;README 第 121 條;帳本 R-GOKEYORDER-1;排程第 977 項,2026-12-07 da977;使用者裁示「長期修法 甲」).
+- 改動檔:`src/goQuotaGate.mjs`(`resolveGoKeyOrder`、`monthlyResetMsOf`、`orderGoKeys`、`judgeGoUsage` 回傳加 `monthlyResetsAt`)、`src/dispatchAiFallback.mjs`(自用鍵 `goKeyOrder`、排序區塊、`key-order` 事件、`freshIdx`)、`src/createAiCaller.mjs`(轉傳);測試:新增 `test/unit-goKeyOrder.test.mjs`(43 案),調整 `unit-goQuotaGate`(1 案改 `goKeyOrder: 'given'`)與 `unit-providersOpencodeGoNewFree`(換把案事件序列多一筆 `key-order`).
+- **行為變更(預設)**:有 2 把以上金鑰之 `ocgo:` 條目,未給 `goKeyOrder` 者由「給定順序＋游標輪轉」改為「月視窗重置較近者優先、不輪轉」,且每次先對全部金鑰各查一次用量;要維持舊行為給 `goKeyOrder: 'given'`.
+- `docs/`、`dist/` 由 1.0.143 之發布流程產製(先例見 `state_date.md`).
+- 驗證:全套 `npm test` 2482 passing、6 pending(既有:連網守門 5、非 win32 平台 1)、0 failing;mutcheck 最終輪 `killed 174/175 survived 1`(存活 1 為等價,見帳本 R-GOKEYORDER-1 第 7 點);與使用端既有取法對拍(純函數 20,000 組＋整合 60 組)規格內 0 不一致;外審 1 位(opencode 免費層 deepseek-v4.1-flash-free,variant high)提 7 條:屬實 4、部分屬實 2、誤報 1,逐條核對後修正 5 項(排序階段預算與中止、懸置查詢不餓死健康金鑰、文件措辭、測試補 11 案〔32 → 43〕).
+
+## 二、功能現況(對應帳本與測試)
+
+| 功能 | 帳本 | 測試 |
+|---|---|---|
+| `goKeyOrder`(`'monthlyReset'` 預設／`'given'`;條目層優先;無效值視為未給)、排序純函數、判定帶 `monthlyResetsAt` | `rulebook_gokeyorder.md` R-GOKEYORDER-1 | `test/unit-goKeyOrder.test.mjs`;回歸 `test/unit-goQuotaGate.test.mjs`、`test/unit-providersOpencodeGoNewFree.test.mjs`、`test/unit-dispatchAiFallback.test.mjs` |
+| `key-order` 事件(只帶索引與 ISO 重置時刻)、`quota-gate-error` 改於排序階段發出、`quota-skip.cached` 語意不變 | 同上 | `test/unit-goKeyOrder.test.mjs`(事件、快取共用、`cached` 各案) |
+| `createAiCaller` 轉傳 `goKeyOrder` | 同上 | `test/unit-goKeyOrder.test.mjs`「createAiCaller轉傳goKeyOrder」 |
+
+## 三、已知待辦
+
+- 下游待辦(屬使用端與主控,本套件不改):使用端既有取法(已自行實作依月額度重置選用)可改回經本套件之 `goKeyOrder`;使用端若以事件序列逐位斷言(如 `quota-skip` 為首個事件),須容許新增之 `key-order`;全域技能 `dispatch-opencode` 之 `quotaGate` 說明補 `goKeyOrder`(主控).
+- 已知限制(帳本 R-GOKEYORDER-1 第 6 點):只讀 `resetsAt`(不收舊欄名 `resetAt`)、`'monthlyReset'` 每次呼叫排序前多呼叫一次 `shouldStop`(排序進行中之中止要到排序完成後之嘗試邊界才生效)、併發呼叫皆先試重置最近之那把直到其被 `quotaGate` 略過、每次呼叫排序一次(快取 60 秒內不重查).
+- 排序階段之預算與中止(外審 da977#1、#2 後):剩餘不足 `minAttemptMs` 或已要求中止者不排序不查用量;有期限時排序查詢之等候上限為「剩餘扣 `minAttemptMs` 之盈餘」之半.
+- 待裁示:`budgetMs` 恰等於 `minAttemptMs` 時首次 `budget-out`(見 `sgud/feedback/feedback.md` 2026-12-07 列;本輪未改).

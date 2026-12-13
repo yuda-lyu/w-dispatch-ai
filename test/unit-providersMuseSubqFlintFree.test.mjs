@@ -407,7 +407,7 @@ process.stdin.on('end', () => {
             let r = [
                 muse.includes('Muse Ember 1.1 Free: Not used for model training. Data is retained for 30 days.') && muse.includes(own) && muse.includes('總token 220,350與1,029,714(型錄上限之98.2%)皆答對') && muse.includes('伺服器實際上限1,048,570') && muse.includes('only available in certain regions'),
                 subq.includes('SubQ Savant 1.4 Free: Not used for model training, but requests are retained and may be reviewed by the provider to detect misuse.') && subq.includes(own) && subq.includes('status beta') && subq.includes('總token 236,117與1,006,857皆答對') && subq.includes('【僅測到約100萬token, 未測到型錄上限4,194,304】'),
-                flint.includes('Flint 1.1 Free: During its free period, collected data may be used to improve the model. Data is retained for 30 days.') && flint.includes(own) && flint.includes('不是改名'),
+                flint.includes('Flint 1.1 Free: During its free period, collected data may be used to improve the model. Data is retained for 30 days.') && flint.includes(own) && flint.includes('無從以型錄證明是否改名, 不以名稱推測為改名或後繼') && !flint.includes('不是改名'),
                 flint.includes('109,261 token答對6.8s') && flint.includes('245,941 token(型錄上限之93.8%)答對14.2s') && flint.includes('252,781 token(96.4%)答對12.6s') && flint.includes('輸入260,461 token加completion上限8,000共268,461 token時伺服器回400 ContextOverflowError') && flint.includes('伺服器實際上限即型錄262,144') && flint.includes('可用輸入約230,144 token'),
                 !flint.includes('不送大脈絡') && !flint.includes('【未測項') && !flint.includes('只送無意義之合成短提示') && flint.includes('答「63」'),
                 ice.includes('Iceman Free: During its free period, collected data is retained and used to improve the model.') && ice.includes(own),
@@ -490,16 +490,16 @@ process.stdin.on('end', () => {
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('sgud同步: 帳本R-OCFREE-2與R-OCGO-1記本輪收錄與對應測試、state_dai1139記現況且state.md索引之', function() {
+        it('sgud同步: 帳本R-OCFREE-2與R-OCGO-1記本輪收錄與對應測試、state_freestanding(原state_dai1139)記現況且state.md索引之', function() {
             let free = read('sgud/rule/rulebook_opencodefree.md')
             let go = read('sgud/rule/rulebook_opencodego.md')
-            let st = read('sgud/state/state_dai1139.md')
+            let st = read('sgud/state/state_freestanding.md') //2026-12-13 sgud整理: 原state_dai1139.md逐字併入此類型檔
             let idx = read('sgud/state/state.md')
             let r = [
                 free.includes('2026-12-13 dai1139') && free.includes('test/unit-providersMuseSubqFlintFree.test.mjs') && free.includes('muse-ember-1.1-free'),
                 go.includes('2026-12-13 dai1139') && go.includes('ocgo:opencode-go/subq-savant-1.4-free') && go.includes('Model access is disabled'),
                 st.includes('41') && st.includes('test/unit-providersMuseSubqFlintFree.test.mjs'),
-                idx.includes('state_dai1139.md'),
+                idx.split('\n').some((l) => l.includes('2026-12-13 dai1139(第 1139 項') && l.includes('state_freestanding.md')),
             ]
             assert.strict.deepEqual(r, [true, true, true, true])
         })

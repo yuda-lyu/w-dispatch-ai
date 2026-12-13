@@ -252,6 +252,7 @@
 //     嵌入類3個: text-embedding-3-small、qwen3-embedding-8b、gemini-embedding-2): 付費模型本機不得多次發付費請求實測、決策與嵌入類非文字生成,
 //     依R-OCFREE-2「實測不到者不收」之精神不收(其中多個之Go方案月額僅$15, 單價亦高); 呼叫端要用時可經resolveCatalogue之extraProviders自帶條目(形狀比照ocgo:)。
 //     (beam-contributor為2026-12-02新見之id: 型錄單價0、go.monthly_usage為null〔與iceman-contributor-free同形〕但id不帶free、會訓練、限地區, 費用型態與可用性須以已訂閱之金鑰實測, 見漂移紀錄2026-12-02。)
+//     (2026-12-13重查: 未收之Go模型為32個＝對話類26＋決策類3＋嵌入類3, 上列28個為2026-12-02型錄當日之快照; 逐款見檔頭漂移紀錄2026-12-13 dai911b。)
 //     (2026-12-01型錄時之未收27個: 同上清單去掉beam-contributor; 差異見漂移紀錄2026-12-02。)
 //     (2026-11-30型錄時之未收27個: 同上清單去掉beam-contributor、hy4-flash、step-5, 另有kimi-k2.7-code、step-5-preview〔此二者2026-12-01已不在型錄〕; 差異見漂移紀錄2026-12-01。)
 //     (2026-11-10型錄時之未收22個: kimi-k3／k3.1-pro、glm-5.3／5.2、gpt-6-luna／5.6-luna、claude-haiku-5-5、gemini-4-argon、grok-4.7、deepseek-v4-pro、qwen3.8-max／3.7-plus、minimax-m3、
@@ -302,7 +303,7 @@
 //       公開Go型錄35個(2026-12-02 03:02 UTC), 含free者只剩iceman-contributor-free, 已無beam-free; 公開Console型錄(/zen/v1/models)108個, 無任何beam字樣, 含free者(含big-pickle)10個皆為目錄已收者(oc:9條＋zen:jev-1.13-free)。
 //       相較2026-12-01: 下架beam-free; 新增beam-contributor(release 2026-12-01, canonical_id reflection/beam-1.0-501b-a23b, 推理、context 1048576、輸出131072、僅文字、檔位low~max;
 //       型錄單價(cost.text)輸入／輸出皆0、go.monthly_usage為null〔與iceman-contributor-free同形〕、go.training true、zdr false、limited_regions true、featured true; 名稱無free字樣): 為不同id, 不以名稱推測為改名或後繼;
-//       其費用型態(免費期或訂閱外計費)與可用性須以已訂閱之金鑰實測才能判定, 本輪禁用金鑰與呼叫模型 → 依R-OCGO-1⑩不收(列入未收, 公開型錄35個＝已收7個＋未收28個, 一次性腳本核對集合相等, 不入版控)。
+//       其費用型態(免費期或訂閱外計費)與可用性須以已訂閱之金鑰實測才能判定, 本輪禁用金鑰與呼叫模型 → 依R-OCGO-1⑩不收(列入未收, 公開型錄35個＝已收7個＋未收28個, 一次性腳本核對集合相等, 不入版控; 2026-12-13重查時為37個＝已收5個＋未收32個, 見漂移紀錄2026-12-13 dai911b)。
 //       本機`opencode models opencode --refresh`(opencode 1.19.6; 含一次--verbose)兩次輸出皆無beam字樣; `filterOpencodeFree(providers, { refresh: true })`兩次皆成功, removed恰為oc:opencode/beam-free、uncatalogued只有tidepool-alpha-free。
 //       依R-OCGO-1⑩與R-OCFREE-2①(「已自清單消失」條件成立; 「依條目呼叫即失敗」條件本輪禁呼模型而未驗)自目錄移除兩條——ocgo:opencode-go/beam-free(2026-11-03 da65收錄)與oc:opencode/beam-free(2026-10-18收錄):
 //       內建條目總數41 → 39(ocgo:共8 → 7條、oc:opencode/*共10 → 9條); 未設OPENCODE_GO_KEYS者33 → 32條; 其餘條目之id、內容與相對順序零改動。
@@ -581,7 +582,7 @@
 //       tinsel-alpha-free(僅CLI; 2026-12-04、1048576、524288、檔位僅max)、tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄)。
 //   2026-12-13之下架(opencode 1.19.6; 主控任務20261213093754之dai1136; 起因: 主控每日連網檢查(WDA_ONLINE_TESTS=1)回報「目錄收了不在當日opencode models之免費條目」, 即連網守門test/api-providersOpencodeFree.test.mjs之同一判定):
 //     移除oc:opencode/seaglass-alpha-free(2026-11-30 da762依使用者明示收錄, 僅最小實測): (a)`opencode models opencode --refresh`於2026-12-13 09:40(UTC+8)直接查一次、另經`filterOpencodeFree(providers, { refresh: true })`查兩次(09:40:41、09:40:43), 三次皆列11個、無此id;
-//       `filterOpencodeFree`兩次皆成功、removed恰此1條(uncatalogued為flint-v1.1-free、muse-ember-1.1-free、subq-savant-1.4-free、tidepool-alpha-free四個); 匿名GET /zen/v1/models與/inference/v1/models(皆118個)與官方Go型錄(/inference/go/v1/models, 37個)皆無任何seaglass字樣(id不含sea、glass, 非改名);
+//       `filterOpencodeFree`兩次皆成功、removed恰此1條(uncatalogued為flint-v1.1-free、muse-ember-1.1-free、subq-savant-1.4-free、tidepool-alpha-free四個); 匿名GET /zen/v1/models與/inference/v1/models(皆118個)與官方Go型錄(/inference/go/v1/models, 37個)皆無任何seaglass字樣(未見名稱對應之id; 無從以型錄證明是否改名, 不以名稱推測為改名或後繼, 亦不影響下架判定: 舊id既不在清單即不可用, 若有新id會列入uncatalogued、依R-OCFREE-2②另收);
 //       官方Zen文件頁(opencode.ai/docs/zen)之Privacy段與全文亦已不見seaglass。R-OCFREE-2①之「已自CLI清單消失」條件成立; 「依條目呼叫約2s即回UnknownError」條件本輪因任務書禁呼模型而未驗(依主控任務書移除, 未對下架id呼叫驗證, 同2026-12-02之先例)。
 //       內建providers 38 → 37條(oc:opencode/*由8 → 7條; 未設OPENCODE_GO_KEYS者31 → 30條); iceman-free成為最後一條oc:opencode/*(其後即ocgo:條目); 其餘條目之id、內容與排序零改動(明給outputTokenMax: 32000者仍為三條, 原條目不帶該欄)。
 //     原條目之實測數據(2026-11-30 da762、da762b, opencode 1.19.6; CLI目錄: release_date 2026-11-26、推理、context 1048576、輸出上限131072、僅文字輸入、檔位minimal/low/medium/high/xhigh/max):
@@ -631,6 +632,18 @@
 //       deepseek-v4.1-flash $0.15／$0.003／$0.60、月額$100(平日UTC 01-04與06-10計價×2); mimo-v2.6-flash $0.14／$0.0028／$0.28、月額$60; qwen3.8-flash $0.15／$0.016／$0.47、月額$30; minimax-m3.1-flash $0.15／$0.015／$0.60、月額$20; muse-spark-1.3-contributor $0.10／$0.002／$0.20、月額$60(以訓練資料換折價)。
 //       移除只刪此4條, 其餘條目之內容與相對順序零改動; pick指名此4個id者列入missing(不拋錯、附拼寫提示hints), patch指名者靜默無作用。原條目欄位: provider opencode-go、envVar OPENCODE_GO_KEYS、detectTruncation true、OC_READONLY; extraArgs為--variant high(minimax、muse-spark)、xhigh(qwen3.8-flash, 原目錄唯一之例外因而取消)、不帶(mimo無檔位)。日後官方將其改為免費且實測可通時, 依收錄檢核重收即可。
 //     ③條數: 內建providers 41 → 38條(oc:opencode/*維持10條; ocgo: 8 → 5條; 未設OPENCODE_GO_KEYS者維持33條); 對已發布1.0.153之37條為37 → 38條(oc 7 → 10、ocgo 7 → 5、未設者30 → 33)。
+//   2026-12-13 dai911b之Go型錄重查與beam-contributor實測(排程第1148項; 主控任務20261213212259之dai911／dai911b; 帳本R-OCGO-1⑩; opencode 1.19.6; 金鑰只讀入記憶體、紀錄只留序號key#1／key#2; 條目數維持38、不增不減):
+//     ①公開Go型錄(匿名GET /inference/go/v1/models, 2026-12-13 14:28 UTC)37個＝已收5個(deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free)＋未收32個(對話類26個、決策類3個、嵌入類3個; 一次性腳本離線核對集合相等, 不入版控)。
+//       相較2026-12-02之未收清單: 型錄新見glm-5.4、minimax-m4(皆未收); hy3、hy4-preview已不在型錄; dai1139c移除之4條付費款(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)現列未收。
+//     ②beam-contributor(release 2026-12-01、canonical_id reflection/beam-1.0-501b-a23b、推理、context 1048576、輸出131072、僅文字、檔位low/medium/high/xhigh/max; 型錄cost.text之輸入／輸出／快取讀皆0; go.monthly_usage null、training true、zdr false、limited_regions true、featured false)。
+//       官方Go頁(https://opencode.ai/docs/console/go/ , 2026-12-13讀取)原文——〈費用〉: 「Beam Contributor: Free. Not available in Angola, Belarus, Cambodia, China (including Hong Kong and Macau), Cuba, the Democratic Republic of the Congo, Equatorial Guinea, Iran, Iraq, Laos, Libya, Nigeria, North Korea, Russia, Syria, Turkmenistan, Uzbekistan, Venezuela, or the Crimea, Donetsk, and Luhansk regions of Ukraine.」;
+//       〈Privacy〉: 「Beam Contributor: Free in exchange for permission to use your prompts and completions to train models. Data is retained for 30 days in accordance with Reflection’s Terms of Service.」(保留期表: 30 days); 〈工作區設定〉(owner或admin可開): 「Beam Contributor: turn on Allow paid endpoints that train on request data.」(與Muse Spark Contributor同);
+//       Console Go頁(https://opencode.ai/console/go)之Limits分頁載「Beam Contributor New / Limited regions / Limited time / ∞」(Go: ∞; Go Plus: ∞)。可送何種資料由使用端自行決定, 本套件不代為取捨。
+//     ③實測(以muse-ember Go條目之形〔OC_READONLY、--variant high、detectTruncation〕改model為opencode-go/beam-contributor、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、簡答「請只回覆 OK」): key#2與key#1各1次皆約3秒回離開碼1(errorType 'exec'),
+//       錯誤日誌「AI_APICallError: Model access is disabled for beam-contributor in this workspace. Change model access at https://opencode.ai/console/<工作區>/go?models=1.」——兩把金鑰所屬工作區皆未開此模型(依官方文件須於工作區開啟「Allow paid endpoints that train on request data」); 非額度、非未訂閱、非下架(公開型錄仍列)。
+//       推理題、read、寫檔金絲雀、脈絡長度皆未測(簡答不通即無從續測); 用量端點前後各讀一次(key#1三視窗rolling 0%／weekly 89%／monthly 81%、key#2 0%／40%／28%)皆不變。外部呼叫合計9次(匿名GET 3次〔型錄、文件頁、Console Go頁〕、用量端點4次、模型呼叫2次); 結束後無殘留opencode行程。
+//     ④處置: 依R-OCGO-1⑩(收錄須實呼簡答通過)——實測不通過故不收。該工作區設定涉及是否允許以請求資料訓練, 屬使用者之決定, 本輪未改動。列待測: 重測條件=工作區owner／admin開啟該設定後, 以條目原樣重跑簡答、推理題、read、寫檔金絲雀與脈絡長度(型錄上限1M)全過再收, 置於ocgo:群最末(接在muse-ember-1.1-free之後)。
+//       先例: muse-ember Go條目於dai1139當日兩把金鑰皆回Model access is disabled、dai1139c同日key#1轉為通過(原因未查明), 故不排除日後自行轉為可用, 屬待測而非結案。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -942,7 +955,7 @@ let providers = [
             permission: OC_READONLY,
         },
         outputTokenMax: 32000, //context 262144且型錄輸出上限262144: 維持CLI原預設以保輸入餘裕(調高上限會等量縮小可用輸入, 理由見檔頭【輸出上限與截斷診斷】處置③); 要長輸出者以patch覆寫
-        //CLI目錄release_date 2026-12-02, 推理模型, context 262144、輸出上限262144、僅文字輸入, variants為空(無檔位)故不帶OC_EFFORT。注意: 與2026-12-10下架之flint-40b-free是不同id, 不是改名。
+        //CLI目錄release_date 2026-12-02, 推理模型, context 262144、輸出上限262144、僅文字輸入, variants為空(無檔位)故不帶OC_EFFORT。注意: 與2026-12-10下架之flint-40b-free是不同id; 無從以型錄證明是否改名, 不以名稱推測為改名或後繼。
         //實測(首輪dai1139, 合成無意義提示): 簡答4.8s(回OK)、推理題4.6s答對(23)、read工具讀相對路徑11.8s正確、寫檔金絲雀10.7s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (pwd))。
         //【隱私】官方〈Privacy〉原文(2026-12-13讀取): 「Flint 1.1 Free: During its free period, collected data may be used to improve the model. Data is retained for 30 days.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
         //穩定性重測(dai1139b, 同機序列): 簡答4.5s、7.6s皆對; 推理題(重測題, 數列第6項應為127)1次(4.4s)答「63」(數列第5項, 差一項)錯 → 與首輪合計5次中1次答錯(排序依據見上方【位置與排序】)。

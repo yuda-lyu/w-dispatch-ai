@@ -56,7 +56,7 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
 
     describe('已移除(F1)', function() {
 
-        it('目錄內無id或model為flint-40b-free之條目; 含flint之條目只有flint-v1.1-free(2026-12-13 dai1139經實測後另行收錄之不同id, 非改名; 2026-12-10當時為無任何含flint之條目)', function() {
+        it('目錄內無id或model為flint-40b-free之條目; 含flint之條目只有flint-v1.1-free(2026-12-13 dai1139經實測後另行收錄之不同id, 不以名稱推測為改名; 2026-12-10當時為無任何含flint之條目)', function() {
             let r = [
                 providers.some((p) => p.id === ID),
                 providers.some((p) => p.model === MODEL),

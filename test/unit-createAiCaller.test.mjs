@@ -100,13 +100,17 @@ describe('createAiCaller', function() {
 
     describe('建構與回傳形狀', function() {
 
-        // 現有測試意圖: opt非物件仍可建構
-        it('opt非物件或省略仍可建構: 回{ callAI, providers, skipped, missing, hints }', function() {
-            for (let o of [undefined, null, 'x', 5, [], {}]) {
+        // 規格(2026-12-13第911項; dspec V4; 帳本R-OWNOPT-1): opt為undefined、null(未給)或一般物件可建構; 給了而非一般物件(原始值、陣列)throw、訊息不回顯其值
+        // (修前原始值與陣列視為{}而改用內建目錄與預設金鑰來源; 本案原斷言「opt非物件仍可建構」, 同日改寫)
+        it('opt省略(undefined、null)或一般物件可建構: 回{ callAI, providers, skipped, missing, hints }; 原始值與陣列(給了而非一般物件)throw、不靜默視為{}', function() {
+            for (let o of [undefined, null, {}]) {
                 let c = createAiCaller(o)
                 assert.strict.deepEqual(Object.keys(c), ['callAI', 'providers', 'skipped', 'missing', 'hints'])
                 assert.strict.equal(typeof c.callAI, 'function')
                 assert.strict.equal(Array.isArray(c.providers) && Array.isArray(c.skipped) && Array.isArray(c.missing), true)
+            }
+            for (let o of ['x', 5, []]) {
+                assert.throws(() => createAiCaller(o), { message: 'createAiCaller: invalid opt: must be a readable object' })
             }
         })
 
@@ -218,14 +222,21 @@ describe('createAiCaller', function() {
 
     describe('callAI', function() {
 
-        // 現有測試意圖: o非物件與省略一致
-        it('第二參數非物件與省略一致（皆走預設逐次設定）', async function() {
+        // 規格(2026-12-13第911項; dspec V4; 帳本R-OWNOPT-1): 第二參數undefined、null(未給)與省略一致(皆走預設逐次設定); 給了而非一般物件(原始值、陣列)以params回報、不派工(不再視為{})
+        // (本案原斷言「第二參數非物件與省略一致」, 同日改寫; 案例未刪: null仍在未給之列, 'x'、5、[]改斷言params)
+        it('第二參數undefined、null與省略一致（皆走預設逐次設定）; 原始值與陣列(給了而非一般物件)以params回報、不派工', async function() {
             let c = createAiCaller({ extraProviders: [ent('t:o', 'echo')], pick: ['t:o'], store: memStore() })
             let pick = (r) => [r.ok, r.providerId, r.keyIndex, JSON.parse(r.stdout).prompt, r.providersSkipped, r.providersMissing]
             let base = pick(await c.callAI('same'))
-            for (let o of [null, 'x', 5, []]) {
+            for (let o of [undefined, null]) {
                 assert.strict.deepEqual(pick(await c.callAI('same', o)), base)
             }
+            let before = reqOf('echo').length
+            for (let o of ['x', 5, []]) {
+                let r = await c.callAI('same', o)
+                assert.strict.deepEqual([r.ok, r.errorType, r.attempts, r.error, r.tried, r.providersSkipped, r.providersMissing], [false, 'params', 0, 'invalid opt: must be a readable object', [], [], []])
+            }
+            assert.strict.equal(reqOf('echo').length, before) //零請求(不派工)
         })
 
         it('回dispatchAiFallback原始結果並掛providersSkipped／providersMissing（不解析、不加前綴）', async function() {

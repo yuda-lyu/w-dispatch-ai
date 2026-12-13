@@ -2,6 +2,12 @@
 
 本檔自 2026-11-15 wda156 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之11、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| opencode 免費池用盡／免費層 429 即時終止(wda156,Gitea #156) | `sgud/state/state_oclimit.md` | 2026-11-15 wda156:`dispatchOpencode` 預設補 `--print-logs --log-level ERROR`(`stopOnLimit`)、逐行監看 stderr、主要請求之 `Free usage limit reached`／`Rate limit exceeded` 列即樹狀終止、回 `quota`／`rate-limit`、不重試(`runExecCli` 之 `stopRetryIf`)、上游原因改取 stderr;遞補層無金鑰條目以 `reason 'quota'` 冷卻改派;2026-11-16 wda158(Gitea #158):訂閱 `opencode-go` 到頂(`OpenCode Go usage limit reached`)同樣終止並回 `quota`＋`limitScope 'key'`／`limitWindow`／`limitResetsInMs`／`limitUntil`、工作區代號遮蔽、遞補層對「有金鑰之訂閱到頂」改換組內下一把;未發布;待辦:真實額度用盡未能本機重現(訂閱到頂已有使用端實測)、POSIX 樹殺未實測、額度帳入帳與跨條目共享略過未做、其他視窗到頂與 429 不臆測 |
+
 ## 一、版本與未發布之改動
 
 - 2026-11-16 wda158(Gitea #158,使用端回報並附修改版;**未發布**,`package.json` 仍 1.0.95,版本號與發布由主控處理;採納修改版之判準、`parseGoLimit`、四欄、遮蔽,另增遞補層分流):

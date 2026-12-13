@@ -433,8 +433,9 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('F sgud同步(狀態、經驗、回饋、帳本之對應測試與盤點指令)', function() {
 
-        it('F1 state_dai1139.md第四節記現行順序、排序依據、flint脈絡、tidepool重測、外部呼叫實用24次且就地標註作廢之舊取捨; state.md索引新列; state_opencodefree.md就地更正', function() {
-            let st = read('sgud/state/state_dai1139.md')
+        it('F1 state_freestanding.md(原state_dai1139.md)第四節記現行順序、排序依據、flint脈絡、tidepool重測、外部呼叫實用24次且就地標註作廢之舊取捨; state.md索引新列; state_opencodefree.md就地更正', function() {
+            //2026-12-13 sgud整理: state_dai1139.md逐字併入state_freestanding.md; state.md只留索引列(第1欄原文、新檔路徑、摘要), 該列原文(含案數)搬入state_freestanding.md之〇之N節
+            let st = read('sgud/state/state_freestanding.md')
             let idx = read('sgud/state/state.md')
             let stFree = read('sgud/state/state_opencodefree.md')
             let r = [
@@ -444,7 +445,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
                 st.includes('252,781 token(96.4%)答對 12.6s') && st.includes('79.9s、推理題 72.6s、read 71.7s、寫檔金絲雀 74.1s'),
                 st.includes('上限 30 次、實用 24 次'),
                 st.includes('〔2026-12-13 dai1139b 作廢,現行順序見第四節;以下為 dai1139 當時之記載,留作歷史〕') && st.includes('〔dai1139b 更正:原稿「裁示是否排除 `flint-v1.1-free`'),
-                idx.includes('2026-12-13 dai1139b(承 dai1139;使用者常設規則') && idx.includes(`\`unit-providersFreeStandingRule\`(${caseCount} 案)`),
+                idx.split('\n').some((l) => l.includes('2026-12-13 dai1139b(承 dai1139;使用者常設規則') && l.includes('state_freestanding.md')) && st.includes(`\`unit-providersFreeStandingRule\`(${caseCount} 案)`),
                 st.includes(`\`test/unit-providersFreeStandingRule.test.mjs\`(${caseCount} 案:`),
                 stFree.includes('〔2026-12-13 dai1139b 更正:下條「須主控授權對訓練類模型送合成填充字」「補齊後排序殿後」之取捨'),
             ]

@@ -20,7 +20,7 @@ netGuard()
 //   S3 條數與相對順序: 內建providers 38 → 37(oc:opencode/* 8 → 7; 未設OPENCODE_GO_KEYS者31 → 30); 其餘oc:opencode/*之相對順序不變; 最後一條oc:opencode/*之後即ocgo:條目(連續相鄰不變);
 //   S4 文件(原始碼): providers.mjs檔頭2026-12-13下架紀錄(日期、opencode版本、三次清單查證、型錄查證、兩條件之成立與未驗、38 → 37、原條目實測數據與欄位、未收新款與其官方Privacy)、
 //      iceman-free條目註解已不稱「兩條」; resolveProviders之JSDoc範例條數由目錄推得;
-//   S5 文件(README與sgud): README第124條; 量級感受句與README所載條數由目錄推得; 帳本R-OCFREE-2之2026-12-13則與state_dai1136。
+//   S5 文件(README與sgud): README第124條; 量級感受句與README所載條數由目錄推得; 帳本R-OCFREE-2之2026-12-13則與state_providers(原state_dai1136, 2026-12-13逐字併入)。
 // 條數之斷言改由目錄／README推得(test/tools/catalogScaleForTest.mjs), 使日後再下架時本檔不必改條數; 本輪規格之字面(38 → 37)只出現在對README文字之核對。全部不連網、不呼叫任何AI模型。
 
 
@@ -56,7 +56,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
 
     describe('已移除(S1)', function() {
 
-        it('目錄內無id或model為seaglass-alpha-free之條目; 亦無任何id／model含seaglass之條目(非改名、未改收他款)', function() {
+        it('目錄內無id或model為seaglass-alpha-free之條目; 亦無任何id／model含seaglass之條目(未改收他款; 型錄無從證明是否改名, 不以名稱推測為後繼)', function() {
             let r = [
                 providers.some((p) => p.id === ID),
                 providers.some((p) => p.model === MODEL),
@@ -154,7 +154,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
 
         let HEAD = '//   2026-12-13之下架(opencode 1.19.6; 主控任務20261213093754之dai1136'
 
-        it('檔頭下架紀錄2026-12-13: 起因、三次清單查證與removed恰此1條、型錄查證(Console／Zen／Go皆無且非改名)、兩條件之成立與未驗、38 → 37', function() {
+        it('檔頭下架紀錄2026-12-13: 起因、三次清單查證與removed恰此1條、型錄查證(Console／Zen／Go皆無; 未見名稱對應之id, 不推測改名)、兩條件之成立與未驗、38 → 37', function() {
             let a = providersSrc.indexOf(HEAD)
             let blk = a >= 0 ? providersSrc.slice(a, a + 5000) : ''
             let r = [
@@ -162,7 +162,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
                 blk.includes('移除oc:opencode/seaglass-alpha-free(2026-11-30 da762依使用者明示收錄, 僅最小實測)'),
                 blk.includes('`opencode models opencode --refresh`於2026-12-13 09:40(UTC+8)直接查一次、另經`filterOpencodeFree(providers, { refresh: true })`查兩次(09:40:41、09:40:43), 三次皆列11個、無此id'),
                 blk.includes('removed恰此1條'),
-                blk.includes('匿名GET /zen/v1/models與/inference/v1/models(皆118個)與官方Go型錄(/inference/go/v1/models, 37個)皆無任何seaglass字樣(id不含sea、glass, 非改名)'),
+                blk.includes('匿名GET /zen/v1/models與/inference/v1/models(皆118個)與官方Go型錄(/inference/go/v1/models, 37個)皆無任何seaglass字樣(未見名稱對應之id; 無從以型錄證明是否改名, 不以名稱推測為改名或後繼, 亦不影響下架判定'),
                 blk.includes('「已自CLI清單消失」條件成立') && blk.includes('「依條目呼叫約2s即回UnknownError」條件本輪因任務書禁呼模型而未驗'),
                 blk.includes('內建providers 38 → 37條(oc:opencode/*由8 → 7條; 未設OPENCODE_GO_KEYS者31 → 30條)'),
                 blk.includes('其餘條目之id、內容與排序零改動'),
@@ -224,11 +224,11 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
 
     describe('文件: README與sgud(S5)', function() {
 
-        it('README第124條: 移除、依據(三次清單、型錄、非改名)、兩條件之成立與未驗、38 → 37、pick列入missing、patch無作用、下游剔除、未收新款與其Privacy', function() {
+        it('README第124條: 移除、依據(三次清單、型錄、不推測改名)、兩條件之成立與未驗、38 → 37、pick列入missing、patch無作用、下游剔除、未收新款與其Privacy', function() {
             let r = [
                 readme.includes('124. ①**移除內建條目 `oc:opencode/seaglass-alpha-free`**（第 102 條 2026-11-30 所增）'),
                 readme.includes('`filterOpencodeFree` 之 `removed` 恰為 `oc:opencode/seaglass-alpha-free`'),
-                readme.includes('皆無任何 seaglass 字樣（非改名）'),
+                readme.includes('皆無任何 seaglass 字樣（未見名稱對應之 id；無從以型錄證明是否改名，不以名稱推測為改名或後繼，亦不影響下架判定）'),
                 readme.includes('「依條目呼叫約 2 秒即回 `UnknownError`」條件因本輪任務書禁呼模型而未驗'),
                 readme.includes('內建 providers 38 → 37 條（`oc:opencode/*` 8 → 7 條；未設 `OPENCODE_GO_KEYS` 者 31 → 30 條'),
                 readme.includes('`resolveProviders` 的 `pick` 指名此 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此 id 者靜默無作用'),
@@ -252,9 +252,9 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             assert.strict.deepEqual(r, [true, true, ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'oc:opencode/flint-v1.1-free', 'ocgo:opencode-go/iceman-contributor-free']])
         })
 
-        it('帳本R-OCFREE-2載2026-12-13下架則與現況則; state_dai1136載本輪現況(下架依據、條數、未收新款、下游同步)', function() {
+        it('帳本R-OCFREE-2載2026-12-13下架則與現況則; state_providers(原state_dai1136)載本輪現況(下架依據、條數、未收新款、下游同步)', function() {
             let rb = readSrc('../sgud/rule/rulebook_opencodefree.md')
-            let st = readSrc('../sgud/state/state_dai1136.md')
+            let st = readSrc('../sgud/state/state_providers.md') //2026-12-13 sgud整理: 原state_dai1136.md逐字併入此類型檔
             let idx = readSrc('../sgud/state/state.md')
             let r = [
                 rb.includes('**2026-12-13 下架(dai1136;') && rb.includes('`oc:opencode/seaglass-alpha-free`(2026-11-30 da762 依使用者明示收錄'),
@@ -262,7 +262,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
                 rb.includes('對應測試(2026-12-13 dai1136 追加)') && rb.includes('test/unit-providersSeaglassFreeRemoved.test.mjs'),
                 st.includes('# 現況(state)——dai1136:`oc:opencode/seaglass-alpha-free` 因上游下架移除(2026-12-13)'),
                 st.includes('R-OCFREE-2①') && st.includes('未收錄之新款') && st.includes('下游同步'),
-                idx.includes('state_dai1136.md'),
+                idx.split('\n').some((l) => l.includes('2026-12-13 dai1136(第 1136 項') && l.includes('state_providers.md')),
             ]
             assert.strict.deepEqual(r, r.map(() => true))
         })

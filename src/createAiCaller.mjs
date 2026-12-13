@@ -1,5 +1,4 @@
 import get from 'lodash-es/get.js'
-import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from './dispatchAiFallback.mjs'
@@ -7,7 +6,8 @@ import resolveCatalogue from './resolveCatalogue.mjs'
 import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
-import { callHookSync, readCallerObj } from './callUserFn.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
+import { callHookSync } from './callUserFn.mjs'
 
 
 // createAiCaller.mjs — 原始遞補呼叫器: 設定轉dispatchAiFallback參數, 回「原始結果」(不解析、不加前綴)
@@ -48,7 +48,7 @@ import { callHookSync, readCallerObj } from './callUserFn.mjs'
  * 不解析回覆、不掛NO_SIDE_EFFECT前綴；本函數不會reject，extraProviders不合規時建構throw(見resolveCatalogue)；
  * onUsage於try事件(實際送出嘗試)時以providerId呼叫，與createUsageCounter(...).onEvent於try事件記帳之時機相同(後者預設記到keyId，改記到條目請給keyOf: (ev) => ev.providerId，則與onUsage(providerId)等價)，純觀測，拋錯與回傳Promise皆忽略
  *
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列(順序即遞補優先序)，預設null代表全取內建目錄(含計費條目，通常應明給pick)
  * @param {Object} [opt.env=null] 輸入金鑰來源物件，與envFile二擇一，預設null；給了而非物件(字串、數字、陣列等)或不可讀者建構時同步throw(經resolveCatalogue，不改讀envFile／process.env)
  * @param {String} [opt.envFile=null] 輸入.env檔路徑字串，預設null(皆無時用process.env)
@@ -114,6 +114,14 @@ import { callHookSync, readCallerObj } from './callUserFn.mjs'
  */
 function createAiCaller(opt = {}) {
 
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者throw(同步建構, 訊息不回顯其值);
+    //其後之get只見此自有鍵之快照(原型鏈上之env、catalogue、spawnGate、quotaGate等不再被讀到; 修前原始值與陣列視為{}而改用內建目錄與預設金鑰來源)
+    let rown = readOwnOpt('w-dispatch-ai createAiCaller', opt, ['pick', 'env', 'envFile', 'catalogue', 'extraProviders', 'exes', 'patch', 'providerTimeouts', 'timeoutMs', 'maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf', 'goKeyOrder', 'onUsage', 'onEvent'])
+    if (rown.err !== '') {
+        throw new Error(`createAiCaller: ${rown.err}`)
+    }
+    opt = rown.o
+
     //resolved, 建構時解析一次
     let { resolved } = resolveCatalogue({
         pick: get(opt, 'pick', null),
@@ -154,10 +162,10 @@ function createAiCaller(opt = {}) {
 
     let callAI = async (prompt, o = {}) => {
 
-        //逐次設定物件不可讀(拋錯之getter、已撤銷之Proxy)以params回報、不送出(帳本R-SAFEOPT-1, A7): 修前isobj對其回false而視為{}, 逐次之budgetMs(收緊預算)、validate(驗收)被靜默略過而放寬;
-        //可讀者取物化之淺層副本(只讀一次); 非物件之定義值照舊視為未給(K3)
-        let ro = readCallerObj(o, 'callAI opt')
-        if (!ro.ok) {
+        //逐次設定物件(undefined、null為未給)須為一般物件、只讀其自有屬性且每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): 原始值、陣列、類別實例、Object.create之物件、不可讀(拋錯之getter、已撤銷之Proxy)以params回報、不送出(訊息不回顯其值;
+        //帳本R-SAFEOPT-1, A7: 逐次之budgetMs(收緊預算)、validate(驗收)被靜默略過即放寬); 五鍵皆為嚴格鍵(讀取拋錯即params, 同修前之readCallerObj; 主控裁示: 嚴格僅及讀取, timeoutMs給了而值無效仍照舊取預設); 修前原始值與陣列視為{}
+        let ro = readOwnOpt('w-dispatch-ai callAI', o, ['timeoutMs', 'budgetMs', 'validate', 'acceptTruncated', 'onEvent'])
+        if (ro.err !== '') {
             return {
                 ok: false,
                 stdout: '',
@@ -165,14 +173,14 @@ function createAiCaller(opt = {}) {
                 code: null,
                 durationMs: 0,
                 attempts: 0,
-                error: ro.msg,
+                error: ro.err,
                 errorType: 'params',
                 tried: [],
                 providersSkipped: [...skipped],
                 providersMissing: [...missing],
             }
         }
-        let co = isobj(ro.value) ? ro.value : {}
+        let co = ro.o
 
         //零供應商: 回與套件同形之失敗(attempts為0); error括號內只列skipped(以「、」相接, 無則無括號), missing由providersMissing與logAiOutcome之ERROR行表達
         if (providers.length === 0) {

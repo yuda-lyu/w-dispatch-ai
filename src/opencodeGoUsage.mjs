@@ -3,6 +3,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import castTimerMs from './castTimerMs.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import redactText from './redactText.mjs'
 import fetchQuotaJson from './quota/fetchQuotaJson.mjs'
 
@@ -100,7 +101,7 @@ function fail(errorType, error, code, t0, extra = {}) {
  * 逾時、網路錯誤、各種HTTP錯誤皆以結果物件回報，本函數不會reject；
  * 金鑰不印、不寫、不入結果
  *
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} opt.key 輸入已訂閱Go之工作區金鑰字串(oc_sk_開頭)，須為6字元以上之可見ASCII且無空白，否則回params失敗且不發請求
  * @param {String} [opt.baseURL='https://opencode.ai/inference/go/v1'] 輸入Go基底網址字串(http或https，尾端斜線會去除，實際請求<baseURL>/usage)，金鑰會送往該主機；未給(undefined、null)用預設官方網址，給了而非http(s)網址者以params回報、不送請求(不退回官方網址使金鑰改送官方；排程第553項)
  * @param {Number} [opt.timeoutMs=10000] 輸入逾時毫秒正整數，涵蓋連線至本文讀完，預設10000
@@ -163,6 +164,14 @@ async function opencodeGoUsage(opt = {}) {
  * @returns {Promise} 回傳Promise，resolve回傳結果物件
  */
 async function run(opt, t0, setKey) {
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以params回報、不送請求(訊息不回顯其值):
+    //key(憑證)與baseURL(金鑰送往之端點)不得讀自原型鏈; 三鍵皆為嚴格鍵(讀取拋錯即params; 主控裁示: 嚴格僅及讀取, timeoutMs給了而值無效仍照舊取預設, 見下方castTimerMs)
+    let ro = readOwnOpt('w-dispatch-ai opencodeGoUsage', opt, ['key', 'baseURL', 'timeoutMs'])
+    if (ro.err !== '') {
+        return fail('params', ro.err, null, t0)
+    }
+    opt = ro.o
 
     //key, 6字元以上之可見ASCII(無空白): 過短者遮蔽規則不處理, 含空白或控制字元者令標頭非法而使fetch之訊息夾帶金鑰
     let key = get(opt, 'key', null)

@@ -45,7 +45,7 @@ import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSaf
  * 輸入陣列與條目皆不被改動(輸出為淺拷貝)
  *
  * @param {Array} providers 輸入providers條目物件陣列(如providers.mjs之預設匯出)
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {Object} [opt.env=process.env] 輸入金鑰來源物件(變數名 → 逗號分隔之金鑰字串)，未給(undefined、null)用process.env；給了而非物件(字串、數字、陣列、Map等)或不可讀者同步throw(不改用process.env)；各變數之值須為字串(undefined視為該變數缺值)，值為null、數字、布林、物件等同步throw(不轉成字串當金鑰、不當缺值而停用條目)。建議以readEnvFile('./.env')讀成物件傳入，不污染process.env
  * @param {Boolean} [opt.splitSemicolon=true] 輸入名稱以_KEYS結尾之環境變數遇分號時是否視同逗號拆開布林值，預設true(拆開並於warnings回報)；false代表分號保留於金鑰內(仍回報warning)。使用者曾以分號分隔多把金鑰致整串被當成一把(送出後為401金鑰無效而非明顯的設定錯誤)；已知內建供應商之金鑰字元皆為英數、底線與連字號，不含分號。其他變數名(如單數形FOO_KEY)只認逗號
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列，依此順序回傳對應條目，查無之id列入missing，預設null代表全取(依原順序)；空陣列亦全取；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不視為未給而全取，含付費條目)

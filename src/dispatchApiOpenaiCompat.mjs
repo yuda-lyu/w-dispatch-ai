@@ -12,6 +12,7 @@ import getErrorResult from './getErrorResult.mjs'
 import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
 import { checkReadObj } from './readSafeOpt.mjs'
 import { readKey } from './readKeyOpt.mjs'
+import readOwnOpt from './readOwnOpt.mjs'
 import redactText, { secretHeaderValues, redactApiKeyText, redactDeep } from './redactText.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { TRUNCATION_REASONS, normalizeFinishReason, safeValidateAsync, judgeTruncated } from './checkTruncation.mjs'
@@ -318,7 +319,7 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
  * 本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} prompt 輸入提示詞字串，作為user訊息置於HTTP body
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} opt.baseURL 輸入API基底網址字串，例如'https://opencode.ai/inference/openai/v1'、'https://apihub.agnes-ai.com/v1'，將於尾端接上/chat/completions
  * @param {String} opt.model 輸入模型ID字串，例如'agnes-3.0-flash'、'kimi-k2.7-code'(Console之模型名不帶opencode/前綴)
  * @param {String} [opt.key=''] 輸入API key字串，以Bearer置於Authorization標頭，未給(undefined、null、'')代表不帶認證標頭；給了非字串之值回params且不送請求(帳本R-KEYOPT-1)
@@ -377,6 +378,14 @@ async function dispatchApiOpenaiCompat(prompt, opt = {}) {
     if (prompt === '') {
         return getErrorResult('prompt must be a non-empty string')
     }
+
+    //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以params回報、不送請求(訊息不回顯其值);
+    //其後之get只見此自有鍵之快照(原型鏈上之baseURL、key、model等不再被讀到, 金鑰不會送往原型鏈上設定之端點)
+    let ro = readOwnOpt('w-dispatch-ai dispatchApiOpenaiCompat', opt, ['baseURL', 'model', 'key', 'body'], [], { all: true })
+    if (ro.err !== '') {
+        return getErrorResult(ro.err)
+    }
+    opt = ro.o
 
     //baseURL必填, API無CLI可回退
     let baseURL = get(opt, 'baseURL', null)

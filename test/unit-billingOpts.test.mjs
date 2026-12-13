@@ -22,7 +22,7 @@ netGuard()
 
 // unit-billingOpts.test.mjs — 影響計費之opt「給了而無效即拒絕」(排程第553項之主控裁定; 帳本R-SAFEOPT-1規則11; dspec〈輸入參數之檢測機制〉§11「影響下單數量或金額之opt視同安全相關opt」、K4、K9)
 //
-// 判準(盤點見sgud/state/state_tdai2.md): 給了而無效時會改變計費者(改用CLI預設模型、預設effort、預設輸出上限、預設max_tokens、實際發出請求)⇒ 拒絕; 不改變計費者 ⇒ 維持K3(視為未給)。
+// 判準(盤點見sgud/state/state_safeoptbilling.md; 2026-12-13起原state_tdai2.md逐字併入此類型檔): 給了而無效時會改變計費者(改用CLI預設模型、預設effort、預設輸出上限、預設max_tokens、實際發出請求)⇒ 拒絕; 不改變計費者 ⇒ 維持K3(視為未給)。
 //
 // 規格句(每案註解標明):
 //   B1 model(四家CLI與dispatchApiTypesafeSystemone): 未給(undefined、null)與''(文件載明之預設)不帶旗標／用官方預設; 給了而非原始非空字串以params回報(attempts 0、不起子行程、不送請求), 不改用CLI預設模型。
@@ -32,7 +32,7 @@ netGuard()
 //   B5 body(四個REST轉接器): 未給(undefined、null)與一般物件照舊(併入請求本體); 給了而非一般物件(字串、數字、布林、陣列、Map、函數、包裝物件、Symbol、BigInt)以params回報、不送請求(不略過而用預設max_tokens)。
 //   B6 fetch(dispatchApiAnthropic、dispatchClaude之交叉確認)與crossCheck(dispatchClaude): 未給用全域fetch／預設開; 給了而非函數／非布林以params回報、不起子行程、不送請求(不改走全域fetch而發出真實請求、不多發請求)。
 //   B7 遞補層(checkSafeOpts)於發try事件之前即判上列各opt(與轉接器同一判定單一來源)。
-//   B8 維持K3之opt(不改變計費, 盤點見state_tdai2; config自tdai2b起改為拒絕, 見unit-patchCatalogueConfig): maxRetries、timeoutMs、agent、promptVia、stopOnLimit、crossCheckModel、crossCheckBaseURL等給了無效照舊視為未給(保持案)。
+//   B8 維持K3之opt(不改變計費, 盤點見state_safeoptbilling; config自tdai2b起改為拒絕, 見unit-patchCatalogueConfig): maxRetries、timeoutMs、agent、promptVia、stopOnLimit、crossCheckModel、crossCheckBaseURL等給了無效照舊視為未給(保持案)。
 //   B9 K9: 訊息不回顯值。
 //
 // 安全: 不呼叫外部AI服務——CLI一律假執行檔(before把PATH換成移除真CLI者、after還原); 全域fetch於測試期間換為記錄替身(不發真實請求)。

@@ -45,7 +45,7 @@ import { callHookSync, asText } from '../callUserFn.mjs'
  * getDate可注入時區錨定之日期函數——預設隨系統時區，排程session之系統時區可能為UTC+0
  * 而使日界錯8小時，排程環境務必注入
  *
- * @param {Object} [opt={}] 輸入設定物件，預設{}
+ * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {String} [opt.file=null] 輸入用量檔完整路徑字串，與dir/name二擇一
  * @param {String} [opt.dir=null] 輸入狀態目錄字串
  * @param {String} [opt.name='ai-usage.json'] 輸入用量檔名字串，預設'ai-usage.json'

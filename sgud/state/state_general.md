@@ -2,6 +2,17 @@
 
 本檔自 `state.md` 依功能類型拆出(2026-11-07,全域 §14;逐字搬移,節號與標題不變);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
+## 〇之1、索引列原文(2026-12-13 自 state.md 搬入)
+
+以下為 `state.md` 〈一〉表對應列之原文(第 1 欄類型｜第 2 欄檔｜第 3 欄內容),2026-12-13 逐字搬入,順序同原表;`state.md` 現只留索引列.
+
+| 套件通則(已發布版本、sgud 遷移、規則帳本拆檔、遮蔽單一來源、子進程啟動分流／userfn／agy 之既有測試) | `sgud/state/state_general.md` | 已發布版本(1.0.55)與「工作區未發布之改動」總則、2026-10-23 sgud 遷移、2026-10-25 規則帳本拆檔;功能表:遮蔽單一來源、子進程啟動分流／userfn／agy;**2026-11-19 dai492i／dai492i2(未發布):wsemi `^1.9.69` 下游配合(判斷函數只收原始值且不拋錯)、可讀性探針 `probeReadable`(R-USERFN-4,含站點表)、金鑰型 opt `key`／`keys` 給了而無效即 `params` 拒絕(R-KEYOPT-1)**;待辦:sgud 檔案大小盤點、安全／計費純量 opt 給了而無效之處理(待裁示);**2026-11-24 tdai4＋tdai4b(未發布,預計 1.0.114):全庫遮罩改用 wsemi 共用遮罩、字樣 `***`(tdai4);補齊三家 REST、`dispatchOpencode`、`dispatchClaude` env 金鑰與樣式集收斂(tdai4b);帳本 `rulebook_redact.md` R-REDACT-1～3**;**2026-11-25 t628(未發布,1.0.118):三家 REST 與 `api-anthropic` 成功路徑遮蔽、`dispatchClaude` 繼承金鑰遮蔽、假伺服器之伺服器端取證通道(帳本 R-REDACT-4);sgud 逾約 30KB 之規則帳本六檔與 `feedback.md` 已整理(待辦「sgud 檔案大小盤點」已完成)** |
+| 2026-12-04 補輪:測試衛生(排程第 846 項) | `sgud/rule/rulebook_testhyg.md` | 全套不對外發請求(每檔 `netGuard()`);連網守門改 `WDA_ONLINE_TESTS=1` 才跑(偵測上游下架須明示開啟);守門案不隨本機負載;README 第 113 條 |
+| 2026-12-04 JSDoc 範例與行註解不含個人 email／帳號名(第 863 項) | `sgud/rule/rulebook_privmail.md` | 未發布:三個 `getQuota*` 範例改 `user@example.com`、agy 檔頭註解去帳號名、`docs/` 已重產(`dist/` 逐位不變);新測試 `unit-noPersonalEmail`(4 案);行為無改動(README 無需增列) |
+| 2026-12-04 配額換算之缺陷、自寫寫法改用 wsemi(排程第 896 項;wsemi `^1.9.102`) | `sgud/state/state_da896.md` | 未發布(預計 1.0.139;README 第 115～120 條):H5 `isoOfMs`、可讀性探針改 `chkReadable`、對外入口 opt 只讀自有屬性、REST 重試 `pmRetry`、守門鎖 `pmKeyMutex`、`execCli` 之 `truncated` 不採用;帳本 `rulebook_wsemiswap.md` |
+| 2026-12-07 Gitea #320(緣起 #319;主入口匯出遞補層所用規則之純函數;使用端建議) | `sgud/rule/rulebook_export.md` | 未發布(預計 1.0.145;README 第 122 條;帳本 R-EXPORT-1):主入口新增 `orderGoKeys`、`agyGroupsOf`、`splitKeys`;`orderGoKeys` 之輸入檢測(非陣列或不可讀即拋固定訊息、稀疏與讀取拋錯之元素視同查不到)、`splitKeys` 之 opt 改經 `readOwnOpt`;遞補層與 `resolveProviders` 行為不變;新測試 `unit-exportHelpers`(13 案);全套 2496 passing／6 pending(連網守門 5、非 win32 案 1)／0 failing(2026-12-07);同輪修 `unit-noPersonalEmail` 掃描器漏略過 `test/tmp` 之平行偶發(E5);待辦:使用端改用(Gitea #320 發布後之續附);使用端盤點表第 4～7、9 列之語意收斂另案 |
+| 2026-12-09 負載下之計時型測試(排程第 1028 項) | `sgud/rule/rulebook_testhyg.md` R-TESTHYG-3 | 未發布:只改 `test/`(新增 `test/tools/loadMarginForTest.mjs` 時限常數)與帳本;`src/`、`dist/`、版本號未改、行為不變;4 案皆測試端成因;改過之檔低負載全綠、4 案於有界負載各 6 次 0 紅;全套由主控於凍結碼跑;待辦:`src/` 內固定時限常數之案(codex refs 清理、git 探針 5000 毫秒)與行程內裕度 ≥1 秒者維持原狀 |
+
 ## 一、版本與未發布之改動
 
 - 已發布:1.0.55(`99a33bc`,2026-10-20).
@@ -35,3 +46,34 @@
 - `sgud/exp/experience.md` 已於 2026-11-03(da65)依全域設定 §14 整理:舊經驗抽出為 `experience_20261103.md`(逐字搬移,節號與標題不變),主檔約 14KB(加 da65 一節後約 18KB).
 - 2026-11-08(da110):`sgud/exp/experience.md` 加 da110 一節後逾門檻(約 34KB),已把 2026-10-23～11-05 之四節逐字抽出至 `experience_20261108.md`(約 18KB),主檔約 17KB;上列三檔仍未動.
 - **sgud 檔案大小**(2026-11-07 盤點,全域 §14 約 30KB 門檻):`sgud/rule/rulebook_spawngate.md`(約 35KB)、`sgud/rule/rulebook_opencodego.md`(約 34KB,本輪加入 ke339 後)、`sgud/exp/experience_20261103.md`(約 31.5KB)已逾門檻;第 325 項僅要求整理 `state.md`／`experience.md`,上列三檔未動,是否依類型再拆待主控安排.
+
+## 〔併入〕state_da896.md(2026-12-13 自 state_da896.md 逐字併入)
+
+# 現況(state):配額換算之缺陷、自寫寫法改用 wsemi(排程第 896 項,2026-12-04)
+
+只記現況,過程寫入經驗.索引見 `state.md`;規則見 `sgud/rule/rulebook_wsemiswap.md`(R-QUOTATIME-1、R-OWNOPT-1、R-RESTRETRY-1、R-UPGRADE-1、R-CALLWSEMI-1)與 `rulebook_userfnprobe.md`(R-USERFN-4).
+
+## 一、版本與未發布之改動
+
+- `package.json` 之 `version` 為 1.0.138(已發布);本節改動**未發布**(預計 1.0.139;README 第 115～120 條;版號與發布由主控處理).
+- 相依:`wsemi` `^1.9.102`(自 `^1.9.98`);`dist/`、`docs/` 未重建(發布流程自動產製).
+- 新增 `src/quota/isoOfMs.mjs`、`src/readOwnOpt.mjs`、`src/retryRestCall.mjs`;刪除 `src/buildValidator.mjs`(改用 wsemi `buildOutputValidator`).
+- 最近一次驗證(2026-12-05):全套平行與串行皆 2439 passing／6 pending／0 failing(pending 為 5 個需 `WDA_ONLINE_TESTS=1` 之線上守門案與 1 個非 win32 案).
+
+## 二、功能現況(對應帳本與測試)
+
+| 功能 | 帳本 | 測試 |
+|---|---|---|
+| 配額時間換算之上界與有效數字(H5) | R-QUOTATIME-1 | `test/unit-quotaTimeBounds.test.mjs` |
+| 可讀性探針改 `chkReadable`(固定詞彙) | R-USERFN-4 | `unit-probeReadable`、`unit-keyOptReject` |
+| 對外入口 opt 只讀自有屬性(2026-12-13 第 911 項已套於全部派工入口;現況見 `state_ownopt.md`) | R-OWNOPT-1 | `test/unit-ownOptEntrances.test.mjs`(122 案)、`test/unit-wsemiSwap.test.mjs`(W5) |
+| REST 四家重試(`pmRetry`) | R-RESTRETRY-1 | `unit-wsemiSwap`(W8)、`unit-retryDeadline`、各 REST 測試 |
+| 守門互斥鎖(`pmKeyMutex` `waitMs`) | `rulebook_spawngate.md` | `unit-cliSpawnGate*`、`unit-gateHintsMerge` |
+| `execCli` 之 `truncated` 不採用 | R-UPGRADE-1 | `test/unit-execCliMaxBuffer.test.mjs` |
+| 其他 A／B 類改用 wsemi 之站點與刻意不改者 | R-CALLWSEMI-1 | 各原有測試、`unit-wsemiSwap`(W1～W4、W6、W7、W9)、`unit-strTruncateSites` |
+
+## 三、已知待辦
+
+- 外審(2026-12-05)未改之三項與可接受差異見 `rulebook_wsemiswap.md` R-CALLWSEMI-1 第 4 點.
+- ~~派工入口之 opt 尚未改「只讀自有屬性」~~、~~讀嚴格鍵之入口對原始值／陣列 `opt` 仍視為 `{}`~~:兩項已於 2026-12-13 第 911 項(dai911／dai911b)完成並經主控裁定(嚴格僅及讀取;`makeArrayCoverageValidator` 為已裁定之例外),現況與〈需另立〉見 `state_ownopt.md`、規則見 R-OWNOPT-1.
+- 下游同步:本套件發布後,AI 設定庫之全域技能執行依賴由主控連帶更新;`dispatch-codex` 等技能描述中 `src/buildValidator.mjs` 之字樣已過時(該檔刪除).
