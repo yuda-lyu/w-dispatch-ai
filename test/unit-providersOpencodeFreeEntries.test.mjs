@@ -26,7 +26,7 @@ let REMOVED = [
     'oc:opencode/nemotron-3-ultra-free',
 ]
 
-//oc:opencode/*之現行順序(2026-12-10 dai1063移除flint-40b-free後8條; 原夾於hy4-flash-free與nemotron-3.5-lightning-free之間)
+//oc:opencode/*之現行順序(2026-12-10 dai1063移除flint-40b-free後8條; 原夾於hy4-flash-free與nemotron-3.5-lightning-free之間; 2026-12-13 dai1136移除seaglass-alpha-free後7條, 原殿後於iceman-free之後)
 let OC_ORDER = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -35,7 +35,6 @@ let OC_ORDER = [
     'oc:opencode/nemotron-3.5-lightning-free',
     'oc:opencode/nemotron-3.5-super-vl-free',
     'oc:opencode/iceman-free',
-    'oc:opencode/seaglass-alpha-free',
 ]
 
 
@@ -59,7 +58,7 @@ describe('providers之opencode免費條目增刪(2026-10-30)', function() {
         assert.strict.deepEqual(r, [false, false])
     })
 
-    it('oc:opencode/*條目之順序: 下架三條(2026-10-30)與glm-5.3-flash-free(2026-11-18)與beam-free(2026-12-02)與flint-40b-free(2026-12-10; 原置於hy4之後、nemotron兩條之前)移除, 2026-11-24新增之hy4-flash-free置於deepseek之後, 2026-11-30新增之iceman-free與seaglass-alpha-free殿後(nemotron兩條之後), 其餘相對順序不變', function() {
+    it('oc:opencode/*條目之順序: 下架三條(2026-10-30)與glm-5.3-flash-free(2026-11-18)與beam-free(2026-12-02)與flint-40b-free(2026-12-10; 原置於hy4之後、nemotron兩條之前)與seaglass-alpha-free(2026-12-13; 原殿後於iceman-free之後)移除, 2026-11-24新增之hy4-flash-free置於deepseek之後, 2026-11-30新增之iceman-free殿後(nemotron兩條之後), 其餘相對順序不變', function() {
         let r = providers.filter((p) => p.id.startsWith('oc:opencode/')).map((p) => p.id)
         assert.strict.deepEqual(r, OC_ORDER)
     })
@@ -140,7 +139,7 @@ describe('providers之opencode免費條目下架: glm-5.3-flash-free(2026-11-18)
         )
     })
 
-    it('oc:opencode/*於glm下架後為7條(下架前8條; 2026-11-24新增hy4-flash-free後為8條; 2026-11-30新增iceman-free與seaglass-alpha-free後為10條; 2026-12-02 dai807移除beam-free後為9條; 2026-12-10 dai1063移除flint-40b-free後為8條), 依序為`opencode models opencode --refresh`清單內仍在者(2026-12-10: 不含beam-free、flint-40b-free)加hy4、iceman、seaglass(其餘條目零增刪); model為id去掉oc:前綴', function() {
+    it('oc:opencode/*於glm下架後為7條(下架前8條; 2026-11-24新增hy4-flash-free後為8條; 2026-11-30新增iceman-free與seaglass-alpha-free後為10條; 2026-12-02 dai807移除beam-free後為9條; 2026-12-10 dai1063移除flint-40b-free後為8條; 2026-12-13 dai1136移除seaglass-alpha-free後為7條), 依序為`opencode models opencode --refresh`清單內仍在者(2026-12-13: 不含beam-free、flint-40b-free、seaglass-alpha-free)加hy4、iceman(其餘條目零增刪); model為id去掉oc:前綴', function() {
         let ocs = providers.filter((p) => p.id.startsWith('oc:opencode/')).map((p) => p.model)
         assert.strict.deepEqual(ocs, OC_ORDER.map((id) => id.replace(/^oc:/, '')))
     })
@@ -197,7 +196,7 @@ describe('providers之opencode免費條目收錄: hy4-flash-free(2026-11-24)', f
         })
     })
 
-    it('排序: 置於deepseek-v4.1-flash-free之後、nemotron兩條之前(官方載明零保留且不訓練者在前; 2026-12-10前其後為flint-40b-free, 已下架); 全取時為連續相鄰之OC_ORDER(2026-11-24時8條, 2026-11-30殿後新增2條為10條, 2026-12-02 dai807移除beam-free為9條, 2026-12-10 dai1063移除flint-40b-free為8條)', function() {
+    it('排序: 置於deepseek-v4.1-flash-free之後、nemotron兩條之前(官方載明零保留且不訓練者在前; 2026-12-10前其後為flint-40b-free, 已下架); 全取時為連續相鄰之OC_ORDER(2026-11-24時8條, 2026-11-30殿後新增2條為10條, 2026-12-02 dai807移除beam-free為9條, 2026-12-10 dai1063移除flint-40b-free為8條, 2026-12-13 dai1136移除seaglass-alpha-free為7條)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ID)
         let r = [i > 0 ? ids[i - 1] : null, ids[i + 1], providers.filter((p) => p.id.startsWith('oc:opencode/')).length]
@@ -267,7 +266,7 @@ describe('providers之opencode免費條目收錄: hy4-flash-free(2026-11-24)', f
 //   目錄既有8條皆成交(id與狀態不變); iceman-free與seaglass-alpha-free成交 → 收錄(殿後並標隱私: 官方Privacy載明資料保留並用於改進模型, 帳本R-OCFREE-2⑦⑧);
 //   tidepool-alpha-free回「Upstream request failed: Model is unavailable.」→ 不收。全部不連網、不呼叫任何AI模型。
 // 下列斷言即上述裁定之可執行翻譯(規格: 任務書二之4「可用者加入…命名與排序依本庫既有慣例」、帳本R-OCFREE-2⑦「新收者排序殿後、條目註解引官方原文標隱私」、⑧「使用者明示收錄時之最小實測與缺項註記」)。
-describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-free(2026-11-30)', function() {
+describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-free(2026-11-30; seaglass-alpha-free已於2026-12-13 dai1136因上游下架移除, 見unit-providersSeaglassFreeRemoved)', function() {
 
     let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
     let read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
@@ -287,46 +286,39 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
         })
     })
 
-    it('seaglass-alpha-free條目欄位: 匿名、唯讀鎖、目錄檔位含high故帶--variant high、不另設outputTokenMax(1M脈絡, 同beam)', function() {
-        let p = providers.find((x) => x.id === SEA)
-        assert.strict.deepEqual(p, {
-            id: SEA,
-            model: 'opencode/seaglass-alpha-free',
-            kind: 'opencode',
-            provider: 'opencode',
-            useStoredAuth: false,
-            config: { permission: { edit: 'deny', bash: 'ask' } },
-            extraArgs: ['--variant', 'high'],
-        })
+    it('seaglass-alpha-free(2026-11-30收錄)已於2026-12-13 dai1136因上游下架移除: 以id與model兩種鍵皆查無(欄位斷言改為不在目錄; 原條目欄位與實測數據留於providers.mjs檔頭2026-12-13紀錄)', function() {
+        let r = [providers.some((x) => x.id === SEA), providers.some((x) => x.model === 'opencode/seaglass-alpha-free')]
+        assert.strict.deepEqual(r, [false, false])
     })
 
-    it('排序殿後: 兩條緊接nemotron-3.5-super-vl-free之後(先iceman後seaglass, 依Console清單次序), 其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條＝OC_ORDER)', function() {
+    it('排序殿後: iceman-free緊接nemotron-3.5-super-vl-free之後(依Console清單次序; 原其後之seaglass-alpha-free已移除), 其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條, 2026-12-13 dai1136移除seaglass-alpha-free後共7條＝OC_ORDER)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ICE)
         let idx = providers.map((p, k) => (p.id.startsWith('oc:opencode/') ? k : -1)).filter((k) => k >= 0)
-        let r = [ids[i - 1], ids[i + 1], ids[i + 2].startsWith('ocgo:'), idx.length, idx[idx.length - 1] - idx[0] + 1]
-        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', SEA, true, OC_ORDER.length, OC_ORDER.length])
+        let r = [ids[i - 1], ids[i + 1].startsWith('ocgo:'), idx.length, idx[idx.length - 1] - idx[0] + 1]
+        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', true, OC_ORDER.length, OC_ORDER.length])
     })
 
-    it('經resolveProviders以pick指名兩條: 皆展開(不需envVar)、missing為空; 全取時亦在providers內', function() {
+    it('經resolveProviders以pick指名iceman-free與已下架之seaglass: iceman-free展開(不需envVar)、seaglass列入missing(不靜默忽略); 全取時iceman-free在providers內、seaglass不在', function() {
         let r1 = resolveProviders(providers, { env: {}, pick: [ICE, SEA] })
         let r2 = resolveProviders(providers, { env: {} })
         let all = r2.providers.map((p) => p.id)
-        assert.strict.deepEqual([r1.providers.map((p) => p.id), r1.missing, r1.skipped, all.includes(ICE), all.includes(SEA)], [[ICE, SEA], [], [], true, true])
+        assert.strict.deepEqual([r1.providers.map((p) => p.id), r1.missing, r1.skipped, all.includes(ICE), all.includes(SEA)], [[ICE], [SEA], [], true, false])
     })
 
-    it('providers.mjs條目註解: 官方Privacy原文(資料保留並用於改進模型)與勿送敏感內容、殿後之理由、實測與未測項、CLI目錄欄位、實測耗時; tidepool未收之註記', function() {
+    it('providers.mjs條目註解: iceman-free之官方Privacy原文(資料保留並用於改進模型)與勿送敏感內容、殿後之理由、實測與未測項、CLI目錄欄位、實測耗時; seaglass已移除之註記與tidepool未收之註記', function() {
         let s = read('src/providers.mjs')
-        let a = s.indexOf('//以下兩條2026-11-30新增(主控任務20261130113736之da762')
+        let a = s.indexOf('//以下iceman-free條目2026-11-30新增(主控任務20261130113736之da762')
         let b = s.indexOf('//══ 以下7條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條
         let blk = a >= 0 && b > a ? s.slice(a, b) : ''
         let r = [
-            blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('敏感內容、個人資料、專案程式碼勿走此兩條'),
+            blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('敏感內容、個人資料、專案程式碼勿走此條'),
             blk.includes('依R-OCFREE-2⑦殿後(置於nemotron兩條之後'),
             //2026-11-30 da762b(主控裁示第3項)補測推理題、read工具、寫檔金絲雀各1次後, 未測項只剩REST對照組與脈絡長度(後者依裁示不測)
             blk.includes('REST對照組、脈絡長度未測(主控裁示: 不送大脈絡, 脈絡長度不測)') && !blk.includes('推理題、read工具、寫檔金絲雀、REST對照組、脈絡長度皆未測'),
             blk.includes('release_date 2026-11-06; 推理模型, context 262144、輸出上限131072') && blk.includes('實測(2026-11-30): 簡答4.3s(回OK)'),
-            blk.includes('release_date 2026-11-26; 推理模型, context 1048576、輸出上限131072') && blk.includes('簡答6.1s(回OK)'),
+            //2026-12-13 dai1136: seaglass-alpha-free條目已移除, 原位置留移除註記(原條目之release_date／簡答數據改留於檔頭2026-12-13紀錄, 見unit-providersSeaglassFreeRemoved)
+            blk.includes('同批新增之seaglass-alpha-free已於2026-12-13 dai1136因上游下架移除') && !blk.includes('id: \'oc:opencode/seaglass-alpha-free\'') && blk.includes('//(oc:opencode/seaglass-alpha-free: 2026-11-30 da762新增'),
             blk.includes('tidepool-alpha-free未收') && blk.includes('Upstream request failed: Model is unavailable.'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
@@ -363,7 +355,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
     })
 
     //規格(2026-11-30 da762b, 主控裁示第3項): 兩新條目補實測——推理題、read、寫檔金絲雀各1次(無害短提示; 不送大脈絡, 脈絡長度不測), 結果記入條目註解、README與state
-    it('補測(da762b): 兩條目註解載明推理題答對、read工具正確、寫檔金絲雀被唯讀鎖擋下未落地(errorType denied)之耗時; README第105條同載; sgud/state記補測結果', function() {
+    it('補測(da762b): iceman-free條目註解載明推理題答對、read工具正確、寫檔金絲雀被唯讀鎖擋下未落地(errorType denied)之耗時; seaglass-alpha-free之同批數據於2026-12-13下架後留於檔頭2026-12-13紀錄; README第105條同載; sgud/state記補測結果', function() {
         let s = read('src/providers.mjs')
         let seg = (id) => {
             let i = s.indexOf(`id: '${id}'`)
@@ -374,7 +366,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
         let st = read('sgud/state/state_da762.md') //2026-12-09 da1209c: da762／da762b 小節自state.md逐字搬至此檔(state.md逾30KB之整理)
         let r = [
             seg(ICE).includes('da762b補測(opencode 1.19.6, 同條目欄位): 推理題8.9s答對(47)、read工具讀相對路徑13.3s正確、寫檔金絲雀7.5s被唯讀鎖擋下未落地(errorType:\'denied\'、deniedRule bash (ls))'),
-            seg(SEA).includes('da762b補測(opencode 1.19.6, 同條目欄位, variant high): 推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:\'denied\'、deniedRule bash (ls, printf \'OK\'))'),
+            seg(SEA) === '' && s.includes('簡答6.1s(variant high, 回OK)、推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:\'denied\'、deniedRule bash (ls, printf \'OK\'))'),
             t.includes('105. ⑤**`oc:opencode/iceman-free`、`oc:opencode/seaglass-alpha-free` 補測**'),
             t.includes('推理題（17×3−4）皆答 47') && t.includes('寫檔金絲雀皆被唯讀鎖擋下未落地（`errorType: \'denied\'`）'),
             st.includes('iceman-free、seaglass-alpha-free 補測(da762b)'),

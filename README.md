@@ -492,6 +492,9 @@ await test()
 **未發布（預計 1.0.152；dai1063，上游下架對齊，2026-12-10；連網守門 `test/api-providersOpencodeFree.test.mjs` 之判定紅燈。**含條目移除**：指名該 id 者見下；內建 providers 39 → 38 條）**：
 123. ①**移除內建條目 `oc:opencode/flint-40b-free`**（第 55 條 2026-10-30 所增）：2026-12-10 `opencode models opencode --refresh`（opencode 1.19.6，兩次）皆已無此 id（`filterOpencodeFree` 之 `removed` 恰為 `oc:opencode/flint-40b-free`），匿名 GET Console 型錄 `https://opencode.ai/zen/v1/models`（116 個）與官方 Go 型錄（37 個）亦皆無；依條目原樣經 `dispatchOpencode` 呼叫 2 次，皆約 2 秒即回離開碼 1 之 `UnknownError`（錯誤日誌為 CLI 之 `ProviderModelNotFoundError: Model not found`）——帳本 R-OCFREE-2① 之兩條件同時成立。內建 providers 39 → 38 條（`oc:opencode/*` 9 → 8 條；未設 `OPENCODE_GO_KEYS` 者 32 → 31 條；全取者遞補鏈少一條，`hy4-flash-free` 之後即接 `nemotron-3.5-lightning-free`），其餘條目之 id、內容與順序零改動。`resolveProviders` 的 `pick` 指名此 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此 id 者靜默無作用。下游若自備免費名單（如評比工具之預設免費模型清單）請同步剔除 `flint-40b-free`。②**新見而未收之免費款**（皆未實測、不收；依帳本 R-OCFREE-2② 須各項實測全數完成才收）：`flint-v1.1-free`（Console 與 CLI 清單；release 2026-12-09；名稱相近而 id 不同，**不以名稱推測為 `flint-40b-free` 之改名**）、`muse-ember-1.1-free`（Console、Go 與 CLI）、`subq-savant-1.4-free`（Console、Go 與 CLI；status beta）、`tinsel-alpha-free`（僅 CLI 清單）；`tidepool-alpha-free` 仍列而不可用（見第 102 條）。③context 262144 級而明給 `outputTokenMax: 32000` 之條目由四條變為三條（`oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free`；其值不變）；其餘條目註解中以 `flint-40b-free` 為參照之說法改為指向 `providers.mjs` 檔頭【輸出上限與截斷診斷】處置③。
 
+**未發布（預計 1.0.153；dai1136，上游下架對齊，2026-12-13；連網守門 `test/api-providersOpencodeFree.test.mjs` 之判定紅燈。**含條目移除**：指名該 id 者見下；內建 providers 38 → 37 條）**：
+124. ①**移除內建條目 `oc:opencode/seaglass-alpha-free`**（第 102 條 2026-11-30 所增）：2026-12-13 `opencode models opencode --refresh`（opencode 1.19.6，直接查一次並經 `filterOpencodeFree` 查兩次，共三次）皆已無此 id（`filterOpencodeFree` 之 `removed` 恰為 `oc:opencode/seaglass-alpha-free`），匿名 GET Console 型錄 `https://opencode.ai/inference/v1/models` 與 `https://opencode.ai/zen/v1/models`（皆 118 個）及官方 Go 型錄（37 個）亦皆無任何 seaglass 字樣（非改名）。帳本 R-OCFREE-2① 之「已自 CLI 清單消失」條件成立；「依條目呼叫約 2 秒即回 `UnknownError`」條件因本輪任務書禁呼模型而未驗（同 2026-12-02 之先例）。內建 providers 38 → 37 條（`oc:opencode/*` 8 → 7 條；未設 `OPENCODE_GO_KEYS` 者 31 → 30 條；全取者遞補鏈少最後一條免費款，`iceman-free` 成為最後一條 `oc:opencode/*`），其餘條目之 id、內容與順序零改動。`resolveProviders` 的 `pick` 指名此 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此 id 者靜默無作用。下游若自備免費名單（如評比工具之預設免費模型清單、審查者鏈）請同步剔除 `seaglass-alpha-free`。②**新見而未收之免費款**（皆未實測、不收；依帳本 R-OCFREE-2② 須各項實測全數完成才收；官方〈Privacy〉2026-12-13 讀取）：`flint-v1.1-free`（Console 與 CLI；免費期間資料可能用於改進模型、保留 30 天）、`muse-ember-1.1-free`（Console、Go 與 CLI；不用於訓練、保留 30 天）、`subq-savant-1.4-free`（Console、Go 與 CLI；status beta；不用於訓練，但請求被保留且供應商可能審查以偵測濫用）；`tidepool-alpha-free` 仍列而不可用（見第 102 條）；第 123 條所列之 `tinsel-alpha-free` 本輪 CLI 清單已不列。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -1111,7 +1114,7 @@ timeoutMs（單次嘗試，統一預設300000）
 | `runRolePipeline` | Σ各階段（**序列**） | ≈M×K×timeoutMs |
 | `runFanoutPipeline` | 上兩者相加 | ≈(2+M)×K×timeoutMs |
 
-量級感受：內建providers 38條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 31 條），一個名額最壞38×300s＝190min（31 條時155min）；3階段RolePipeline最壞約9.5小時（31 條時約7.8小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
+量級感受：內建providers 37條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 30 條），一個名額最壞37×300s＝185min（30 條時150min）；3階段RolePipeline最壞約9.3小時（30 條時約7.5小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
 
 **外部調整四層**（細者覆蓋粗者，全部免改套件程式）：
 1. **全域**：`dispatchAiWkf({ defaults: { timeoutMs, budgetMs, minAttemptMs } })`

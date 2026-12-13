@@ -150,8 +150,8 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
                 ids[first - 1] === lastOc,
                 ids[first + GO_IDS.length].startsWith('agy:'),
             ]
-            //最後一條oc:opencode/*: 2026-11-30 da762殿後新增iceman-free與seaglass-alpha-free後為seaglass(原為nemotron-3.5-super-vl-free)
-            assert.strict.deepEqual(r, [true, 'oc:opencode/seaglass-alpha-free', true, true])
+            //最後一條oc:opencode/*: 2026-11-30 da762殿後新增iceman-free與seaglass-alpha-free後為seaglass(原為nemotron-3.5-super-vl-free); 2026-12-13 dai1136因上游下架移除seaglass後為iceman-free
+            assert.strict.deepEqual(r, [true, 'oc:opencode/iceman-free', true, true])
         })
 
         it('無REST類Go條目: 無條目baseURL指向/inference/go, 亦無api-*類kind之id含go', function() {

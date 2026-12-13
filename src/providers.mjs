@@ -578,6 +578,21 @@
 //     清單有列而目錄未收之免費款(皆未實測、不收; 依R-OCFREE-2②須各項實測全數完成才收): flint-v1.1-free(Console與CLI; release 2026-12-09、context 262144、輸出262144、無檔位)、
 //       muse-ember-1.1-free(Console、Go與CLI; 2026-12-08、1048576、270000、minimal~max)、subq-savant-1.4-free(Console、Go與CLI; status beta、2026-12-04、4194304、4194304、low/high/max)、
 //       tinsel-alpha-free(僅CLI; 2026-12-04、1048576、524288、檔位僅max)、tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄)。
+//   2026-12-13之下架(opencode 1.19.6; 主控任務20261213093754之dai1136; 起因: 主控每日連網檢查(WDA_ONLINE_TESTS=1)回報「目錄收了不在當日opencode models之免費條目」, 即連網守門test/api-providersOpencodeFree.test.mjs之同一判定):
+//     移除oc:opencode/seaglass-alpha-free(2026-11-30 da762依使用者明示收錄, 僅最小實測): (a)`opencode models opencode --refresh`於2026-12-13 09:40(UTC+8)直接查一次、另經`filterOpencodeFree(providers, { refresh: true })`查兩次(09:40:41、09:40:43), 三次皆列11個、無此id;
+//       `filterOpencodeFree`兩次皆成功、removed恰此1條(uncatalogued為flint-v1.1-free、muse-ember-1.1-free、subq-savant-1.4-free、tidepool-alpha-free四個); 匿名GET /zen/v1/models與/inference/v1/models(皆118個)與官方Go型錄(/inference/go/v1/models, 37個)皆無任何seaglass字樣(id不含sea、glass, 非改名);
+//       官方Zen文件頁(opencode.ai/docs/zen)之Privacy段與全文亦已不見seaglass。R-OCFREE-2①之「已自CLI清單消失」條件成立; 「依條目呼叫約2s即回UnknownError」條件本輪因任務書禁呼模型而未驗(依主控任務書移除, 未對下架id呼叫驗證, 同2026-12-02之先例)。
+//       內建providers 38 → 37條(oc:opencode/*由8 → 7條; 未設OPENCODE_GO_KEYS者31 → 30條); iceman-free成為最後一條oc:opencode/*(其後即ocgo:條目); 其餘條目之id、內容與排序零改動(明給outputTokenMax: 32000者仍為三條, 原條目不帶該欄)。
+//     原條目之實測數據(2026-11-30 da762、da762b, opencode 1.19.6; CLI目錄: release_date 2026-11-26、推理、context 1048576、輸出上限131072、僅文字輸入、檔位minimal/low/medium/high/xhigh/max):
+//       簡答6.1s(variant high, 回OK)、推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls, printf 'OK')); REST對照組、脈絡長度未測;
+//       官方說明為限時免費之stealth模型(團隊藉此收集回饋改進模型); 官方〈Privacy〉(2026-11-30讀取): 「During its free period, collected data is retained and used to improve the model」。
+//       原條目欄位: model opencode/seaglass-alpha-free、provider opencode、useStoredAuth false、OC_READONLY、OC_EFFORT(不帶outputTokenMax)。日後免費變體重新上架且實測可通時, 依收錄檢核重收即可。
+//     清單有列而目錄未收之免費款(皆未實測、不收; 依R-OCFREE-2②須各項實測全數完成才收; 官方Zen〈Privacy〉2026-12-13讀取):
+//       flint-v1.1-free(Console與CLI; CLI目錄release_date 2026-12-02〔2026-12-10紀錄記2026-12-09, 以本輪讀值為準〕、context 262144、輸出262144、無檔位; Privacy: 免費期間資料可能用於改進模型、保留30天)、
+//       muse-ember-1.1-free(Console、Go與CLI; 2026-12-08、1048576、270000、minimal~max; Privacy: 不用於訓練、保留30天)、
+//       subq-savant-1.4-free(Console、Go與CLI; status beta、2026-12-04、4194304、4194304、low/high/max; Privacy: 不用於訓練, 但請求被保留且供應商可能審查以偵測濫用)、
+//       tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄; Privacy: 免費期間資料保留並用於改進模型)。tinsel-alpha-free(2026-12-10紀錄所列, 僅CLI)本輪CLI清單已不列。
+//       另Console型錄含jev-1.13-free(目錄以zen:REST條目收), CLI清單無。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -807,11 +822,12 @@ let providers = [
         //呼叫端須自控單則長度。覆寫之效果只實證「設定可被接受」(見證據), 大脈絡下之壓縮行為未實測。
         //opencode每次自帶約3.8萬token之系統提示。證據: opensrcOper dhist/20261023185913
     },
-    //以下兩條2026-11-30新增(主控任務20261130113736之da762; 使用者明示「測試一般console方案之free模型, 再添加至提供器清單」, 見檔頭2026-11-30漂移紀錄、帳本R-OCFREE-2⑧):
-    //【隱私】官方〈Privacy〉(2026-11-30讀取)兩者皆載明「During its free period, collected data is retained and used to improve the model」(資料保留且用於改進模型, 非零保留)
-    //——敏感內容、個人資料、專案程式碼勿走此兩條; 依R-OCFREE-2⑦殿後(置於nemotron兩條之後, 全取遞補時最後才輪到)。
-    //【實測】2026-11-30以opencode 1.19.6經dispatchOpencode(匿名、OC_READONLY、OPENCODE_DISABLE_CLAUDE_CODE=1、預設補之錯誤日誌)各送1次「只回覆OK」皆成交;
-    //同日da762b(主控裁示第3項)以同條目欄位補推理題、read工具、寫檔金絲雀各1次(無害短提示)皆過(數據見各條);
+    //以下iceman-free條目2026-11-30新增(主控任務20261130113736之da762; 使用者明示「測試一般console方案之free模型, 再添加至提供器清單」, 見檔頭2026-11-30漂移紀錄、帳本R-OCFREE-2⑧;
+    //同批新增之seaglass-alpha-free已於2026-12-13 dai1136因上游下架移除, 見其下之移除註記與檔頭2026-12-13紀錄):
+    //【隱私】官方〈Privacy〉(2026-11-30讀取)載明「During its free period, collected data is retained and used to improve the model」(資料保留且用於改進模型, 非零保留)
+    //——敏感內容、個人資料、專案程式碼勿走此條; 依R-OCFREE-2⑦殿後(置於nemotron兩條之後, 全取遞補時最後才輪到)。
+    //【實測】2026-11-30以opencode 1.19.6經dispatchOpencode(匿名、OC_READONLY、OPENCODE_DISABLE_CLAUDE_CODE=1、預設補之錯誤日誌)送1次「只回覆OK」成交;
+    //同日da762b(主控裁示第3項)以同條目欄位補推理題、read工具、寫檔金絲雀各1次(無害短提示)皆過(數據見本條);
     //R-OCFREE-2②之REST對照組、脈絡長度未測(主控裁示: 不送大脈絡, 脈絡長度不測)。
     {
         id: 'oc:opencode/iceman-free',
@@ -827,20 +843,7 @@ let providers = [
         //實測(2026-11-30): 簡答4.3s(回OK)。2026-11-24 tdai3曾另送簡答1次(7.0s成功)、匿名REST 1次(429 FreeUsageLimitError, 對照組同); 同名之Go路徑為ocgo:opencode-go/iceman-contributor-free(不同供應商與額度池)
         //da762b補測(opencode 1.19.6, 同條目欄位): 推理題8.9s答對(47)、read工具讀相對路徑13.3s正確、寫檔金絲雀7.5s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls))
     },
-    {
-        id: 'oc:opencode/seaglass-alpha-free',
-        model: 'opencode/seaglass-alpha-free',
-        kind: 'opencode',
-        provider: 'opencode',
-        useStoredAuth: false,
-        config: {
-            permission: OC_READONLY,
-        },
-        extraArgs: OC_EFFORT,
-        //CLI目錄(opencode 1.19.6)release_date 2026-11-26; 推理模型, context 1048576、輸出上限131072、僅文字輸入; 檔位minimal/low/medium/high/xhigh/max(有high故帶--variant high); 不另設outputTokenMax(1M脈絡, 同beam)。
-        //官方說明為限時免費之stealth模型(團隊藉此收集回饋改進模型)。實測(2026-11-30, variant high): 簡答6.1s(回OK)
-        //da762b補測(opencode 1.19.6, 同條目欄位, variant high): 推理題9.4s答對(47)、read工具9.3s正確、寫檔金絲雀13.1s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls, printf 'OK'))
-    },
+    //(oc:opencode/seaglass-alpha-free: 2026-11-30 da762新增〔使用者明示收錄, 僅最小實測〕, 2026-12-13 dai1136因已自官方Console型錄、官方Go型錄與`opencode models --refresh`清單消失而移除〔R-OCFREE-2①第一條件成立; 第二條件因任務書禁呼模型而未驗〕; 收錄時之實測數據與原條目欄位留於檔頭漂移紀錄2026-12-13)
     //(tidepool-alpha-free未收: 2026-11-30 CLI清單與官方文件仍列, 但依條目同形呼叫72.2s後回「Upstream request failed: Model is unavailable.」, 見檔頭2026-11-30漂移紀錄)
     //══ 以下7條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c曾新增hungerg-free與hy4-flash-free、2026-12-01 dai799因上游下架移除; 2026-12-02 dai807首條beam-free因上游下架移除, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
     //共通: provider為opencode-go(與model前綴同名)、金鑰變數OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)、須金鑰(不匿名)、唯讀鎖同其餘oc:條目、

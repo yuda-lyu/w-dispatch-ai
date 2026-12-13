@@ -5,6 +5,7 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { readmeTotals, countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
 
@@ -19,7 +20,8 @@ netGuard()
 //   F4 文件: providers.mjs檔頭2026-12-10下架紀錄(日期、opencode版本、(a)兩次結果、(b)次數與失敗形狀、39 → 38、未收新款)、原位置之移除註記;
 //      其他條目註解中以flint為參照之說法改為不依賴已移除條目之敘述(nemotron-3.5-lightning-free、iceman-free、iceman-contributor-free、outputTokenMax.mjs、filterOpencodeFree.mjs、hy4-flash-free之排序註解);
 //   F5 README: 第123條、Options表之32000條目句、量級感受38／31; resolveProviders之JSDoc範例38。
-// 本檔之條數為本輪規格之字面(39 → 38); 其他測試檔之附帶條數改由目錄／README推得(test/tools/catalogScaleForTest.mjs)。全部不連網、不呼叫任何AI模型。
+// 本檔之條數原為本輪規格之字面(39 → 38); 2026-12-13 dai1136(seaglass-alpha-free下架, 38 → 37)起F3、F5之條數與oc:opencode/*清單改由目錄／README推得(test/tools/catalogScaleForTest.mjs; 清單取2026-12-10之8條中仍在者之相對順序)。
+// 其他測試檔之附帶條數亦改由目錄／README推得。全部不連網、不呼叫任何AI模型。
 
 
 let readSrc = (rel) => fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
@@ -30,7 +32,7 @@ let MODEL = 'opencode/flint-40b-free'
 let providersSrc = readSrc('../src/providers.mjs')
 let readme = readSrc('../README.md')
 
-//2026-12-10移除後之oc:opencode/*(依目錄順序; 取自移除前之9條去掉flint-40b-free)
+//2026-12-10移除後之oc:opencode/*(依目錄順序; 取自移除前之9條去掉flint-40b-free; 2026-12-13 dai1136起seaglass-alpha-free已下架, 本清單僅作「其中仍在者之相對順序不變」之比較基準)
 let OC_IDS_20261210 = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -97,21 +99,23 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
 
     describe('條數與相對順序(F3)', function() {
 
-        it('內建providers 38條(39 → 38; id唯一); oc:opencode/*恰8條(9 → 8)且依序連續相鄰; 全取而未設OPENCODE_GO_KEYS者31條(32 → 31), 備齊金鑰者38條', function() {
+        it('內建providers條數＝README量級感受所載(id唯一; 2026-12-10為39 → 38, 條數由目錄／README推得不硬寫); oc:opencode/*為2026-12-10紀錄之8條中仍在者(相對順序不變)且連續相鄰; 全取而未設OPENCODE_GO_KEYS者少Go條目(全列入skipped), 備齊金鑰者全數上陣', function() {
             let ids = providers.map((p) => p.id)
             let oc = ids.filter((id) => id.startsWith('oc:opencode/'))
-            let first = ids.indexOf(OC_IDS_20261210[0])
+            let first = ids.indexOf(oc[0])
+            let t = readmeTotals()
+            let go = providers.filter((p) => p.envVar === 'OPENCODE_GO_KEYS').length
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r1 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', OPENCODE_GO_KEYS: 'x5', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r = [
                 ids.length,
                 new Set(ids).size,
-                oc,
-                OC_IDS_20261210.every((id, i) => ids.indexOf(id) === first + i),
+                oc.filter((id) => OC_IDS_20261210.includes(id)),
+                oc.every((id, i) => ids.indexOf(id) === first + i),
                 r0.providers.length,
                 r1.providers.length,
             ]
-            assert.strict.deepEqual(r, [38, 38, OC_IDS_20261210, true, 31, 38])
+            assert.strict.deepEqual(r, [t.total, t.total, OC_IDS_20261210.filter((id) => oc.includes(id)), true, t.total - go, t.total])
         })
 
         it('原夾flint-40b-free之兩條現相鄰: hy4-flash-free之後即nemotron-3.5-lightning-free', function() {
@@ -192,8 +196,9 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true, []])
         })
 
-        it('README: 第123條(移除、依據、39 → 38、pick列入missing、patch無作用、下游剔除、未收新款與不以名稱推測改名); Options表之32000條目句改為三條; 量級感受38／31; resolveProviders之JSDoc範例38', function() {
+        it('README: 第123條(移除、依據、39 → 38、pick列入missing、patch無作用、下游剔除、未收新款與不以名稱推測改名); Options表之32000條目句改為三條; 量級感受句與resolveProviders之JSDoc範例條數由目錄推得(2026-12-13 dai1136起不硬寫38／31)', function() {
             let rp = readSrc('../src/resolveProviders.mjs')
+            let c = countsOf(providers)
             let r = [
                 readme.includes('123. ①**移除內建條目 `oc:opencode/flint-40b-free`**（第 55 條 2026-10-30 所增）'),
                 readme.includes('依條目原樣經 `dispatchOpencode` 呼叫 2 次，皆約 2 秒即回離開碼 1 之 `UnknownError`'),
@@ -203,8 +208,8 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
                 readme.includes('**不以名稱推測為 `flint-v1.1-free` 之改名**') || readme.includes('**不以名稱推測為 `flint-40b-free` 之改名**'),
                 readme.includes('現為 `oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free` 三條；原另有 `oc:opencode/flint-40b-free`，2026-12-10 下架'),
                 !readme.includes('目錄內 `oc:flint-40b-free`、`oc:nemotron-3.5-lightning-free`、`ocgo:iceman-contributor-free` 三條故明給 `32000`'),
-                readme.includes('量級感受：內建providers 38條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 7 條 Go 條目；未設者為 31 條），一個名額最壞38×300s＝190min（31 條時155min）；3階段RolePipeline最壞約9.5小時（31 條時約7.8小時'),
-                rp.includes('// => 38 [] (設.env已備齊各條目之envVar; 內建條目共38條'),
+                readme.includes(scaleSentenceOf(c)),
+                rp.includes(`// => ${c.total} [] (設.env已備齊各條目之envVar; 內建條目共${c.total}條`),
                 readme.includes('55. **內建 providers 新增 `oc:opencode/flint-40b-free`**'), //第55條(歷史)仍在
             ]
             assert.strict.deepEqual(r, r.map(() => true))

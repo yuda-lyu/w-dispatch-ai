@@ -35,6 +35,7 @@ let readme = readSrc('../README.md')
 
 //2026-12-02 dai807之後, 目錄中其餘條目之id(依目錄順序; 供「其餘條目之id與相對順序不變」之斷言, 取自移除前之目錄去掉兩條)
 //2026-12-10 dai1063: oc:opencode/flint-40b-free(原夾於hy4-flash-free與nemotron-3.5-lightning-free之間)因上游下架移除, 自本清單刪去(見unit-providersFlintFreeRemoved); 條數改由清單與README推得
+//2026-12-13 dai1136: oc:opencode/seaglass-alpha-free(原殿後於iceman-free之後)因上游下架移除, 自本清單刪去(見unit-providersSeaglassFreeRemoved)
 let OC_IDS = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -43,7 +44,6 @@ let OC_IDS = [
     'oc:opencode/nemotron-3.5-lightning-free',
     'oc:opencode/nemotron-3.5-super-vl-free',
     'oc:opencode/iceman-free',
-    'oc:opencode/seaglass-alpha-free',
 ]
 let GO_IDS = [
     'ocgo:opencode-go/deepseek-v4.1-flash',
@@ -107,7 +107,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
 
     describe('條數與相對順序(R3)', function() {
 
-        it('oc:opencode/*恰為OC_IDS(2026-12-02為9條; 2026-12-10 dai1063移除flint-40b-free後8條)且連續相鄰; ocgo:恰為7條且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
+        it('oc:opencode/*恰為OC_IDS(2026-12-02為9條; 2026-12-10 dai1063移除flint-40b-free後8條; 2026-12-13 dai1136移除seaglass-alpha-free後7條)且連續相鄰; ocgo:恰為7條且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
             let ids = providers.map((p) => p.id)
             let oc = ids.filter((id) => id.startsWith('oc:opencode/'))
             let go = ids.filter((id) => id.startsWith('ocgo:'))
@@ -124,7 +124,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
             assert.strict.deepEqual(r, [OC_IDS, GO_IDS, true, true, true, true])
         })
 
-        it('內建providers條數＝README量級感受所載(2026-12-02為39條; 2026-12-10 dai1063後38條)且id唯一; 全取而未設OPENCODE_GO_KEYS者少Go條目7條(全列入skipped); 備齊金鑰者全數上陣', function() {
+        it('內建providers條數＝README量級感受所載(2026-12-02為39條; 2026-12-10 dai1063後38條; 2026-12-13 dai1136後37條)且id唯一; 全取而未設OPENCODE_GO_KEYS者少Go條目7條(全列入skipped); 備齊金鑰者全數上陣', function() {
             let ids = providers.map((p) => p.id)
             let t = readmeTotalsOf(readme)
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })

@@ -115,3 +115,10 @@
 - **附帶條數不再於各測試硬寫**:下架一條即有 7～9 個測試檔之「內建 N 條」「量級感受」字面要改(dai799、dai807、本輪皆然).本輪新增 `test/tools/catalogScaleForTest.mjs`(由目錄推得條數與 README 量級感受句、自 README 讀回所載條數),附帶斷言改經它推得;只有該輪之專屬守門測試保留「舊 → 新」字面.下次下架時,應改者為:專屬守門(新檔)、README(第 N 條、量級感受、Options 句等)、`resolveProviders` JSDoc 條數、條目註解之參照.
 - **README〈行為變更紀錄〉新增條目之標題須寫「未發布（預計 1.0.N；…」**:`unit-readmeVersions` 以結構檢查擋「未發布」而無預計版號之標題;本輪首版標題漏寫,受影響子集未含此檔,至全套才紅 1 案.改 README 前先 Grep `test/` 內讀 README 並檢查結構之測試(`readmeVersionsForTest`、各文件守門),納入子集.
 - **工作樹之行尾本就混雜**:`src/` 有 7 檔為 CRLF(含未碰之 `WDispatchAi.mjs` 等),其餘 LF;`core.autocrlf=true` 使 `git diff` 只見內容改動.判斷是否為本輪改動行尾時,以 `git ls-files --eol` 看全庫分布,不以單檔之現況推論.
+
+## 2026-12-13 dai1136:`oc:opencode/seaglass-alpha-free` 因上游下架移除(第 1136 項;帳本 `rulebook_opencodefree.md` R-OCFREE-2)
+
+- **任務書禁呼模型時,下架判準①只驗得第一條件**:`--refresh` 連查(含經 `filterOpencodeFree` 兩次)與 Console／Zen／Go 型錄、官方 Zen 文件頁(純文字化後 Grep 無 seaglass)皆可不呼叫模型取得;第二條件(依條目呼叫約 2s UnknownError)未驗時,檔頭、README、帳本、state 一律寫「未驗」(同 dai807),不寫成「兩條件成立」.新款之 Privacy 取自官方 Zen 文件頁之 Privacy 段(去 script／style／標籤後以「Privacy」定位),`opencode models opencode --verbose` 之輸出逐款為 JSON 可解析 release_date／limit／variants／modalities.
+- **上一輪之專屬守門測試之條數字面於本輪必改**:dai1063 之 `unit-providersFlintFreeRemoved` 之 F3(硬寫 38／31)與 F5(量級感受 38／31、JSDoc 38)於本輪轉紅;本輪新守門與其一併改為由 `catalogScaleForTest` 推得、清單以「舊清單中仍在者之相對順序」比較,日後再下架不必改此兩檔之條數.只有 `unit-providersOpencodeFreeEntries` 之 `OC_ORDER` 與兩個 `*Removed` 檔之清單常數、`OpencodeGoEntries` 之「最後一條 `oc:opencode/*`」仍須逐輪改.
+- **修前紅之鏡像根可置於套件自身之 `./tmp/<案名>/mirror/`,不必複製 `node_modules`**:只複製 `src`、`test`、`sgud`、`package.json`,README 與被改之 `src`／`sgud` 檔以改前副本覆蓋,另以套件之 mocha 在鏡像根為工作目錄執行;裸名匯入向上解析到套件自身之 `node_modules`(同一套件之內,無跨專案之疑慮).鏡像無 `g.mjs` 等根層檔時,讀它之測試案為鏡像成因之紅(本輪 1 案),報告須分列.
+- **Git Bash 之 `grep -c $'\r$'` 不可靠**(對 LF 檔亦回全行數);判斷行尾以 `git ls-files --eol` 與改前副本之 `file` 輸出為準.本輪 `providers.mjs`、`resolveProviders.mjs` 為 CRLF,其餘改動檔為 LF,`Edit` 改前改後行尾不變.
