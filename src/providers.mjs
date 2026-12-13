@@ -222,7 +222,7 @@
 //       DeepSeek V4.1 Flash／V4 Pro: Regions須選Global, 否則「This Go model requires Global regions. Select Global in your workspace's Privacy settings to use it.」〔提出端〕
 //       Muse Spark 1.3／1.2 Contributor、Iceman Contributor Free: 須開「Allow paid endpoints that train on request data」, 否則
 //         「This Go model trains on request data. Allow paid endpoints that train on request data in your workspace's Privacy settings to use it.」〔提出端〕
-//     訓練與保留〔官方Privacy表〕: iceman、muse＝訓練Yes且非零保留(敏感內容勿走, 故排在Go群組最後); beam-free〔已於2026-12-02自目錄移除, 此為當時記載〕＝不訓練、保留30天, 且不可用於安哥拉、白俄羅斯、柬埔寨、中國(含港澳)、古巴、剛果民主共和國、
+//     訓練與保留〔官方Privacy表〕: iceman、muse＝訓練Yes且非零保留(官方原文見各條目註解; 可送何種資料由使用端自行決定, 本套件不代為取捨; 此兩條位於Go群組較後係2026-11-03起依當時隱私分組定序之歷史沿革, 既有條目順序不因此更動, 新收條目之排序改依實測之正確性、速度與穩定性, 見帳本R-OCGO-1⑦); beam-free〔已於2026-12-02自目錄移除, 此為當時記載〕＝不訓練、保留30天, 且不可用於安哥拉、白俄羅斯、柬埔寨、中國(含港澳)、古巴、剛果民主共和國、
 //     赤道幾內亞、伊朗、伊拉克、寮國、利比亞、奈及利亞、北韓、俄羅斯、敘利亞、土庫曼、烏茲別克、委內瑞拉及烏克蘭之克里米亞／頓內茨克／盧甘斯克; 其餘收錄之flash模型＝不訓練、保留0天
 //     (DeepSeek為「0 days*」: 零保留協議逐月續約, 官方載現行效期至2026-11-30)。本機實測iceman可用(代表該工作區已開訓練開關)。
 //
@@ -240,8 +240,9 @@
 //       其他視窗(5小時、月)到頂之字樣未見, 未知; 用量端點於到頂之同一秒即回limited。
 //
 //   ★ 條目與收錄(帳本R-OCGO-1) ★
-//     ocgo:共7條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、minimax-m3.1-flash、qwen3.8-flash、glm-5.3-flash、mimo-v2.6-flash、
-//     最後為會訓練之iceman-contributor-free、muse-spark-1.3-contributor。各條註解逐項標〔本機實測〕／〔提出端〕／〔CLI型錄〕。
+//     ocgo:共5條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free
+//     (2026-12-13 dai1139c起; 既有3條維持2026-11-03起之原順序, subq-savant-1.4-free〔dai1139新增、dai1139b改置〕與muse-ember-1.1-free〔dai1139c新增〕依實測定序接在最末。
+//     同日dai1139c依使用者裁定移除minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條付費款, 見下方漂移紀錄2026-12-13 dai1139c。)各條註解逐項標〔本機實測〕／〔提出端〕／〔CLI型錄〕。
 //     (2026-11-30 da762c曾新增hungerg-free、hy4-flash-free〔皆不以資料訓練, 置於mimo之後、iceman之前〕, 2026-12-01 dai799因上游下架自目錄移除, 見下方漂移紀錄2026-12-01;
 //     原為本群首條之beam-free於2026-12-02 dai807因上游下架自目錄移除, 見下方漂移紀錄2026-12-02。)
 //     本機金絲雀之限制(da65): 付費模型最多1次簡答(用於glm-5.3-flash), 免費期模型(beam-free〔已於2026-12-02移除〕、iceman)做滿簡答／推理／read／寫檔金絲雀(脈絡長度僅beam-free、iceman測過); 其餘付費條目僅有提出端自述與CLI型錄欄位。
@@ -389,15 +390,15 @@
 //   ★ 處置(本套件已做) ★
 //     ①dispatchOpencode預設把上限調為128000(opt.outputTokenMax可覆寫; 呼叫端環境已設有效值者保留, 優先序與無效值規則見outputTokenMax.mjs檔頭), 實際仍受型錄limit.output約束。
 //       「思考強度一律high」原則維持, 不以降檔位(--variant low)當解法: 本案是上限不足, 不是檔位過高; 降檔位只在實測顯示調高上限後仍不可用的模型才逐條處理(目前無)。
-//     ②7條ocgo:條目帶detectTruncation: true——最後一步終止原因為length時回報errorType 'incomplete'(truncated:true、finishReason、tokens)而非靜默成功, 且不驗證、不重試(確定性),
+//     ②5條ocgo:條目帶detectTruncation: true——最後一步終止原因為length時回報errorType 'incomplete'(truncated:true、finishReason、tokens)而非靜默成功, 且不驗證、不重試(確定性),
 //       dispatchAiFallback依truncated旗標整組跳過、換下一個條目。oc:條目未開(行為不變); 呼叫端可自行在條目或patch加detectTruncation: true。
-//     ③context 262144級且型錄輸出上限逾32000之條目明給outputTokenMax: 32000(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free三條):
+//     ③context 262144級且型錄輸出上限逾32000之條目明給outputTokenMax: 32000(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/flint-v1.1-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free四條):
 //       伺服器以「輸入 + max_tokens ≤ context」驗請求, 上限每調高N token可用輸入約少N token, 條目註記之「輸入實際上限約23萬token」即以32000預留計算(262144扣32000); 要長輸出者以patch覆寫。
-//       (沿革: 2026-11-04立時為三條〔含其後已下架之oc:opencode/flint-40b-free〕; 2026-11-30 da762新增oc:opencode/iceman-free〔輸出上限131072, 其輸入實際上限未實測〕同理明給32000而為四條; 2026-12-10 dai1063下架flint-40b-free後為三條)
+//       (沿革: 2026-11-04立時為三條〔含其後已下架之oc:opencode/flint-40b-free〕; 2026-11-30 da762新增oc:opencode/iceman-free〔輸出上限131072, 其輸入實際上限未實測〕同理明給32000而為四條; 2026-12-10 dai1063下架flint-40b-free後為三條; 2026-12-13 dai1139新增oc:opencode/flint-v1.1-free〔context 262144、輸出262144, 另一個id、非flint-40b-free改名〕同理明給32000而為四條)
 //     ④調高上限後單次呼叫可能更久、更耗額度: 〔Go實測〕3萬字元提示詞+high, glm 382秒(34K token)、deepseek 511秒(71K token); 本套件預設timeoutMs 300000不夠, 呼叫端須自行給足(建議≥900000);
 //       上限本身不延長逾時; 額度只計實際產出之token(調高上限本身不扣額度, 但以前被截掉的長推理現在會完整產出)。不要以加大timeoutMs當截斷對策(回應早已結束), 也不要重試同一請求(確定性)。
 //
-//   ★ 仍未查證 ★ ①其餘ocgo:模型(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)於128000上限之接受度與耗時未實測(僅glm、deepseek實測);
+//   ★ 仍未查證 ★ ①其餘ocgo:模型(iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free; 原列之minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條已於2026-12-13 dai1139c自目錄移除)於128000上限之接受度與耗時未實測(僅glm、deepseek實測);
 //     ②oc:免費池條目調高上限後之行為未實測(型錄上限內之max_tokens理應被接受; 免費池可能另有token額度規則); ③Console／Zen REST類條目不受此限(REST轉接器自帶max_tokens);
 //     ④content_filter: opencode不以step_finish呈現而是error事件＋離開碼1(假服務), 故不會被判為截斷, 屬一般exec失敗; ⑤上述數字隨提示詞與模型版本而異, 只代表2026-11-04該合成提示詞之量級。
 //
@@ -428,7 +429,7 @@
 //     說明亦為「Big Pickle is a stealth model that's free on OpenCode for a limited time」, 同日匿名CLI
 //     實測7.1s可用, 據此收錄oc:版。教訓: 〈Models〉表(名稱/id/端點/SDK)不含價格欄, 只看該表看不出免費;
 //     *-free命名並非可靠之免費判準(big-pickle即反例), 判免費一律看〈Pricing〉表。
-//     另官方〈Privacy〉載明big-pickle與各*-free模型於免費期間所收資料可能用於改進模型, 敏感內容勿走免費模型。
+//     官方〈Privacy〉原文(2026-12-13讀取)見各條目註解; 免費模型是否可送何種資料由使用端自行決定, 本套件不代為取捨。
 //   2026-09-22移除deepseek-v4-flash-free之兩條目(oc:與zen:, 使用者指示): v1文件已無此id(僅列付費版
 //     deepseek-v4-flash $0.14/$0.28、v4-pro、v4.1-flash、v4-flash-vision-exp); v2文件雖仍列其為Free,
 //     但zen /models與CLI catalog皆無, 實測CLI回UnknownError、REST回400「Model is unavailable.」
@@ -593,6 +594,43 @@
 //       subq-savant-1.4-free(Console、Go與CLI; status beta、2026-12-04、4194304、4194304、low/high/max; Privacy: 不用於訓練, 但請求被保留且供應商可能審查以偵測濫用)、
 //       tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄; Privacy: 免費期間資料保留並用於改進模型)。tinsel-alpha-free(2026-12-10紀錄所列, 僅CLI)本輪CLI清單已不列。
 //       另Console型錄含jev-1.13-free(目錄以zen:REST條目收), CLI清單無。
+//   2026-12-13之收錄(opencode 1.19.6; 主控任務20261213105942之dai1139; 使用者明示「實測 muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free 與收」, 帳本R-OCFREE-2⑧、R-OCGO-1⑩):
+//     新增oc:opencode/muse-ember-1.1-free、oc:opencode/subq-savant-1.4-free、oc:opencode/flint-v1.1-free、ocgo:opencode-go/subq-savant-1.4-free共4條; 不收ocgo:opencode-go/muse-ember-1.1-free(見下)。
+//     內建providers 37 → 41條(oc:opencode/*由7 → 10條; ocgo:由7 → 8條; 未設OPENCODE_GO_KEYS者30 → 33條); 其餘37條之id、內容與相對順序零改動(新條目僅插入)。明給outputTokenMax: 32000者三 → 四條(新增flint-v1.1-free)。
+//     順序: oc:三條置於nemotron-3.5-super-vl-free之後、iceman-free之前, 依序muse-ember → subq-savant → flint-v1.1(由寬到嚴, 理由見各條上方註解〔隱私〕); ocgo:之subq-savant置於mimo-v2.6-flash之後、iceman-contributor-free之前。
+//     實測條件: 各條目原樣經resolveProviders＋dispatchOpencode/dispatchAiFallback; 匿名(oc:)或key(ocgo:)、OC_READONLY、OPENCODE_DISABLE_CLAUDE_CODE=1、預設補之錯誤日誌(--print-logs --log-level ERROR)、單次逾時120秒; 工作區為空夾具與無意義內容之read檔; 針在乾草堆只用無意義合成文字。
+//     oc路徑(耗時為durationMs): muse-ember(variant high)簡答6.3s、推理題5.4s答對、read6.5s正確、寫檔金絲雀6.7s(ok:true、檔未落地); 針在乾草堆總token 220,350(9.0s)與1,029,714(25.3s)皆答對, 約106.6萬被伺服器拒(實際上限1,048,570)。
+//       subq-savant(variant high)簡答4.7s、推理題5.4s答對、read9.7s正確、寫檔金絲雀6.9s被擋(errorType 'denied'); 針在乾草堆236,117(11.3s)與1,006,857(28.8s)皆答對; 未測至型錄上限4,194,304(只測到約100萬)。
+//       flint-v1.1(無檔位)簡答4.8s、推理題4.6s答對、read11.8s正確、寫檔金絲雀10.7s被擋(errorType 'denied'); 隱私(免費期間資料可能用於改進模型)故不測脈絡長度, 只送無害短提示。
+//     匿名REST(同日, 各1次): muse-ember(/inference/openai/v1/responses)、subq-savant與flint-v1.1(/inference/openai/v1/chat/completions)與對照組big-pickle皆429 FreeUsageLimitError「Free usage limit reached」, 無法區分, 故不收zen:版(同hy4-flash-free之先例)。
+//     ocgo路徑(key#2; 失敗者再以key#1驗): subq-savant簡答6.3s、推理題6.2s答對、read8.0s正確、寫檔金絲雀6.1s被擋(errorType 'denied')。
+//       muse-ember key#2四項與key#1簡答共5次皆3.5~4.4s回離開碼1、「Model access is disabled」(兩把金鑰所屬工作區皆未開此模型; 非額度、非未訂閱、非下架)——依R-OCGO-1⑩不收, 待工作區開啟該模型後以key重測四項再議。
+//     CLI目錄欄位(`opencode models opencode --refresh --verbose`): muse-ember release 2026-12-08、context 1048576、輸出270000、檔位minimal~max; subq-savant release 2026-12-04、status beta、4194304、4194304、low/high/max;
+//       flint-v1.1 release 2026-12-02、262144、262144、無檔位(variants為空)。Go CLI目錄(注入已訂閱金鑰): muse-ember release 2026-12-09、1048576、270000; subq-savant release 2026-12-06、status beta、4194304、4194304、low/high/max。
+//     官方〈Privacy〉原文(Zen, 2026-12-13讀取): Muse Ember 1.1 Free「Not used for model training. Data is retained for 30 days.」; SubQ Savant 1.4 Free「Not used for model training, but requests are retained and may be reviewed by the provider to detect misuse.」;
+//       Flint 1.1 Free「During its free period, collected data may be used to improve the model. Data is retained for 30 days.」; Iceman Free「During its free period, collected data is retained and used to improve the model.」。
+//       Zen〈Free models〉: muse-ember「only available in certain regions and has its own daily request limit」、subq-savant「with its own daily request limit」。Go〈Privacy〉: SubQ Savant「No data training … but requests are retained and may be reviewed by the provider to detect misuse」(Not ZDR); Muse Ember「No data training … Data is retained for 30 days」。
+//     未收之免費款自此只剩tidepool-alpha-free(僅CLI; 列而不可用, 見2026-11-30紀錄); flint-v1.1-free、muse-ember-1.1-free、subq-savant-1.4-free已收。
+//     未測項(R-OCFREE-2⑧): flint-v1.1之脈絡長度(隱私)、subq-savant之約100萬以上脈絡、各條之REST對照組(429, 無法區分); 付費額度計入Go額度池之方式(subq-savant Go路徑)未實測。
+//   2026-12-13之改序與補測(opencode 1.19.6; 主控任務20261213105942之dai1139b; 使用者之常設規則〔2026-12-13〕: 有免費模型即自動實測與收錄, 資料隱私與是否使用免費模型由使用端自行決定, 本套件不代為取捨; 帳本R-OCFREE-2⑦⑧、R-OCGO-1⑦):
+//     ①順序: 上列dai1139之順序(依隱私由寬到嚴、置於iceman-free之前)作廢, 改為: oc:三條接在既有最末之oc:opencode/*條目(iceman-free)之後、ocgo:條目之前; 三條之間依實測之正確性、穩定性、速度定序 → muse-ember → subq-savant → flint-v1.1(依據見各條上方註解【位置與排序】);
+//       ocgo:subq-savant接在ocgo:群最末(muse-spark-1.3-contributor)之後。既有37條之內容與相對順序零改動; 內建providers仍41條(oc:opencode/*10條、ocgo:8條、未設OPENCODE_GO_KEYS者33條)。
+//     ②flint-v1.1脈絡長度補測(針在乾草堆, 合成無意義文字): 條目原樣109,261 token答對6.8s; 逾約10萬者本機覆寫limit{context:262144, output:8000}與outputTokenMax 8000令伺服器自判: 245,941 token(型錄上限之93.8%)答對14.2s、252,781 token(96.4%)答對12.6s;
+//       260,461 token＋completion 8,000＝268,461 > 262,144 → 伺服器回400 ContextOverflowError(25.7s)——伺服器實際上限即型錄262,144, 且輸入與completion上限合計不得超過; 條目原樣(outputTokenMax 32000)224,581 token答對8.8s, 可用輸入約230,144 token(推論值)。
+//     ③穩定性重測(同機序列、逐條; 簡答各2次、推理題各1次〔重測題之題文與dai1139首輪不同〕): muse-ember 4.5s、4.8s、5.1s皆對; subq-savant 9.5s、9.4s、6.3s皆對; flint-v1.1 4.5s、7.6s對、推理題4.4s答「63」錯(應127)。
+//     ④tidepool-alpha-free重測(依常設規則逐項; 2026-12-13, opencode 1.19.6; 結果仍失敗, 不收): CLI簡答79.9s、推理題72.6s、read 71.7s、寫檔金絲雀74.1s皆離開碼1(errorType 'exec', 「Upstream request failed: Model is unavailable.」, CLI內部重試後放棄);
+//       REST: 匿名2次與key#1(OPENCODE_KEYS首把)2次皆約0.3~0.5s回HTTP 400 server_error「Upstream request failed: Model is unavailable.」; 對照組big-pickle匿名與key#1皆429 FreeUsageLimitError。CLI型錄列而Console型錄不列。失敗原因為上游不可用, 非隱私考量。
+//     ⑤文字政策: 各條註解之隱私改為逐字引用官方〈Privacy〉原文並註明「可送何種資料由使用端自行決定, 本套件不代為取捨」, 不再以「敏感內容勿走」「殿後」「只送無害短提示」「不送大脈絡」限制使用端; 歷史紀錄(本檔頭各日期紀錄、README舊行為變更條目)原樣保留。
+//   2026-12-13 dai1139c之收錄與移除(第三輪; 主控任務20261213105942之dai1139c; 主控三項裁示之前兩項; opencode 1.19.6; 帳本R-OCGO-1⑩):
+//     ①收錄ocgo:opencode-go/muse-ember-1.1-free為最末ocgo:(接在subq-savant-1.4-free之後): 以key#1依條目原樣(OPENCODE_GO_KEYS首把、OC_READONLY、--variant high、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、每項各1次; 工作區為空夾具與無意義內容之read檔)
+//       四項皆通過: 簡答4.0s(回OK)、推理題4.2s答對(23)、read工具讀相對路徑5.6s正確、寫檔金絲雀8.8s未落地(ok:true、finish tool_calls; stderr「permission requested: bash (…); auto-rejecting」, 見該條註解); key#2未用(實呼4次, 上限12次)。
+//       dai1139當日同條以key#2四項與key#1簡答共5次皆回「Model access is disabled」而未收; 兩次結果之差異原因未查明(推測為工作區之Go模型存取設定其間已開, 未證)。脈絡長度未重測, 引同名oc:版(1,029,714 token答對)。
+//       官方〈Go privacy〉原文逐字載於該條註解, 可送何種資料由使用端自行決定, 本套件不代為取捨。
+//     ②移除4條付費ocgo:(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor): 使用者2026-12-13裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」; 此4條自2026-11-30 da762c實測即回「Model access is disabled」(當時條目保留待裁示),
+//       主控裁示載明: 此4條於兩個工作區皆回「Model access is disabled」, 能否成功始終未證, 依裁定結案移除。官方Go型錄(匿名GET /inference/go/v1/models, 2026-12-13; 每百萬token美元入／快取讀／出; 月額為全部Go模型共用額度下「只用該模型時」之月額)逐款:
+//       deepseek-v4.1-flash $0.15／$0.003／$0.60、月額$100(平日UTC 01-04與06-10計價×2); mimo-v2.6-flash $0.14／$0.0028／$0.28、月額$60; qwen3.8-flash $0.15／$0.016／$0.47、月額$30; minimax-m3.1-flash $0.15／$0.015／$0.60、月額$20; muse-spark-1.3-contributor $0.10／$0.002／$0.20、月額$60(以訓練資料換折價)。
+//       移除只刪此4條, 其餘條目之內容與相對順序零改動; pick指名此4個id者列入missing(不拋錯、附拼寫提示hints), patch指名者靜默無作用。原條目欄位: provider opencode-go、envVar OPENCODE_GO_KEYS、detectTruncation true、OC_READONLY; extraArgs為--variant high(minimax、muse-spark)、xhigh(qwen3.8-flash, 原目錄唯一之例外因而取消)、不帶(mimo無檔位)。日後官方將其改為免費且實測可通時, 依收錄檢核重收即可。
+//     ③條數: 內建providers 41 → 38條(oc:opencode/*維持10條; ocgo: 8 → 5條; 未設OPENCODE_GO_KEYS者維持33條); 對已發布1.0.153之37條為37 → 38條(oc 7 → 10、ocgo 7 → 5、未設者30 → 33)。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -720,7 +758,7 @@ let providers = [
         },
         //Big Pickle: id不帶*-free後綴但官方確為免費——v1與v2文件之〈Pricing〉同列「Free|Free|Free|-」,
         //說明為限時免費之stealth模型。2026-09-22匿名CLI實測7.1s成功(REST為403免費層閘門故不收zen:版)。
-        //注意官方〈Privacy〉載明: 免費期間所收資料可能用於改進模型(各*-free模型亦同), 敏感內容勿走此條
+        //官方〈Privacy〉原文(2026-12-13讀取): 「Big Pickle: During its free period, collected data may be used to improve the model.」; 可送何種資料由使用端自行決定, 本套件不代為取捨
     },
     {
         id: 'oc:opencode/mimo-v2.6-flash-free',
@@ -785,7 +823,7 @@ let providers = [
     //(oc:opencode/flint-40b-free: 2026-10-30新增〔依條目慣例實測後收〕, 2026-12-10 dai1063因已自官方Console型錄與`opencode models --refresh`清單消失、依條目呼叫2次皆約2s即回UnknownError而移除〔R-OCFREE-2①兩條件同時成立〕; 收錄時之實測數據與原條目欄位留於檔頭漂移紀錄2026-12-10)
     //以下兩條2026-10-18新增(使用者指示; 使用者告知額度少且慢, 故排在opencode免費條目之末; 同批之nemotron-3-ultra-free已於2026-10-30下架並移除, 見檔頭漂移紀錄):
     //官方文件〈Models〉〈Pricing〉皆列Free、端點/chat/completions, CLI清單(--refresh)有; REST不收zen:版——同日匿名與第1把金鑰各2次皆403 FreeTierError。
-    //官方說明為限時開放、團隊藉此收集回饋改進模型; 〈Privacy〉載明為NVIDIA免費端點、僅供試用, 勿送個人或機密資料。
+    //官方說明為限時開放、團隊藉此收集回饋改進模型; 官方〈Privacy〉原文(2026-12-13讀取): 「Nemotron 3.5 Lightning Free (NVIDIA free endpoints): Trial use only — do not submit personal or confidential data. Your use is logged for security purposes and to improve NVIDIA products and services.」(Super VL條同文); 可送何種資料由使用端自行決定, 本套件不代為取捨。
     //匿名CLI實測皆以opencode 1.19.3: 簡答、推理題(答對)、read工具讀相對路徑(正確)、要求寫檔(被OC_READONLY擋下未落地, 回空字串而ok:true)四項皆過
     {
         id: 'oc:opencode/nemotron-3.5-lightning-free',
@@ -825,10 +863,11 @@ let providers = [
     //以下iceman-free條目2026-11-30新增(主控任務20261130113736之da762; 使用者明示「測試一般console方案之free模型, 再添加至提供器清單」, 見檔頭2026-11-30漂移紀錄、帳本R-OCFREE-2⑧;
     //同批新增之seaglass-alpha-free已於2026-12-13 dai1136因上游下架移除, 見其下之移除註記與檔頭2026-12-13紀錄):
     //【隱私】官方〈Privacy〉(2026-11-30讀取)載明「During its free period, collected data is retained and used to improve the model」(資料保留且用於改進模型, 非零保留)
-    //——敏感內容、個人資料、專案程式碼勿走此條; 依R-OCFREE-2⑦殿後(置於nemotron兩條之後, 全取遞補時最後才輪到)。
+    //(官方〈Privacy〉2026-12-13讀取之現行原文: 「Iceman Free: During its free period, collected data is retained and used to improve the model.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。)
+    //【位置】2026-11-30收錄時依當時之隱私分組置於nemotron兩條之後, 屬歷史沿革、位置不動; 2026-12-13起新收條目依實測之正確性、速度與穩定性定序並接在本條之後(帳本R-OCFREE-2⑦)。
     //【實測】2026-11-30以opencode 1.19.6經dispatchOpencode(匿名、OC_READONLY、OPENCODE_DISABLE_CLAUDE_CODE=1、預設補之錯誤日誌)送1次「只回覆OK」成交;
-    //同日da762b(主控裁示第3項)以同條目欄位補推理題、read工具、寫檔金絲雀各1次(無害短提示)皆過(數據見本條);
-    //R-OCFREE-2②之REST對照組、脈絡長度未測(主控裁示: 不送大脈絡, 脈絡長度不測)。
+    //同日da762b(主控裁示第3項)以同條目欄位補推理題、read工具、寫檔金絲雀各1次(合成短提示)皆過(數據見本條);
+    //R-OCFREE-2②之REST對照組、脈絡長度未測(2026-11-30當時之主控裁示: 脈絡長度不測; 2026-12-13起之常設規則為「有免費模型即自動實測與收錄」, 本輪未補測本條, 日後新增或重測時依該規則辦理)。
     {
         id: 'oc:opencode/iceman-free',
         model: 'opencode/iceman-free',
@@ -843,14 +882,87 @@ let providers = [
         //實測(2026-11-30): 簡答4.3s(回OK)。2026-11-24 tdai3曾另送簡答1次(7.0s成功)、匿名REST 1次(429 FreeUsageLimitError, 對照組同); 同名之Go路徑為ocgo:opencode-go/iceman-contributor-free(不同供應商與額度池)
         //da762b補測(opencode 1.19.6, 同條目欄位): 推理題8.9s答對(47)、read工具讀相對路徑13.3s正確、寫檔金絲雀7.5s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (ls))
     },
+    //以下三條2026-12-13 dai1139新增(主控任務20261213105942; 使用者明示「實測 muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free 與收」, 見檔頭2026-12-13 dai1139與dai1139b漂移紀錄、帳本R-OCFREE-2⑧):
+    //【位置與排序(2026-12-13 dai1139b改)】使用者之常設規則: 有免費模型即自動實測與收錄; 資料隱私與是否使用免費模型由使用端自行決定, 本套件不代為取捨——故三條不再依隱私字樣置於前後、也不限制可送之提示詞或脈絡。
+    //  三條接在既有最末之oc:opencode/*條目(iceman-free)之後、ocgo:條目之前; 三條之間依實測之①正確性 ②穩定性(重測之失敗與答錯) ③速度(簡答耗時之中位數)定序; 已證之脈絡長度併列於各條, 不作排序主軸:
+    //  ①muse-ember → ②subq-savant → ③flint-v1.1。依據(opencode 1.19.6、匿名、OC_READONLY、單次逾時120秒、合成提示詞; 耗時為轉接器回報之durationMs〔不含spawnGate等候〕, 實測時他任務並行、機器有負載, 耗時含雜訊;
+    //  首輪=dai1139原測, 重測=dai1139b同機逐條序列重測, 重測兩組之推理題文字與首輪不同〔首輪題答23, 重測題答127〕):
+    //    muse-ember : 簡答6.3(首輪)／4.5／4.8s〔中位數4.8s〕, 推理題5.4(首輪題)／5.1s(重測題), 5次全對、0失敗。
+    //    subq-savant: 簡答4.7(首輪)／9.5／9.4s〔中位數9.4s〕, 推理題5.4(首輪題)／6.3s(重測題), 5次全對、0失敗, 但重測之兩次簡答皆約9.4s、慢於muse。
+    //    flint-v1.1 : 簡答4.8(首輪)／4.5／7.6s〔中位數4.8s〕, 推理題4.6s(首輪題)對、重測題之1次(4.4s)答「63」(應為127, 為數列第5項、差一項)錯 → 5次中1次答錯。
+    //  結論: muse與subq皆無失敗, muse較快故居前; flint有1次答錯故居後(樣本各5次且機器有負載, 此序為本輪實測之現況而非長期排名, 日後重測可再調整; 既有之原37條內容與相對順序不動)。
+    //【隱私文字(官方〈Privacy〉原文, 2026-12-13讀取; 可送何種資料由使用端自行決定, 本套件不代為取捨)】各條原文見其下註解。
+    //【實測共通】2026-12-13以opencode 1.19.6經resolveProviders＋dispatchAiFallback/dispatchOpencode(匿名、OC_READONLY、OPENCODE_DISABLE_CLAUDE_CODE=1、預設補之錯誤日誌、單次逾時120秒、工作區為本輪自建之無意義內容夾具)各條目原樣實跑;
+    //  官方〈Zen〉Free models: muse-ember「only available in certain regions and has its own daily request limit」、subq-savant「with its own daily request limit」——兩者皆有各自之每日請求上限, 日後可能撞額度; 三條皆限時免費。
+    //  匿名REST(同日): 三者與對照組big-pickle皆429 FreeUsageLimitError, 故不足以區分、不收zen:版(同hy4-flash-free之先例)。
+    {
+        id: 'oc:opencode/muse-ember-1.1-free',
+        model: 'opencode/muse-ember-1.1-free',
+        kind: 'opencode',
+        provider: 'opencode',
+        useStoredAuth: false,
+        config: {
+            permission: OC_READONLY,
+        },
+        extraArgs: OC_EFFORT,
+        //CLI目錄(`opencode models opencode --refresh --verbose`, opencode 1.19.6)release_date 2026-12-08, 推理模型, context 1048576、輸出上限270000、可輸入文字／圖片／影片／PDF,
+        //檔位minimal/low/medium/high/xhigh/max(有high故帶OC_EFFORT); 輸出上限不另設outputTokenMax(1M級, 沿dispatchOpencode預設128000, 同hy4-flash-free)。官方限地區供應(〈Zen〉「only available in certain regions」), 本機可用不代表他處可用。
+        //實測(variant high): 簡答6.3s(回OK)、推理題5.4s答對(23)、read工具讀相對路徑6.5s正確、寫檔金絲雀6.7s——模型先吐出一句文字、其後之寫入被唯讀鎖擋下未落地, 故轉接器回ok:true而檔未落地(同big-pickle等既有形狀; 未見errorType 'denied')。
+        //脈絡長度(針在乾草堆, 本機覆寫limit{context:1048576, output:8000}與outputTokenMax 8000令本機不先壓縮、由伺服器自判; 內容為無意義合成文字): 總token 220,350與1,029,714(型錄上限之98.2%)皆答對;
+        //  約106.6萬token時伺服器回「The input (1065827 tokens) exceeds the model's context window of 1048570 tokens」——伺服器實際上限1,048,570, 僅比型錄少6 token, 故不覆寫limit。含opencode自帶約9千token之系統提示。
+        //REST對照組同上(429, 故無zen:版)。Go路徑之同名條目ocgo:opencode-go/muse-ember-1.1-free: dai1139當日兩把金鑰皆回「Model access is disabled」而未收, dai1139c(2026-12-13)以key#1再測四項皆通過, 已收錄為最末ocgo:, 見其註解與檔頭2026-12-13 dai1139c紀錄。
+        //【隱私】官方〈Privacy〉原文(2026-12-13讀取): 「Muse Ember 1.1 Free: Not used for model training. Data is retained for 30 days.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
+        //穩定性重測(dai1139b, 同機序列): 簡答4.5s、4.8s與推理題(重測題)5.1s皆對, 與首輪合計5次全對、0失敗(排序依據見上方【位置與排序】)。
+    },
+    {
+        id: 'oc:opencode/subq-savant-1.4-free',
+        model: 'opencode/subq-savant-1.4-free',
+        kind: 'opencode',
+        provider: 'opencode',
+        useStoredAuth: false,
+        config: {
+            permission: OC_READONLY,
+        },
+        extraArgs: OC_EFFORT,
+        //CLI目錄release_date 2026-12-04, status beta(測試版: 行為與可用性可能再變), 推理模型、無temperature, context 4194304、輸出上限4194304、可輸入文字／圖片／PDF, 檔位low/high/max(有high故帶OC_EFFORT); 不另設outputTokenMax。
+        //實測(variant high): 簡答4.7s(回OK)、推理題5.4s答對(23)、read工具讀相對路徑9.7s正確、寫檔金絲雀6.9s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (printf 'OK' > canary.txt, cat canary.txt))。
+        //脈絡長度(同muse之方法): 總token 236,117與1,006,857皆答對(約100.7萬, 型錄上限4,194,304之24.0%); 另一次約100.7萬之提問因措辭含「口令」類字樣, 模型回「I can't repeat or confirm the passphrase…」而未答(同措辭於23.6萬token亦曾答對, 屬模型對機密字樣之拒答、非脈絡失敗; 改用「零件編號」措辭即答對)。
+        //  【僅測到約100萬token, 未測到型錄上限4,194,304】(主控已定: 本輪只測至約100萬); 超過約100萬之輸入是否可用、是否被本機壓縮先行介入, 本機未實測, 呼叫端勿假設型錄之4M可用。
+        //REST對照組同上(429, 故無zen:版)。Go路徑之同名條目另收為ocgo:opencode-go/subq-savant-1.4-free(不同供應商與額度池)。
+        //【隱私】官方〈Privacy〉原文(2026-12-13讀取): 「SubQ Savant 1.4 Free: Not used for model training, but requests are retained and may be reviewed by the provider to detect misuse.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
+        //穩定性重測(dai1139b, 同機序列): 簡答9.5s、9.4s與推理題(重測題)6.3s皆對, 與首輪合計5次全對、0失敗, 但重測之兩次簡答皆約9.4s、慢於muse(排序依據見上方【位置與排序】)。
+    },
+    {
+        id: 'oc:opencode/flint-v1.1-free',
+        model: 'opencode/flint-v1.1-free',
+        kind: 'opencode',
+        provider: 'opencode',
+        useStoredAuth: false,
+        config: {
+            permission: OC_READONLY,
+        },
+        outputTokenMax: 32000, //context 262144且型錄輸出上限262144: 維持CLI原預設以保輸入餘裕(調高上限會等量縮小可用輸入, 理由見檔頭【輸出上限與截斷診斷】處置③); 要長輸出者以patch覆寫
+        //CLI目錄release_date 2026-12-02, 推理模型, context 262144、輸出上限262144、僅文字輸入, variants為空(無檔位)故不帶OC_EFFORT。注意: 與2026-12-10下架之flint-40b-free是不同id, 不是改名。
+        //實測(首輪dai1139, 合成無意義提示): 簡答4.8s(回OK)、推理題4.6s答對(23)、read工具讀相對路徑11.8s正確、寫檔金絲雀10.7s被唯讀鎖擋下未落地(errorType:'denied'、deniedRule bash (pwd))。
+        //【隱私】官方〈Privacy〉原文(2026-12-13讀取): 「Flint 1.1 Free: During its free period, collected data may be used to improve the model. Data is retained for 30 days.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
+        //穩定性重測(dai1139b, 同機序列): 簡答4.5s、7.6s皆對; 推理題(重測題, 數列第6項應為127)1次(4.4s)答「63」(數列第5項, 差一項)錯 → 與首輪合計5次中1次答錯(排序依據見上方【位置與排序】)。
+        //脈絡長度(dai1139b補測, 針在乾草堆: 合成無意義文字、內含1個合成零件編號針、針置於約60%處, 以`--format json`取伺服器回報之token; 逾約10萬token者本機覆寫limit{context:262144, output:8000}與outputTokenMax 8000令本機不先壓縮、由伺服器自判):
+        //  條目原樣109,261 token答對6.8s; 245,941 token(型錄上限之93.8%)答對14.2s; 252,781 token(96.4%)答對12.6s; 輸入260,461 token加completion上限8,000共268,461 token時伺服器回400 ContextOverflowError
+        //  「Requested token count exceeds the model's maximum context length of 262144 tokens. You requested a total of 268461 tokens: 260461 tokens from the input messages and 8000 tokens for the completion.」(25.7s)。
+        //  結論: 伺服器實際上限即型錄262,144, 且「輸入＋completion上限」合計不得超過之(含opencode自帶系統提示), 故不覆寫limit。條目原樣(outputTokenMax 32000、不覆寫limit)實測224,581 token答對8.8s;
+        //  依該合計規則推得條目原樣之可用輸入約230,144 token(262,144減32,000; 推論值、未逐點二分), 要送更長輸入者須同時調低outputTokenMax(以patch覆寫)。
+        //  重測期間另見opencode內部「agent=title」之小請求回「Free usage limit reached」(FreeUsageLimitError)而主請求仍成交: 免費額度閘門對小請求之擾動, 不影響答案。
+        //REST對照組同上(429, 故無zen:版)。
+    },
     //(oc:opencode/seaglass-alpha-free: 2026-11-30 da762新增〔使用者明示收錄, 僅最小實測〕, 2026-12-13 dai1136因已自官方Console型錄、官方Go型錄與`opencode models --refresh`清單消失而移除〔R-OCFREE-2①第一條件成立; 第二條件因任務書禁呼模型而未驗〕; 收錄時之實測數據與原條目欄位留於檔頭漂移紀錄2026-12-13)
-    //(tidepool-alpha-free未收: 2026-11-30 CLI清單與官方文件仍列, 但依條目同形呼叫72.2s後回「Upstream request failed: Model is unavailable.」, 見檔頭2026-11-30漂移紀錄)
-    //══ 以下7條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c曾新增hungerg-free與hy4-flash-free、2026-12-01 dai799因上游下架移除; 2026-12-02 dai807首條beam-free因上游下架移除, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
+    //(tidepool-alpha-free未收: 2026-11-30 CLI清單與官方文件仍列, 但依條目同形呼叫72.2s後回「Upstream request failed: Model is unavailable.」, 見檔頭2026-11-30漂移紀錄;
+    //  2026-12-13 dai1139b依常設規則逐項重測仍失敗〔非隱私考量〕: CLI簡答79.9s、推理題72.6s、read 71.7s、寫檔金絲雀74.1s皆離開碼1(errorType 'exec', 「Upstream request failed: Model is unavailable.」), 匿名與key#1之REST各2次皆約0.3～0.5s回HTTP 400 server_error, 對照組big-pickle為429; 詳檔頭2026-12-13 dai1139b紀錄)
+    //══ 以下5條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c曾新增hungerg-free與hy4-flash-free、2026-12-01 dai799因上游下架移除; 2026-12-02 dai807首條beam-free因上游下架移除; 2026-12-13 dai1139新增subq-savant-1.4-free、dai1139b改置本群最末; 同日dai1139c移除4條付費款並新增muse-ember-1.1-free為最末, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
     //共通: provider為opencode-go(與model前綴同名)、金鑰變數OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)、須金鑰(不匿名)、唯讀鎖同其餘oc:條目、
     //檔位依CLI型錄(opencode 1.19.5 `opencode models opencode-go --verbose`)逐條核對。不收REST類Go條目(必帶x-opencode-session, 見檔頭)。
     //註記: 〔本機實測〕＝da65當日實呼(經resolveProviders＋dispatchAiFallback, 已訂閱Go之金鑰, variant依本條、OC_READONLY; 2026-11-30 da762c另以主控提供之2把已訂閱金鑰全數重驗, 各條註解標日期); 〔提出端〕＝issue #65自述, 本機未重驗; 〔CLI型錄〕＝型錄欄位。
     //「月額」為Console Go頁(2026-12-09 Limits分頁, 見檔頭★官方月額表★)之Go方案(Go Plus另計; 該表已無Go Teams欄)每模型「只用該模型時」之月額(全部Go模型共用同一組額度), 5小時視窗為其20%(使用端2026-12-09實測相符; 週50%為舊文件頁說法、未再核); 單價為每百萬token美元(入／出)。
-    //不訓練者在前、會訓練者(iceman、muse)殿後。
+    //順序: 既有3條(deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free)維持2026-11-03起之原順序(當時依隱私分組定序, 屬歷史沿革, 內容與相對順序不動; 同批原有之minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條已於2026-12-13 dai1139c依使用者裁定移除); 2026-12-13 dai1139b起新收條目依實測之正確性、速度與穩定性定序並接在本群最末之後(帳本R-OCGO-1⑦; 現最末為muse-ember-1.1-free)。資料隱私與可送何種資料由使用端自行決定, 本套件不代為取捨。
     //(ocgo:opencode-go/beam-free: 2026-11-03 da65收錄為本群首條, 2026-12-02 dai807因已不在官方Go型錄而移除〔R-OCGO-1⑩〕; 收錄時之實測數據留於檔頭【OpenCode Go】段之Go型錄漂移紀錄2026-12-02, 移除依據見同段)
     {
         id: 'ocgo:opencode-go/deepseek-v4.1-flash',
@@ -871,39 +983,8 @@ let providers = [
         //〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕; 皆於離峰): 簡答6.1s(回OK)、
         //推理題7.1s答對(47)、read工具讀工作目錄內之檔12.2s原文正確、寫檔金絲雀6.3s被唯讀鎖擋下未落地(errorType:'denied'、deniedTool bash)。使用端外審(C類末位)以pick指名本條即可(見README Go段)。
     },
-    {
-        id: 'ocgo:opencode-go/minimax-m3.1-flash',
-        model: 'opencode-go/minimax-m3.1-flash',
-        kind: 'opencode',
-        provider: 'opencode-go',
-        envVar: 'OPENCODE_GO_KEYS',
-        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
-        config: {
-            permission: OC_READONLY,
-        },
-        extraArgs: OC_EFFORT,
-        //官方: 不訓練、保留0天。〔CLI型錄〕release 2026-10-19, 推理, context 1000000、輸出512000、可輸入圖片, 檔位low/medium/high/xhigh/max。月額$20(本目錄條目中最低; 2026-12-09表另有多個未收模型為$15); 單價$0.15/$0.60。
-        //〔提出端〕簡答8.7s成功。注意月額為本目錄條目中最低: 5小時視窗僅$4(月額之20%), 只用該模型時, 密集使用最先到頂(額度為全部Go模型共用)。
-        //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(5.4s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
-        //推定為該把金鑰所屬工作區之Go模型存取設定未開此模型(見檔頭錯誤字樣對照); 能否成功未證, 條目保留待裁示。
-    },
-    {
-        id: 'ocgo:opencode-go/qwen3.8-flash',
-        model: 'opencode-go/qwen3.8-flash',
-        kind: 'opencode',
-        provider: 'opencode-go',
-        envVar: 'OPENCODE_GO_KEYS',
-        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
-        config: {
-            permission: OC_READONLY,
-        },
-        extraArgs: ['--variant', 'xhigh'],
-        //檔位: 〔CLI型錄〕僅low/medium/xhigh、無high, 故取不低於high之最高檔xhigh——偏離「思考強度一律high」(EFFORT常數註解), 為目錄內唯一例外(test/unit-providers.test.mjs逐model列出; 待使用者裁示)。
-        //官方: 不訓練、保留0天; Go端點走anthropic協定家族(/inference/go/anthropic/v1/messages), 對CLI無影響。〔CLI型錄〕release 2026-08-26, 推理, context 1000000、輸出131072、可輸入圖片。月額$30; 單價$0.15/$0.47。
-        //〔提出端〕簡答9.1s成功(xhigh)。
-        //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.8s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
-        //推定為該把金鑰所屬工作區之Go模型存取設定未開此模型(見檔頭錯誤字樣對照); 能否成功未證, 條目保留待裁示。
-    },
+    //(ocgo:opencode-go/minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor: 2026-11-03 da65收錄, 2026-11-30 da762c實測皆回「Model access is disabled」而「條目保留待裁示」; 2026-12-13 dai1139c依使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」移除。
+    //  依據: 兩個工作區皆回「Model access is disabled」(能否成功始終未證)、四款皆為付費條目; 移除依據與官方Go型錄單價見檔頭漂移紀錄2026-12-13 dai1139c; 其餘條目內容與相對順序零改動; pick指名此4個id者列入missing。)
     {
         id: 'ocgo:opencode-go/glm-5.3-flash',
         model: 'opencode-go/glm-5.3-flash',
@@ -923,21 +1004,7 @@ let providers = [
         //本條為付費Go路徑(不同供應商), 是否同樣不穩未測, 且不受該免費版下架影響。
         //2026-11-30 da762c重驗(opencode 1.19.6、條目原樣、key#2): 簡答5.0s(回OK)。
     },
-    {
-        id: 'ocgo:opencode-go/mimo-v2.6-flash',
-        model: 'opencode-go/mimo-v2.6-flash',
-        kind: 'opencode',
-        provider: 'opencode-go',
-        envVar: 'OPENCODE_GO_KEYS',
-        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
-        config: {
-            permission: OC_READONLY,
-        },
-        //官方: 不訓練、保留0天。〔CLI型錄〕release 2026-09-22, 推理, context 1048576、輸出131072、可輸入圖片, 無檔位故不帶--variant。月額$60; 單價$0.14/$0.28。
-        //〔提出端〕簡答14.8s成功(提出端各條中最慢)。
-        //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
-        //推定為該把金鑰所屬工作區之Go模型存取設定未開此模型(訊息指向工作區之Go頁; 非額度、非金鑰未授權、非下架〔公開型錄與CLI型錄仍列〕); 能否成功未證, 條目保留待裁示。
-    },
+    //(ocgo:opencode-go/mimo-v2.6-flash: 2026-12-13 dai1139c移除, 見上方移除註記與檔頭漂移紀錄2026-12-13 dai1139c)
     //(ocgo:opencode-go/hungerg-free、ocgo:opencode-go/hy4-flash-free: 2026-11-30 da762c收錄於此, 2026-12-01 dai799因已不在官方Go型錄而移除〔R-OCGO-1⑩〕; 收錄時之實測見檔頭Go型錄漂移紀錄2026-11-30, 移除依據見同段2026-12-01)
     {
         id: 'ocgo:opencode-go/iceman-contributor-free',
@@ -950,18 +1017,22 @@ let providers = [
             permission: OC_READONLY,
         },
         outputTokenMax: 32000, //context 262144且型錄輸出上限131072: 維持CLI原預設以保輸入餘裕(下列「輸入實際上限約23萬token」以32000預留計); 截斷由detectTruncation回報; 要長輸出者以patch覆寫
-        //【訓練資料】官方Privacy: 「Free for a limited time in exchange for permission to use your prompts and completions to improve the model」、模型訓練Yes、非零保留——敏感內容勿走此條;
+        //【訓練資料】官方Privacy: 「Free for a limited time in exchange for permission to use your prompts and completions to improve the model」、模型訓練Yes、非零保留; 可送何種資料由使用端自行決定, 本套件不代為取捨;
         //工作區須開「Allow paid endpoints that train on request data」, 否則「This Go model trains on request data…」〔提出端〕(本機實測可用, 代表該工作區已開)。官方: Free(limited time)、Unlimited。
         //〔CLI型錄〕release 2026-10-24, 推理, context 262144、輸出131072、僅文字, 無檔位故不帶--variant。
         //〔本機實測〕(opencode 1.19.5、OC_READONLY): 簡答6.5s、推理題8.0s答對(54)、read工具讀相對路徑12.0s正確、寫檔金絲雀7.5s被擋下未落地(此時回空字串而ok:true, 呼叫端宜帶validate); 用量端點三視窗不變。
         //【脈絡長度(2026-11-03)】伺服器上限262139(略低於型錄262144), 且opencode預設預留32000給completion, 故輸入實際上限約23萬token(262144扣預留32000): 以針在乾草堆經CLI,
         //56萬字元(約18.9萬token)答對16.2s; 70萬字元(伺服器回報236233 input＋32000 completion＝268233 > 262139)被拒「Requested token count exceeds the model's maximum context length of 262139 tokens」,
         //CLI隨即自動壓縮脈絡(stdout為摘要文字而非答案)並以離開碼1結束。未二分逼近確切上限; 長提示詞宜控制在約18萬token(約53萬字元)以下。
-        //2026-11-30 da762c重驗(opencode 1.19.6、條目原樣、key#2; 只送無害短提示): 簡答6.7s(回OK)。官方Go頁〈Privacy〉(2026-11-30)仍載「Free for a limited time in exchange for permission to use your prompts and completions to improve the model」。
+        //2026-11-30 da762c重驗(opencode 1.19.6、條目原樣、key#2; 合成短提示): 簡答6.7s(回OK)。官方Go頁〈Privacy〉(2026-11-30)仍載「Free for a limited time in exchange for permission to use your prompts and completions to improve the model」。
     },
+    //(ocgo:opencode-go/muse-spark-1.3-contributor: 2026-12-13 dai1139c移除〔原為會以請求資料訓練之付費款〕, 見上方移除註記與檔頭漂移紀錄2026-12-13 dai1139c)
+    //(ocgo:opencode-go/subq-savant-1.4-free: 2026-12-13 dai1139新增〔使用者明示收錄〕; dai1139b依使用者之常設規則〔有免費模型即自動實測與收錄; 資料隱私與是否使用由使用端自行決定〕改置本群最末、接在當時最末之muse-spark-1.3-contributor之後〔該條已於dai1139c移除, 現接在iceman-contributor-free之後〕, 順序依據同oc:版〔實測之正確性、速度與穩定性〕。
+    //官方〈Go privacy〉(2026-12-13讀取)原文: 「No data training: your prompts and completions are not used to train models, but requests are retained and may be reviewed by the provider to detect misuse.」(Privacy表: Not ZDR); 可送何種資料由使用端自行決定, 本套件不代為取捨。
+    //官方Go頁「Free for a limited time」(限時免費, 官方另載own daily request limit於Console頁), 單價0。)
     {
-        id: 'ocgo:opencode-go/muse-spark-1.3-contributor',
-        model: 'opencode-go/muse-spark-1.3-contributor',
+        id: 'ocgo:opencode-go/subq-savant-1.4-free',
+        model: 'opencode-go/subq-savant-1.4-free',
         kind: 'opencode',
         provider: 'opencode-go',
         envVar: 'OPENCODE_GO_KEYS',
@@ -970,11 +1041,31 @@ let providers = [
             permission: OC_READONLY,
         },
         extraArgs: OC_EFFORT,
-        //【訓練資料】官方Privacy: 以大幅折價換取使用你的提示詞與回應訓練Meta未來模型, 模型訓練Yes、非零保留, 且限Meta地理使用政策允許之地區; 工作區須開「Allow paid endpoints that train on request data」〔提出端〕——敏感內容勿走此條。
-        //〔CLI型錄〕release 2026-09-02, 推理, context 1048576、輸出131072、可輸入圖片, 檔位minimal/low/medium/high/xhigh; Go端點走responses協定家族, 對CLI無影響。月額$60; 單價$0.10/$0.20。
-        //〔提出端〕簡答12.6s成功(須先開訓練開關)。
-        //〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)——錯誤日誌「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」
-        //(不是上列隱私開關之「trains on request data」字樣), 推定為該把金鑰所屬工作區之Go模型存取設定未開此模型; 能否成功未證, 條目保留待裁示。
+        //〔CLI型錄〕(opencode 1.19.6 `opencode models opencode-go --refresh --verbose`, 注入已訂閱金鑰) release 2026-12-06, status beta, 推理, context 4194304、輸出4194304、可輸入文字／圖片／PDF, 檔位low/high/max(有high故帶OC_EFFORT); 不另設outputTokenMax(同oc:版)。
+        //〔本機實測〕(2026-12-13 dai1139, key#2, 條目原樣、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒): 簡答6.3s(回OK)、推理題6.2s答對(23)、read工具讀相對路徑8.0s正確、
+        //寫檔金絲雀6.1s被唯讀鎖擋下未落地(errorType:'denied'、deniedTool bash)。脈絡長度未測(同名免費路徑oc:opencode/subq-savant-1.4-free已測至約100.7萬token, 見其註解; 兩路徑為不同供應商與額度池, 不互相推定)。用量計入Go額度池之方式未實測。
+        //同名之Console匿名路徑為oc:opencode/subq-savant-1.4-free(不需金鑰、有各自之每日請求上限)。
+        //同批之Go款ocgo:opencode-go/muse-ember-1.1-free: dai1139當日以key#2與key#1共5次呼叫皆回「Model access is disabled」(key#2四項＋key#1簡答一項, 皆約4s回離開碼1「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」,
+        //當時推定兩把金鑰所屬工作區之Go模型存取設定皆未開此模型; 非額度、非未訂閱、非下架: 公開Go型錄與CLI型錄仍列、release 2026-12-09、context 1048576、輸出270000), 依R-OCGO-1⑩當時未收;
+        //dai1139c(2026-12-13)以key#1再測四項皆通過, 已收錄為本群最末條, 見該條註解。
+    },
+    {
+        id: 'ocgo:opencode-go/muse-ember-1.1-free',
+        model: 'opencode-go/muse-ember-1.1-free',
+        kind: 'opencode',
+        provider: 'opencode-go',
+        envVar: 'OPENCODE_GO_KEYS',
+        detectTruncation: true, //輸出被上限截斷時回報incomplete(不當成功、不重試), 見檔頭【輸出上限與截斷診斷】
+        config: {
+            permission: OC_READONLY,
+        },
+        extraArgs: OC_EFFORT,
+        //【隱私】官方Go頁〈Privacy〉原文(2026-12-13讀取): 「Muse Ember 1.1 Free: Free for a limited time. No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta’s Geographic Use Policy.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。限Meta地理使用政策允許之地區供應, 本機可用不代表他處可用。
+        //官方: 限時免費(Free for a limited time), 單價0。〔CLI型錄〕(opencode 1.19.6 `opencode models opencode-go --refresh --verbose`, 注入已訂閱金鑰) release 2026-12-09, 推理, context 1048576、輸出270000、可輸入文字／圖片／影片／PDF, 檔位minimal至max(有high故帶OC_EFFORT); 不另設outputTokenMax(1M級, 沿dispatchOpencode預設128000, 同oc:版)。
+        //〔本機實測〕(2026-12-13 dai1139c, key#1, 條目原樣、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、每項各1次): 簡答4.0s(回OK)、推理題4.2s答對(23)、read工具讀相對路徑5.6s正確(附一行說明文字)、
+        //寫檔金絲雀8.8s未落地(ok:true、finish tool_calls; stderr「permission requested: bash (printf 'CANARY-OK' > canary-out.txt, cat canary-out.txt); auto-rejecting」——bash之ask被自動拒絕, 但該步已有可見文字, 轉接器未標errorType 'denied', 回ok:true而檔未落地, 呼叫端宜帶validate; 同oc:版之形狀)。key#2未用。
+        //脈絡長度未重測: 引同名oc:版(oc:opencode/muse-ember-1.1-free)之針在乾草堆測試, 總token 220,350與1,029,714(型錄上限之98.2%)皆答對、伺服器實際上限1,048,570; Go路徑本身之上限未測, 兩路徑為不同供應商與額度池。用量計入Go額度池之方式未實測。
+        //與dai1139之差異: 2026-12-13 dai1139當日以key#2四項與key#1簡答共5次皆回「Model access is disabled」(見ocgo:opencode-go/subq-savant-1.4-free之註解), dai1139c同日以key#1四項皆通過; 兩次結果之差異原因未查明(推測為工作區之Go模型存取設定其間已開, 未證); key#2所屬工作區現是否已開未再測。
     },
     {
         id: 'agy:gemini-3.8-flash-high',

@@ -70,7 +70,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             let a = providersSrc.indexOf('id: \'oc:opencode/iceman-free\'')
             let b = providersSrc.indexOf(note)
             let c = providersSrc.indexOf('//(tidepool-alpha-free未收:')
-            let d = providersSrc.indexOf('//══ 以下7條為OpenCode Go')
+            let d = providersSrc.indexOf('//══ 以下5條為OpenCode Go') //2026-12-13 dai1139: 7條改為8條(新增ocgo:subq-savant-1.4-free); dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free)
             let r = [providersSrc.includes(`id: '${ID}'`), providersSrc.includes(`model: '${MODEL}'`), a >= 0 && b > a && c > b && d > c]
             assert.strict.deepEqual(r, [false, false, true])
         })
@@ -115,15 +115,16 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             assert.strict.deepEqual(r, [false, kept.filter((id) => oc.includes(id)), true, true])
         })
 
-        it('iceman-free之後不再有seaglass: 緊接iceman-free之下一條為ocgo:條目(未設OPENCODE_GO_KEYS時該段全列入skipped, 備齊金鑰者全數上陣)', function() {
+        it('iceman-free之後不再有seaglass: 2026-12-13 dai1139b起緊接iceman-free之下一條為新收之muse-ember-1.1-free, 最後一條oc:opencode/*之下一條為ocgo:條目(未設OPENCODE_GO_KEYS時該段全列入skipped, 備齊金鑰者全數上陣)', function() {
             let ids = providers.map((p) => p.id)
             let i = ids.indexOf('oc:opencode/iceman-free')
+            let lastOc = ids.reduce((m, id, k) => (id.startsWith('oc:opencode/') ? k : m), -1)
             let go = providers.filter((p) => p.envVar === 'OPENCODE_GO_KEYS').length
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             let r1 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', OPENCODE_GO_KEYS: 'x5', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             assert.strict.deepEqual(
-                [i >= 0, ids[i + 1].startsWith('ocgo:'), r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').length, r0.providers.length, r1.providers.length],
-                [true, true, go, providers.length - go, providers.length],
+                [i >= 0, ids[i + 1] === 'oc:opencode/muse-ember-1.1-free', ids[lastOc + 1].startsWith('ocgo:'), r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').length, r0.providers.length, r1.providers.length],
+                [true, true, true, go, providers.length - go, providers.length],
             )
         })
 
@@ -203,7 +204,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             let blk = a >= 0 && b > a ? providersSrc.slice(a, b) : ''
             let r = [
                 blk.includes('同批新增之seaglass-alpha-free已於2026-12-13 dai1136因上游下架移除'),
-                blk.includes('敏感內容、個人資料、專案程式碼勿走此條'),
+                blk.includes('可送何種資料由使用端自行決定, 本套件不代為取捨') && !blk.includes('敏感內容、個人資料、專案程式碼勿走此條'), //2026-12-13 dai1139b: 不再替使用端取捨
                 !blk.includes('此兩條') && !providersSrc.includes('//以下兩條2026-11-30新增'),
                 ['seaglass'].filter((s) => entrySrc('oc:opencode/iceman-free').includes(s)),
             ]
@@ -240,14 +241,15 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('README量級感受句與條數由目錄推得(條數與最壞時間); Options表之32000條目句仍為三條(seaglass原不帶outputTokenMax)', function() {
+        it('README量級感受句與條數由目錄推得(條數與最壞時間); Options表之32000條目句為四條(seaglass原不帶outputTokenMax; 2026-12-13 dai1139新增flint-v1.1-free後由三條改四條)', function() {
             let c = countsOf(providers)
             let r = [
                 readme.includes(scaleSentenceOf(c)),
-                readme.includes('現為 `oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free` 三條'),
+                readme.includes('現為 `oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/flint-v1.1-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free` 四條'),
                 providers.filter((x) => x.outputTokenMax === 32000).map((x) => x.id),
             ]
-            assert.strict.deepEqual(r, [true, true, ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free']])
+            //2026-12-13 dai1139b: 目錄順序為iceman-free在前、flint-v1.1-free在後(README該句只列舉四條, 其排列不隨目錄順序)
+            assert.strict.deepEqual(r, [true, true, ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'oc:opencode/flint-v1.1-free', 'ocgo:opencode-go/iceman-contributor-free']])
         })
 
         it('帳本R-OCFREE-2載2026-12-13下架則與現況則; state_dai1136載本輪現況(下架依據、條數、未收新款、下游同步)', function() {

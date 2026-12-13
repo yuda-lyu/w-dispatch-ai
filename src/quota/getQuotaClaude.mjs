@@ -43,6 +43,15 @@ import readOwnOpt from '../readOwnOpt.mjs'
 //   後者多出weekly_scoped(帶模型別, 實測Fable 25%), 是實際會先觸頂的窗口; 故優先limits[],
 //   缺漏才回退頂層。limits[]實測欄位: kind/group/percent/severity/resets_at/scope{model{display_name},surface}/is_active。
 //
+// 【百分比之精度與「到100」之意義(2026-12-13本機唯讀實查; 排程第1144項(a); 帳本R-QUOTAPREC-1)】
+//   端點之整數百分比為「無條件進位」: 同一回應limits[]之percent為74而percent_precise為73.4, 頂層舊欄位亦然(seven_day.utilization 74、utilization_precise 73.4)。
+//   故usedPercent取精確值(limits[]之percent_precise、頂層之utilization_precise; 小數一位), 僅限有限之number——字串('73.4')、NaN、Infinity、null、缺漏皆不採、退回整數欄位(修前之行為),
+//   精確值為0即取0(不因falsy退回整數)。整數欄位仍屬進位值: 回退時usedPercent可能高估至多1個百分點。
+//   **百分比到100不等於伺服器已拒絕**: 確知額度用盡之訊號是推論回應之標頭anthropic-ratelimit-unified-status: rejected
+//   (Claude Code以stream-json之rate_limit_event.rate_limit_info.status輸出), 本函數只讀額度端點、讀不到該訊號; 用100%當「已用盡」之門檻者須自行承擔誤擋(或誤放)。
+//   窗口另帶lockedReason(僅頂層舊欄位有locked_reason, 非字串或未給取空字串; limits[]端點無此欄, 恆為空字串)與頂層舊欄位之severity(該欄為字串即用, 否則由usedPercent推導);
+//   lockedReason為Claude窗口獨有之欄位, 不進共用之toQuotaWindow(Codex、agy之窗口形狀不變)。
+//
 // 【已知限制】macOS之Claude Code將憑證存於Keychain, 本函數於該平台會回notfound(未實測故不臆造);
 //   該平台亦無替代來源(setup-token不能查額度, 見上方實測)。
 
@@ -79,10 +88,27 @@ let ENV_NON_SUBSCRIPTION = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLA
 
 
 /**
+ * 取窗口之已用百分比: 精確值為有限之number才採(例73.4), 否則退回整數欄位(端點之整數為無條件進位, 見檔頭)
+ *
+ * @param {Object} o 輸入窗口原始物件(limits[]之單筆或頂層舊欄位之窗口)
+ * @param {String} keyPrecise 輸入精確欄位鍵(percent_precise、utilization_precise)
+ * @param {String} keyInt 輸入整數欄位鍵(percent、utilization)
+ * @returns {*} 回傳精確值(有限number)或整數欄位之原值(缺漏為null; 其有效性由toQuotaWindow判定)
+ */
+function pickUsedPercent(o, keyPrecise, keyInt) {
+    let p = get(o, keyPrecise, null)
+    if (typeof p === 'number' && Number.isFinite(p)) {
+        return p
+    }
+    return get(o, keyInt, null)
+}
+
+
+/**
  * 將limits[]之單筆正規化為統一窗口物件
  *
  * @param {Object} it 輸入limits[]之單筆物件
- * @returns {Object} 回傳統一窗口物件
+ * @returns {Object} 回傳統一窗口物件(另帶lockedReason, 端點無此欄故恆為空字串)
  */
 function fromLimitItem(it) {
 
@@ -109,16 +135,19 @@ function fromLimitItem(it) {
     }
     let scope = parts.join('/')
 
-    return toQuotaWindow({
-        key: get(it, 'kind', ''),
-        label: toQuotaScopedLabel(windowSeconds, scope),
-        windowSeconds,
-        usedPercent: get(it, 'percent', null),
-        resetAt: get(it, 'resets_at', ''),
-        scope,
-        active: get(it, 'is_active', false),
-        severity: get(it, 'severity', ''),
-    })
+    return {
+        ...toQuotaWindow({
+            key: get(it, 'kind', ''),
+            label: toQuotaScopedLabel(windowSeconds, scope),
+            windowSeconds,
+            usedPercent: pickUsedPercent(it, 'percent_precise', 'percent'),
+            resetAt: get(it, 'resets_at', ''),
+            scope,
+            active: get(it, 'is_active', false),
+            severity: get(it, 'severity', ''),
+        }),
+        lockedReason: '', //limits[]端點無locked_reason欄(僅頂層舊欄位有), 不讀項目內之同名鍵
+    }
 }
 
 
@@ -129,21 +158,26 @@ function fromLimitItem(it) {
  * @param {String} key 輸入欄位鍵字串
  * @param {Number} windowSeconds 輸入窗口長度秒數
  * @param {String} scope 輸入適用範圍字串
- * @returns {Object|null} 回傳統一窗口物件, 該欄位不存在或為null回傳null
+ * @returns {Object|null} 回傳統一窗口物件(另帶lockedReason: locked_reason為字串才取, 否則空字串), 該欄位不存在或為null回傳null
  */
 function fromTopField(data, key, windowSeconds, scope) {
     let o = get(data, key, null)
     if (o === null || o === undefined) {
         return null
     }
-    return toQuotaWindow({
-        key,
-        label: toQuotaScopedLabel(windowSeconds, scope),
-        windowSeconds,
-        usedPercent: get(o, 'utilization', null),
-        resetAt: get(o, 'resets_at', ''),
-        scope,
-    })
+    let lockedReason = get(o, 'locked_reason', '')
+    return {
+        ...toQuotaWindow({
+            key,
+            label: toQuotaScopedLabel(windowSeconds, scope),
+            windowSeconds,
+            usedPercent: pickUsedPercent(o, 'utilization_precise', 'utilization'),
+            resetAt: get(o, 'resets_at', ''),
+            scope,
+            severity: get(o, 'severity', ''),
+        }),
+        lockedReason: isestr(lockedReason) ? lockedReason : '',
+    }
 }
 
 
@@ -166,7 +200,7 @@ function fromTopField(data, key, windowSeconds, scope) {
  * @param {String} [opt.profileUrl='https://api.anthropic.com/api/oauth/profile'] 輸入帳號端點網址字串，用途同usageUrl，預設官方端點
  * @param {Object} [opt.env=process.env] 輸入環境變數來源物件(讀CLAUDE_CONFIG_DIR、非訂閱模式判定用之ANTHROPIC_API_KEY等；CLAUDE_CODE_OAUTH_TOKEN不作為權杖來源，僅於無憑證時用於錯誤提示)，供測試隔離本機環境，未給(undefined、null)用process.env，給了而非一般物件或不可讀者回ok false、errorType 'params'(不退回process.env而改查預設帳號；排程第553項)
  * @param {Number} [opt.timeoutMs=20000] 輸入單次請求之逾時毫秒正整數，預設20000
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
  * @example
  * //need claude code logged in
  *

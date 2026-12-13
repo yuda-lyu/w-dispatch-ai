@@ -56,13 +56,13 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
 
     describe('已移除(F1)', function() {
 
-        it('目錄內無id或model為flint-40b-free之條目; 亦無任何id／model含flint之條目(未改收型錄新見之flint-v1.1-free)', function() {
+        it('目錄內無id或model為flint-40b-free之條目; 含flint之條目只有flint-v1.1-free(2026-12-13 dai1139經實測後另行收錄之不同id, 非改名; 2026-12-10當時為無任何含flint之條目)', function() {
             let r = [
                 providers.some((p) => p.id === ID),
                 providers.some((p) => p.model === MODEL),
                 providers.filter((p) => /flint/i.test(`${p.id} ${p.model || ''}`)).map((p) => p.id),
             ]
-            assert.strict.deepEqual(r, [false, false, []])
+            assert.strict.deepEqual(r, [false, false, ['oc:opencode/flint-v1.1-free']])
         })
 
         it('條目區塊已自原始碼移除(無id字面之物件); 原位置(glm下架註記之後、nemotron兩條之前)留一行移除註記', function() {
@@ -123,7 +123,7 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
             assert.strict.deepEqual(ids[ids.indexOf('oc:opencode/hy4-flash-free') + 1], 'oc:opencode/nemotron-3.5-lightning-free')
         })
 
-        it('註解改寫不改欄位值(〈不得改變〉): nemotron-3.5-lightning-free條目原樣; 仍明給outputTokenMax 32000者恰為nemotron-3.5-lightning-free、iceman-free、iceman-contributor-free三條', function() {
+        it('註解改寫不改欄位值(〈不得改變〉): nemotron-3.5-lightning-free條目原樣; 明給outputTokenMax 32000者恰為nemotron-3.5-lightning-free、iceman-free、flint-v1.1-free(2026-12-13 dai1139新增, dai1139b起排在iceman-free之後)、iceman-contributor-free四條(依目錄順序; 2026-12-10時為三條)', function() {
             let p = providers.find((x) => x.id === 'oc:opencode/nemotron-3.5-lightning-free')
             let pinned = providers.filter((x) => x.outputTokenMax === 32000).map((x) => x.id)
             assert.strict.deepEqual([p, pinned], [
@@ -136,7 +136,7 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
                     config: { permission: { edit: 'deny', bash: 'ask' } },
                     outputTokenMax: 32000,
                 },
-                ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'],
+                ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'oc:opencode/flint-v1.1-free', 'ocgo:opencode-go/iceman-contributor-free'],
             ])
         })
 
@@ -187,8 +187,8 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
                 ice.includes('理由見檔頭【輸出上限與截斷診斷】處置③') && !/flint/.test(ice),
                 iceGo.includes('故輸入實際上限約23萬token(262144扣預留32000)') && !/flint/.test(iceGo),
                 providersSrc.includes('//hy4-flash-free(2026-11-24新增, 排程第341項, 見檔頭漂移紀錄): 置於deepseek-v4.1-flash-free之後、nemotron兩條之前'),
-                providersSrc.includes('③context 262144級且型錄輸出上限逾32000之條目明給outputTokenMax: 32000(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free三條)'),
-                otm.includes('(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free三條)明給outputTokenMax: 32000維持原輸入餘裕'),
+                providersSrc.includes('③context 262144級且型錄輸出上限逾32000之條目明給outputTokenMax: 32000(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/flint-v1.1-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free四條)'), //2026-12-13 dai1139: 三 → 四條(新增flint-v1.1-free)
+                otm.includes('(現為oc:opencode/nemotron-3.5-lightning-free、oc:opencode/flint-v1.1-free、oc:opencode/iceman-free、ocgo:opencode-go/iceman-contributor-free四條)明給outputTokenMax: 32000維持原輸入餘裕'),
                 !/flint/.test(fof),
                 //依賴已移除條目之舊說法皆已不在src
                 ['理由同flint-40b-free', '(同flint-40b-free)', '、flint-40b-free之前', 'flint-40b-free已上線卻未收', '三條(oc:flint-40b-free'].filter((s) => providersSrc.includes(s) || otm.includes(s) || fof.includes(s)),
@@ -206,7 +206,7 @@ describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', 
                 readme.includes('`resolveProviders` 的 `pick` 指名此 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此 id 者靜默無作用'),
                 readme.includes('請同步剔除 `flint-40b-free`'),
                 readme.includes('**不以名稱推測為 `flint-v1.1-free` 之改名**') || readme.includes('**不以名稱推測為 `flint-40b-free` 之改名**'),
-                readme.includes('現為 `oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free` 三條；原另有 `oc:opencode/flint-40b-free`，2026-12-10 下架'),
+                readme.includes('現為 `oc:opencode/nemotron-3.5-lightning-free`、`oc:opencode/flint-v1.1-free`、`oc:opencode/iceman-free`、`ocgo:opencode-go/iceman-contributor-free` 四條；原另有 `oc:opencode/flint-40b-free`，2026-12-10 下架'), //2026-12-13 dai1139: 三 → 四條
                 !readme.includes('目錄內 `oc:flint-40b-free`、`oc:nemotron-3.5-lightning-free`、`ocgo:iceman-contributor-free` 三條故明給 `32000`'),
                 readme.includes(scaleSentenceOf(c)),
                 rp.includes(`// => ${c.total} [] (設.env已備齊各條目之envVar; 內建條目共${c.total}條`),

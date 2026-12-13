@@ -137,4 +137,145 @@ describe('getQuotaClaude', function() {
         assert.strict.deepEqual(rr, [false, 'forbidden', true])
     })
 
+
+    //── 精確百分比(排程第1144項(a); 帳本R-QUOTAPREC-1): limits[].percent與頂層utilization為「無條件進位」之整數(實測percent 74對percent_precise 73.4),
+    //   usedPercent改取percent_precise／utilization_precise(僅限有限之number, 其餘退回整數欄位); 頂層窗口另帶severity與lockedReason, limits[]窗口之lockedReason恆為空字串 ──
+    let runFx = async (name) => {
+        let configDir = mkConfigDir(`fx-${name.replace(/[^a-z0-9]/gi, '_')}`, { claudeAiOauth: { accessToken: `tok-fx:${name}` } }, { oauthAccount: { emailAddress: 'a@b.c' } })
+        return getQuotaClaude('', { ...base, configDir })
+    }
+    //sum, 每窗一列: key|usedPercent|remainingPercent|severity|lockedReason型別與值(以型別區分''與undefined)
+    let sum = (r) => r.windows.map((w) => `${w.key}|${w.usedPercent}|${w.remainingPercent}|${w.severity}|${typeof w.lockedReason}:${w.lockedReason}`)
+
+    it('精確百分比(limits[]): percent_precise為有限數值即取之(percent為無條件進位之整數), remainingPercent由精確值推得', async function() {
+        let r = await runFx('lim-both')
+        //percent 74(進位)對percent_precise 73.4: 取73.4; 剩餘100−73.4＝26.6
+        assert.strict.deepEqual([r.ok, sum(r)], [true, ['weekly_all|73.4|26.6|normal|string:']])
+    })
+
+    it('精確百分比(limits[]): 精確值缺漏、為字串、為NaN字串、為null、為Infinity(JSON之1e999)時退回整數欄位; 精確值為0取0(不退回整數); 只有精確值亦可用', async function() {
+        let names = ['lim-int', 'lim-str', 'lim-nanstr', 'lim-null', 'lim-inf', 'lim-onlyprecise', 'lim-zero']
+        let got = {}
+        for (let n of names) {
+            let r = await runFx(n)
+            got[n] = [r.ok, r.windows.map((w) => w.usedPercent)]
+        }
+        assert.strict.deepEqual(got, {
+            'lim-int': [true, [74]],
+            'lim-str': [true, [74]], //'73.4'為字串, 不採
+            'lim-nanstr': [true, [74]],
+            'lim-null': [true, [74]],
+            'lim-inf': [true, [74]], //Infinity非有限, 不採
+            'lim-onlyprecise': [true, [73.4]],
+            'lim-zero': [true, [0]], //0為有效精確值, 不得因falsy退回整數1
+        })
+    })
+
+    it('精確百分比(limits[]): 同一回應內各項各自取捨; limits[]之lockedReason恆為空字串(端點無此欄, 項目即使帶locked_reason亦不讀)', async function() {
+        let r1 = await runFx('lim-mixed')
+        let r2 = await runFx('lim-locked')
+        assert.strict.deepEqual([sum(r1), sum(r2)], [
+            [
+                'session|7.2|92.8|normal|string:',
+                'weekly_all|74|26|normal|string:',
+                'weekly_scoped|16|84|normal|string:', //percent_precise為'x'字串, 退回整數16
+            ],
+            ['weekly_all|73.4|26.6|normal|string:'],
+        ])
+    })
+
+    it('精確百分比(頂層舊欄位): utilization_precise為有限數值即取之, 並帶severity(有給即用)與lockedReason(locked_reason為字串才取)', async function() {
+        let r = await runFx('top-both')
+        assert.strict.deepEqual([r.ok, sum(r)], [true, [
+            'five_hour|7.2|92.8|normal|string:',
+            'seven_day|73.4|26.6|warning|string:weekly_cap', //severity取自該欄(未給時才由usedPercent推導), lockedReason取自locked_reason
+            'seven_day_sonnet|1.1|98.9|normal|string:',
+        ]])
+    })
+
+    it('精確百分比(頂層舊欄位): 精確值缺漏、為字串、為NaN字串、為null、為Infinity時退回utilization; 精確值為0取0; 只有精確值亦可用', async function() {
+        let names = ['top-int', 'top-str', 'top-nanstr', 'top-null', 'top-inf', 'top-onlyprecise', 'top-zero']
+        let got = {}
+        for (let n of names) {
+            let r = await runFx(n)
+            got[n] = [r.ok, r.windows.map((w) => `${w.key}|${w.usedPercent}`)]
+        }
+        assert.strict.deepEqual(got, {
+            'top-int': [true, ['seven_day|74']],
+            'top-str': [true, ['seven_day|74']],
+            'top-nanstr': [true, ['seven_day|74']],
+            'top-null': [true, ['seven_day|74']],
+            'top-inf': [true, ['seven_day|74']],
+            'top-onlyprecise': [true, ['seven_day|73.4']],
+            'top-zero': [true, ['seven_day|0']],
+        })
+    })
+
+    it('頂層舊欄位之lockedReason: locked_reason非字串(數字、null、物件)或空字串或未給取空字串, 字串才取', async function() {
+        let r = await runFx('top-locked-types')
+        assert.strict.deepEqual(r.windows.map((w) => `${w.key}|${typeof w.lockedReason}:${w.lockedReason}`), [
+            'five_hour|string:', //123
+            'seven_day|string:', //null
+            'seven_day_opus|string:', //{}
+            'seven_day_sonnet|string:', //''
+            'seven_day_cowork|string:cap',
+            'seven_day_oauth_apps|string:', //未給
+        ])
+    })
+
+    it('頂層舊欄位之severity: 有給之字串即用, 非字串或未給由usedPercent推導; 精確值99.6(進位為100)不再被推導為exhausted(百分比到100不等於伺服器已拒絕)', async function() {
+        let r = await runFx('top-severity')
+        assert.strict.deepEqual(sum(r), [
+            'five_hour|99.6|0.4|normal|string:', //未給severity: 99.6<100故normal(修前取整數100而推導為exhausted)
+            'seven_day|100|0|critical|string:', //有給即用, 不因usedPercent為100而改寫
+            'seven_day_opus|3.5|96.5|normal|string:', //severity為數字5(非字串): 由usedPercent推導
+        ])
+    })
+
+    it('精確百分比不改變既有fixture之行為: 僅有整數欄位之回應(實測前之形狀)usedPercent仍為整數, 窗口另帶lockedReason(空字串)', async function() {
+        let configDir = mkConfigDir('fx-legacy', { claudeAiOauth: { accessToken: 'tok-legacy' } }, { oauthAccount: { emailAddress: 'a@b.c' } })
+        let r = await getQuotaClaude('', { ...base, configDir })
+        assert.strict.deepEqual(r.windows.map((w) => `${w.key}|${w.usedPercent}|${typeof w.lockedReason}:${w.lockedReason}`), ['five_hour|42|string:', 'seven_day|7|string:', 'seven_day_sonnet|1|string:'])
+    })
+
+
+    //── mutcheck補案(2026-12-13 dai1139c): 本輪改寫fromLimitItem／fromTopField時被觸及之各欄傳遞與缺漏預設。這些行為修前即存在(修前亦綠), 補案釘住「傳遞」而非新行為;
+    //   既有案只斷言key、label、usedPercent、active、severity(severity之fixture值恰等於推導值), 未斷言resetAt、scope、windowSeconds, 亦無「欄位缺漏」之案 ──
+    //fields, 每窗一列: key|windowSeconds|resetAt|scope|active|severity
+    let fields = (r) => r.windows.map((w) => `${w.key}|${w.windowSeconds}|${w.resetAt}|${w.scope}|${w.active}|${w.severity}`)
+
+    it('窗口欄位逐一傳遞(limits[]): key取kind、windowSeconds由group推得、resetAt轉ISO字串、scope取模型別、active取is_active(各窗口之值相異)', async function() {
+        let configDir = mkConfigDir('fields-lim', { claudeAiOauth: { accessToken: 'tok-ok' } }, { oauthAccount: { emailAddress: 'a@b.c' } })
+        let r = await getQuotaClaude('', { ...base, configDir })
+        assert.strict.deepEqual(fields(r), [
+            'session|18000|2099-01-01T05:00:00.000Z||false|normal',
+            'weekly_all|604800|2099-01-03T00:00:00.000Z||false|normal',
+            'weekly_scoped|604800|2099-01-03T00:00:00.000Z|Fable|true|normal',
+        ])
+    })
+
+    it('窗口欄位逐一傳遞(頂層舊欄位): key取欄位名、windowSeconds與scope取自對照表、resetAt轉ISO字串(各窗口之值相異)', async function() {
+        let configDir = mkConfigDir('fields-top', { claudeAiOauth: { accessToken: 'tok-legacy' } }, { oauthAccount: { emailAddress: 'a@b.c' } })
+        let r = await getQuotaClaude('', { ...base, configDir })
+        assert.strict.deepEqual(fields(r), [
+            'five_hour|18000|2099-01-01T05:00:00.000Z||false|normal',
+            'seven_day|604800|2099-01-03T00:00:00.000Z||false|normal',
+            'seven_day_sonnet|604800|2099-01-03T00:00:00.000Z|Sonnet|false|normal',
+        ])
+    })
+
+    it('limits[]之severity有給之字串即用, 不由usedPercent推導: percent 50(推導為normal)而severity為warning時取warning', async function() {
+        let r = await runFx('lim-severity')
+        assert.strict.deepEqual(fields(r), ['weekly_all|604800|2099-01-03T00:00:00.000Z||false|warning'])
+    })
+
+    it('缺漏欄位之預設: limits[]項目只有percent時key、resetAt、scope為空字串, windowSeconds為null, active為false, severity由usedPercent推導; 頂層舊欄位只有utilization時resetAt與scope為空字串', async function() {
+        let r1 = await runFx('lim-bare')
+        let r2 = await runFx('top-bare')
+        assert.strict.deepEqual([fields(r1), fields(r2)], [
+            ['|null|||false|normal'],
+            ['seven_day|604800|||false|normal'],
+        ])
+    })
+
 })

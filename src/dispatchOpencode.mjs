@@ -151,7 +151,7 @@ import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.
 //   實際呼叫由runExecCli統一處理(四家共用), 本轉接器只傳spawnGateKind: 'opencode'。
 //   另有放行最小間隔minGapMs(預設1500ms, 同行程併發呼叫之放行至少相隔此時距, 避免多個實例同瞬間啟動而搶本機資料庫; false關閉)與暫時性錯誤重試(失敗訊息含`database is locked`、非逾時且耗時<15秒者多重試一次,
 //   不佔maxRetries次數、重試前再過守門、attempts照實累計, 見runExecCli.mjs檔頭【暫時性錯誤重試】; 2026-11-05 Gitea #85)。
-//   隱私前提: Go繼承工作區Settings›Privacy——預設擋「以請求資料訓練之付費端點」且地區限歐美; DeepSeek須選Global、Muse／Iceman Contributor須開train-on-data開關; iceman與muse會以提示詞訓練模型, 敏感內容勿走。
+//   隱私前提: Go繼承工作區Settings›Privacy——預設擋「以請求資料訓練之付費端點」且地區限歐美; DeepSeek須選Global、Muse／Iceman Contributor須開train-on-data開關; 該兩條官方載明會以請求資料訓練(原文見providers.mjs各條目註解), 可送何種資料由使用端自行決定, 本套件不代為取捨。
 //
 // 【單次回應輸出上限: 預設注入OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX(2026-11-04 da78, Gitea #78; 規則細節與證據見outputTokenMax.mjs檔頭、帳本R-OCGO-4)】
 //   opencode以min(型錄limit.output, 環境變數或預設32000)為請求之max_tokens——「32,000」是CLI端預設而非閘道限制(假OpenAI相容服務攔截請求實測)。

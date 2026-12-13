@@ -36,6 +36,9 @@ let readme = readSrc('../README.md')
 //2026-12-02 dai807之後, 目錄中其餘條目之id(依目錄順序; 供「其餘條目之id與相對順序不變」之斷言, 取自移除前之目錄去掉兩條)
 //2026-12-10 dai1063: oc:opencode/flint-40b-free(原夾於hy4-flash-free與nemotron-3.5-lightning-free之間)因上游下架移除, 自本清單刪去(見unit-providersFlintFreeRemoved); 條數改由清單與README推得
 //2026-12-13 dai1136: oc:opencode/seaglass-alpha-free(原殿後於iceman-free之後)因上游下架移除, 自本清單刪去(見unit-providersSeaglassFreeRemoved)
+//2026-12-13 dai1139: 新增oc:opencode/muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free與ocgo:opencode-go/subq-savant-1.4-free, 見unit-providersMuseSubqFlintFree;
+//2026-12-13 dai1139b: 依使用者常設規則改序——三條oc:接在iceman-free之後(依序muse → subq → flint), ocgo:之subq接在muse-spark-1.3-contributor之後, 見unit-providersFreeStandingRule
+//2026-12-13 dai1139c: 移除4條付費ocgo:(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)並新增ocgo:opencode-go/muse-ember-1.1-free(最末), ocgo:餘5條, 見unit-providersFreeStandingRule、unit-providersMuseSubqFlintFree
 let OC_IDS = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -44,15 +47,16 @@ let OC_IDS = [
     'oc:opencode/nemotron-3.5-lightning-free',
     'oc:opencode/nemotron-3.5-super-vl-free',
     'oc:opencode/iceman-free',
+    'oc:opencode/muse-ember-1.1-free',
+    'oc:opencode/subq-savant-1.4-free',
+    'oc:opencode/flint-v1.1-free',
 ]
 let GO_IDS = [
     'ocgo:opencode-go/deepseek-v4.1-flash',
-    'ocgo:opencode-go/minimax-m3.1-flash',
-    'ocgo:opencode-go/qwen3.8-flash',
     'ocgo:opencode-go/glm-5.3-flash',
-    'ocgo:opencode-go/mimo-v2.6-flash',
     'ocgo:opencode-go/iceman-contributor-free',
-    'ocgo:opencode-go/muse-spark-1.3-contributor',
+    'ocgo:opencode-go/subq-savant-1.4-free',
+    'ocgo:opencode-go/muse-ember-1.1-free',
 ]
 
 
@@ -107,7 +111,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
 
     describe('條數與相對順序(R3)', function() {
 
-        it('oc:opencode/*恰為OC_IDS(2026-12-02為9條; 2026-12-10 dai1063移除flint-40b-free後8條; 2026-12-13 dai1136移除seaglass-alpha-free後7條)且連續相鄰; ocgo:恰為7條且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
+        it('oc:opencode/*恰為OC_IDS(2026-12-02為9條; 2026-12-10 dai1063移除flint-40b-free後8條; 2026-12-13 dai1136移除seaglass-alpha-free後7條; 同日dai1139新增muse-ember、subq-savant、flint-v1.1後10條, dai1139b起接在iceman-free之後)且連續相鄰; ocgo:恰為5條(dai1139新增subq-savant-1.4-free後8條, dai1139c移除4條付費款並新增muse-ember-1.1-free後5條; 此前7條)且依序為GO_IDS(連續相鄰, 緊接最後一條oc:opencode/*之後、agy:之前)', function() {
             let ids = providers.map((p) => p.id)
             let oc = ids.filter((id) => id.startsWith('oc:opencode/'))
             let go = ids.filter((id) => id.startsWith('ocgo:'))
@@ -180,13 +184,13 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
 
         it('檔頭收錄範圍: 「ocgo:共7條」不含beam-free; 未收28個(對話22＋決策3＋嵌入3)含beam-contributor並註其新見與不收之理由; 2026-12-01之27個與2026-11-30之27個為括號歷史句; 歷史記載之beam-free皆標已移除', function() {
             let r = [
-                providersSrc.includes('ocgo:共7條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、minimax-m3.1-flash'),
+                providersSrc.includes('ocgo:共5條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free'), //2026-12-13 dai1139: 7 → 8(新增subq-savant-1.4-free); dai1139c: 8 → 5(移除4條付費款、新增muse-ember-1.1-free)
                 providersSrc.includes('未收之其餘28個Go模型(2026-12-02型錄; 對話類22個:') && providersSrc.includes('longcat-2.5、beam-contributor; 決策類3個'),
                 providersSrc.includes('(beam-contributor為2026-12-02新見之id: 型錄單價0、go.monthly_usage為null'),
                 providersSrc.includes('(2026-12-01型錄時之未收27個: 同上清單去掉beam-contributor; 差異見漂移紀錄2026-12-02。)'),
                 providersSrc.includes('beam-free〔已於2026-12-02自目錄移除, 此為當時記載〕＝不訓練、保留30天'),
                 providersSrc.includes('Unlimited之免費期模型(iceman-contributor-free; 本表列為「∞」, 舊文件頁2026-11-07標示「不計額度」; 是否計入該共用額度未核實)'),
-                providersSrc.includes('//══ 以下7條為OpenCode Go(月費訂閱)之CLI類條目('),
+                providersSrc.includes('//══ 以下5條為OpenCode Go(月費訂閱)之CLI類條目('), //2026-12-13 dai1139: 7 → 8; dai1139c: 8 → 5
             ]
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
         })
@@ -200,7 +204,7 @@ describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-fr
                 readme.includes('`resolveProviders` 的 `pick` 指名上述二 id 者，該 id 列入 `missing`（不拋錯）；`patch` 指名此二 id 者靜默無作用'),
                 readme.includes('下游若自備免費名單（如評比工具之預設免費模型清單）請同步剔除 `beam-free`'),
                 readme.includes(scaleSentenceOf(countsOf(providers))), //2026-12-10 dai1063: 原硬寫「39條／32條」, 改由目錄推得(該日起38／31)
-                readme.includes('**OpenCode Go（月費訂閱）：7 條 `ocgo:` 條目'),
+                readme.includes('**OpenCode Go（月費訂閱）：5 條 `ocgo:` 條目'), //2026-12-13 dai1139: 7 → 8; dai1139c: 8 → 5
                 !readme.includes('| `beam-free` |'),
                 readme.includes('其餘 28 個 Go 模型（2026-12-02 型錄；') && readme.includes('`beam-contributor` 為 2026-12-01 新出現'),
                 readme.includes('109. ①**移除內建條目 `ocgo:opencode-go/hungerg-free`'), //第109條(歷史)仍在

@@ -1,0 +1,53 @@
+# 現況(state)——dai1139:收錄 `oc:opencode/muse-ember-1.1-free`、`subq-savant-1.4-free`、`flint-v1.1-free` 與 `ocgo:opencode-go/subq-savant-1.4-free`(2026-12-13)
+
+> 類型:opencode 免費條目之收錄(使用者明示「實測…與收」);承 dai1136(`state_dai1136.md`,該輪所列「未收新款」三款即本輪所收).索引見 `sgud/state/state.md`;規則帳本 `sgud/rule/rulebook_opencodefree.md` R-OCFREE-2(2026-12-13 dai1139 則)與 `sgud/rule/rulebook_opencodego.md` R-OCGO-1(2026-12-13 dai1139 則).只記現況,過程見 `sgud/exp/experience.md`.
+
+## 一、版本與未發布之改動
+
+- **版本**:`package.json` 為 1.0.152;本節改動未發布(README 第 125 條,預計 1.0.154;版號與發布由主控處理).
+- **任務**:主控任務 20261213105942 之 dai1139;使用者裁示 2026-12-13「實測 muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free 與收」,適用 R-OCFREE-2⑧ 與 R-OCGO-1⑩.
+- **收錄(4 條)**:`oc:opencode/muse-ember-1.1-free`、`oc:opencode/subq-savant-1.4-free`、`oc:opencode/flint-v1.1-free`、`ocgo:opencode-go/subq-savant-1.4-free`.**不收** `ocgo:opencode-go/muse-ember-1.1-free`(兩把金鑰各實測皆回「Model access is disabled」:工作區之 Go 模型存取設定未開,非額度、非未訂閱、非下架).
+- **欄位**:三條 `oc:` 匿名(`useStoredAuth:false`)、唯讀鎖(`OC_READONLY`);muse、subq 有 `high` 檔位而帶 `OC_EFFORT`、不設 `outputTokenMax`;flint-v1.1 variants 為空而不帶、context 262144 級故明給 `outputTokenMax: 32000`(明給者三 → 四條).`ocgo:` subq 須 `OPENCODE_GO_KEYS`、帶 `detectTruncation`、`OC_EFFORT`.
+- **順序**(〔2026-12-13 dai1139b 作廢,現行順序見第四節;以下為 dai1139 當時之記載,留作歷史〕R-OCFREE-2⑦):`oc:` 三條置於 `nemotron-3.5-super-vl-free` 之後、`iceman-free` 之前,依官方〈Privacy〉由寬到嚴 muse(不訓練、保留 30 天)→ subq(不訓練但保留且可能被審查)→ flint(可能用於改進模型)→ 既有 iceman(確定保留並用於改進模型,仍殿後);`ocgo:` subq 置於 `mimo-v2.6-flash` 之後、會訓練之 `iceman-contributor-free` 之前.
+- **條數**:內建 providers 37 → 41(`oc:opencode/*` 7 → 10、`ocgo:` 7 → 8、未設 `OPENCODE_GO_KEYS` 者 30 → 33);其餘 37 條之 id、內容與相對順序零改動(新條目僅插入).
+- **實測摘要**(opencode 1.19.6,條目原樣、逾時 120 秒、`OPENCODE_DISABLE_CLAUDE_CODE=1`、無意義合成內容;明細與耗時見 `src/providers.mjs` 檔頭 2026-12-13 紀錄與各條目註解):三條 `oc:` 皆簡答、推理題(23)、read 相對路徑通過,寫檔金絲雀未落地(muse 為 `ok:true` 而檔未落地,subq、flint 為 `errorType:'denied'`);脈絡:muse 至 1,029,714 token 答對(伺服器實際上限 1,048,570)、subq 至 1,006,857 token 答對(**未測至 4,194,304**)、flint 當時**未測**(隱私;dai1139b 依常設規則已補測,見第四節);匿名 REST 三者與對照組 big-pickle 皆 429,故無 `zen:` 版;`ocgo:` subq 以 key#2 簡答、推理題、read 通過、寫檔金絲雀被擋.
+- **文件與測試**:`src/providers.mjs` 檔頭 2026-12-13 紀錄、三條共通註解與各條目註解(引 Privacy 原文、當時標「敏感內容、個人資料、專案程式碼勿走此條」〔dai1139b 已改為逐字引官方原文並註明由使用端自行決定,見第四節〕、未測項);`src/outputTokenMax.mjs`、`src/resolveProviders.mjs` 之註解與 JSDoc 條數;README 量級感受 41／33(205min／165min;約 10.3／8.3 小時)與第 125 條;新檔 `test/unit-providersMuseSubqFlintFree.test.mjs`(25 案);同步改 8 個既有測試檔之字面清單與條數(見帳本).驗證結果明細見本輪報告 `agent-out/dai1139-修正報告.md`(主控任務夾),摘要:新測試修前紅(HEAD 鏡像)24 紅 1 綠(綠者為原 37 條順序案);自寫變異 36/36 殺;mutcheck 31/31 殺、0 存活(invalid 4 為工具丟棄之語法無效變異);全套(`WDA_ONLINE_TESTS=1`)0 failing,連網守門 `api-providersOpencodeFree`、`api-providersOpencodeGo`、`api-providersConsoleEndpoint` 皆跑且過;`private-guard` 無命中,本輪動到之檔無本機路徑警告.
+
+## 二、功能現況(對應帳本與測試)
+
+| 功能 | 帳本 | 測試 |
+|---|---|---|
+| 三條 `oc:` 免費條目與 `ocgo:` subq 已收(整物件欄位、匿名、唯讀鎖、檔位、`outputTokenMax`、順序、條數 41／10／8／33、`ocgo:` muse-ember 不收、註解與 README 與 sgud 同步) | `rulebook_opencodefree.md` R-OCFREE-2(2026-12-13 dai1139 則);`rulebook_opencodego.md` R-OCGO-1(2026-12-13 dai1139 則) | `test/unit-providersMuseSubqFlintFree.test.mjs`;同步更新:`unit-providersBeamFreeRemoved`、`unit-providersFlintFreeRemoved`、`unit-providersOpencodeFreeEntries`、`unit-providersOpencodeGoDocs`、`unit-providersOpencodeGoEntries`、`unit-providersOpencodeGoNewFree`、`unit-providersOutputCap`、`unit-providersSeaglassFreeRemoved`;連網 `api-providersOpencodeFree`、`api-providersOpencodeGo`(`WDA_ONLINE_TESTS=1`) |
+| 〔dai1139b〕使用者常設規則:有免費模型即自動實測與收錄、隱私由使用端自行決定:改序(`oc:` iceman → muse → subq → flint,`ocgo:` subq 最末)、flint 脈絡長度補測、tidepool 全項重測仍失敗不收、現行取捨用語改為逐字引官方原文並由使用端決定(歷史紀錄不改) | `rulebook_opencodefree.md` R-OCFREE-2⑦⑧(dai1139b 則);`rulebook_opencodego.md` R-OCGO-1⑦ | `test/unit-providersFreeStandingRule.test.mjs`(34 案:〔dai1139b 時 32 案,dai1139c 淨增 2 案,見第五節〕原 37 條雜湊表與其鑑別力自驗、位置與各條目之緊鄰逐條一案、排序依據可執行、flint 脈絡數字、tidepool 重測紀錄、取捨用語已移除而歷史紀錄保留、官方原文逐字、README／帳本／索引／sgud 同步;案數與本檔自身之案數相符由案內核對);更新 9 個既有測試檔之順序與文字釘子(`unit-providersMuseSubqFlintFree`、`BeamFreeRemoved`、`FlintFreeRemoved`、`OpencodeFreeEntries`、`OpencodeGoDocs`、`OpencodeGoEntries`、`OpencodeGoNewFree`、`SeaglassFreeRemoved`;`OutputCap` 無須改) |
+
+## 三、已知待辦
+
+- **未測項(R-OCFREE-2⑧d;`flint-v1.1-free` 之脈絡長度已於 dai1139b 補測、不再列待辦)**:`subq-savant-1.4-free` 之約 100 萬 token 以上脈絡(型錄 4,194,304,呼叫端勿假設可用)、各條 REST 對照組(匿名 REST 一律 429,無法區分)、`ocgo:` subq 之脈絡長度與計入 Go 額度池之方式.
+- ~~**`ocgo:opencode-go/muse-ember-1.1-free` 待工作區開啟模型後重測**(四項:簡答、推理題、read、寫檔金絲雀;判準 R-OCGO-1⑩);重測前不收,`pick` 指名者落入 `missing`.~~(已於 2026-12-13 dai1139c 以 key#1 重測四項皆通過而收錄,見第五節.)
+- **使用上限與風險**:muse-ember 官方限部分地區供應、與 subq 皆各有每日請求上限;subq 為 beta;三者皆限時免費,日後可能撞額度或下架(屆時依 R-OCFREE-2①／R-OCGO-1⑩).
+- **檔頭 Go 段「未收 28 個(2026-12-02 型錄)」已過時**(沿 dai1136 待辦,本輪範圍外未改).
+- **下游同步(屬主控;只列不改,明細見本輪報告〈下游影響〉)**:`w-knowledge-capture` 之 `DEFAULT_FREE_MODELS` 由目錄導出,新條目自動納入其預設評估清單,〔dai1139b 更正:原稿「裁示是否排除 `flint-v1.1-free`(可能用於改進模型)」屬 dai1139 當時之取捨而作廢;依使用者 2026-12-13 之常設規則,資料隱私與是否使用免費模型由使用端自行決定,本套件與主控不代為取捨,下游自行決定送入之內容〕;AI 設定庫技能 `dispatch-opencode` 之條目表、條數與「未收」敘述須同步;使用端自備之免費名單請自行增補.
+- 發布版號、`script.txt`、`toolg/`、`dist/`、`docs/` 屬主控,本輪未改.
+
+## 四、dai1139b 補充(2026-12-13;主控任務 20261213105942;使用者常設規則)
+
+> 使用者原話(2026-12-13):「以後有免費模型 就請自動實測與加入 因這邊是主控 且自有套件與技能都是開源 專案方自己決定自己資料隱私與決定是否要使用免費模型 這邊不代為決定」.以下現況取代上列第一、二、三節中依隱私所作之取捨(各處已就地標註).行為(轉接器、解析器、條目欄位)零改動,只改條目位置、註解、文件與測試.
+
+- **現行順序**:`oc:opencode/*` 10 條依序 big-pickle、mimo-v2.6-flash-free、deepseek-v4.1-flash-free、hy4-flash-free、nemotron-3.5-lightning-free、nemotron-3.5-super-vl-free、iceman-free、**muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free**(三條接在 iceman 之後、`ocgo:` 之前);`ocgo:opencode-go/subq-savant-1.4-free` 接在最末既有 `ocgo:`(`muse-spark-1.3-contributor`)之後、`agy:` 之前;原 37 條之內容與相對順序零改動(逐條 canonical JSON 雜湊與 dai1139 最終樹相同,以測試之雜湊表釘住).「before agy:」解讀為「`ocgo:` 之前」(Go 群之後才是 `agy:`).
+- **排序依據**(同機序列、他任務並行故耗時含雜訊;首輪=dai1139、重測=dai1139b,兩次推理題之題文不同〔首輪題答 23、重測題答 127〕,首輪題文未留存,故不互比耗時):簡答耗時中位數 muse 4.8s、subq 9.4s、flint 4.8s;答錯次數 muse 0、subq 0、flint 1(重測推理題答「63」,應 127)→ 先看答錯次數、再看簡答中位數 → muse → subq → flint.**flint 排在 subq 之後僅憑 1 次答錯(樣本各 5 次),日後重測可調整**.
+- **flint 脈絡長度**:條目原樣 109,261 token 答對 6.8s;本機覆寫 limit 與 `outputTokenMax` 8000 後 245,941 token(93.8%)答對 14.2s、252,781 token(96.4%)答對 12.6s;輸入 260,461＋completion 8,000＝268,461 → 伺服器回 400 `ContextOverflowError`(25.7s):伺服器實際上限即型錄 262,144,且「輸入加 completion 上限」合計不得超過;條目原樣(`outputTokenMax` 32000)224,581 token 答對,可用輸入約 230,144(推論值).
+- **tidepool-alpha-free 重測**:CLI 簡答 79.9s、推理題 72.6s、read 71.7s、寫檔金絲雀 74.1s 皆離開碼 1(`errorType 'exec'`,「Upstream request failed: Model is unavailable.」);REST 匿名與 key#1 各 2 次約 0.3~0.5s 回 HTTP 400 `server_error`,對照組 big-pickle 為 429;仍不收,原因為上游不可用而非隱私.
+- **文字**:`src/providers.mjs` 各條註解、`src/dispatchOpencode.mjs` 隱私句、README 現行說明、帳本 R-OCFREE-2⑦⑧ 與 R-OCGO-1⑦ 改為逐字引官方〈Privacy〉原文並註明「可送何種資料由使用端自行決定,本套件不代為取捨」;歷史紀錄(檔頭各日期紀錄、README 舊行為變更條目、各日期之帳本記載)原樣保留.
+- **仍未測**:`subq-savant-1.4-free` 之約 100 萬 token 以上脈絡(只測到約 100.7 萬,型錄 4,194,304)、各條 REST 對照組(429 無法區分)、`ocgo:` subq 之脈絡長度與計入 Go 額度池之方式、`ocgo:opencode-go/muse-ember-1.1-free`(待工作區開啟模型後重測).
+- **外部呼叫**:上限 30 次、實用 24 次(flint 脈絡 5 次、tidepool CLI 4 次、REST 6 次〔tidepool 匿名 2＋key#1 2,對照組 big-pickle 匿名 1＋key#1 1〕、穩定性重測 9 次〔muse、subq、flint 各簡答 2＋推理題 1〕);Go 金鑰本輪未用;金鑰只讀入記憶體、輸出遮蔽.
+
+## 五、dai1139c 補充(2026-12-13;同主控任務 20261213105942 之第三輪;主控裁示三則)
+
+> 版本基準:`package.json` 為 1.0.153(已發布);README「預計 1.0.154」正確;**更正 dai1139b 報告「版本 1.0.152」之敘述為 1.0.153**.發布、版號、技能同步屬主控,本輪未做.
+
+- **裁示 1:收 `ocgo:opencode-go/muse-ember-1.1-free` 為最末 `ocgo:`**(接在 `subq-savant-1.4-free` 之後、`agy:gemini-3.8-flash-high` 之前):key#1 以條目原樣實測四項皆通過(簡答 4.0s 回 OK、推理題 4.2s 答對〔23〕、read 5.6s 正確、寫檔金絲雀 8.8s 未落地〔bash `ask` 自動拒絕,`ok:true`、finish `tool_calls`、無 `errorType 'denied'`,呼叫端宜帶 `validate`〕);key#2 未用,外部呼叫 4 次(上限 12 次);與 dai1139 當日兩把金鑰皆「Model access is disabled」之差異原因**未查明**;脈絡長度未重測,引 `oc:` 版 1,029,714 token;官方〈Go privacy〉原文逐字引於條目註解,可送何種資料由使用端自行決定.證據為逐次 JSON(主控任務夾 `agent-out/dai1139c-evidence/`).
+- **裁示 2:移除 4 條付費 `ocgo:`**(`minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`;使用者裁定「非免費,除 muse 外 CP 值不如 deepseek;muse 不是免費即不收」;兩工作區皆「Model access is disabled」;官方 Go 型錄單價與月額逐款寫於檔頭 2026-12-13 dai1139c 紀錄與 README 第 125 條⑧):只刪此 4 條,其餘條目內容與相對順序零改動;`pick` 指名者落入 `missing`.
+- **條數**:內建 providers 41 → **38**(`oc:opencode/*` 10、`ocgo:` 5、未設 `OPENCODE_GO_KEYS` 者 33;對已發布 1.0.153 之 37 條 +1:`oc:` 7 → 10、`ocgo:` 7 → 5);`ocgo:` 現序 deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free;原 qwen3.8-flash 之 xhigh 例外取消,所有 opencode 條目 variant 皆 `high`.README 量級感受 38／33(190min／165min;約 9.5／8.3 小時).
+- **裁示 3:`getQuotaClaude` 之已用百分比取精確值**:見 `sgud/state/state_quotaprecise.md`、帳本 `sgud/rule/rulebook_quotaprecise.md` R-QUOTAPREC-1、README 第 126 條.
+- **測試**:`test/unit-providersFreeStandingRule.test.mjs` 34 案(A1 改原 33 條雜湊、新增 A5);`test/unit-providersMuseSubqFlintFree.test.mjs`(N3 改已收、N4、`ocgo:` 5 條全序)等 11 個既有測試檔隨之更新(明細見帳本兩份之 dai1139c 則).
+- **待辦(屬主控,只列不改)**:技能 `dispatch-opencode` 之同步清單(條目 38／`oc:` 10／`ocgo:` 5、`ocgo:` 清單與已移除之 4 條;行號見 `sgud/feedback/feedback.md` 之 dai1139b 同步列與 dai1139c 增補列);`w-knowledge-capture` 之 `DEFAULT_FREE_MODELS` 由目錄導出,`ocgo:` 付費款移除後自動少 4 條、多 muse-ember Go 版.

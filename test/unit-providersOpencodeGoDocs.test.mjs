@@ -46,15 +46,14 @@ let LOCAL = {
     'ocgo:opencode-go/glm-5.3-flash': { local: true, proposer: true, anchor: '〔本機實測〕本條為本輪唯一一次付費簡答(variant high、OC_READONLY): 36.7s成功' },
     //2026-11-30 da762c: 主控提供已訂閱之金鑰, 8條全數重驗; 原「本機未實測」之5條改為〔本機實測〕(deepseek成交、其餘4條失敗而標「能否成功未證」), 另新增hungerg-free、hy4-flash-free
     'ocgo:opencode-go/deepseek-v4.1-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕; 皆於離峰): 簡答6.1s(回OK)、' },
-    'ocgo:opencode-go/minimax-m3.1-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(5.4s, Exit code 1)' },
-    'ocgo:opencode-go/qwen3.8-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.8s, Exit code 1)' },
-    'ocgo:opencode-go/mimo-v2.6-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)' },
-    'ocgo:opencode-go/muse-spark-1.3-contributor': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, key#2): 簡答1次失敗(4.3s, Exit code 1)' },
+    //(2026-12-13 dai1139c: 原列於此之minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條〔2026-11-30實測失敗而「條目保留待裁示」〕依使用者裁定移除, 不再列於此; 「已移除」之守門見下方『已移除之4條』案與unit-providersFreeStandingRule A5)
+    //(2026-12-13 dai1139c新增: ocgo:opencode-go/muse-ember-1.1-free, 依主控裁示以key#1四項實測通過後收錄; 無提出端自述, 故proposer為false)
+    'ocgo:opencode-go/muse-ember-1.1-free': { local: true, proposer: false, anchor: '〔本機實測〕(2026-12-13 dai1139c, key#1, 條目原樣、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、每項各1次): 簡答4.0s(回OK)' },
     //(2026-11-30 da762c另新增之hungerg-free、hy4-flash-free已於2026-12-01 dai799因上游下架移除, 不再列於此; 「已移除」之守門見unit-providersOpencodeGoNewFree)
 }
 
-//實測失敗之既有4條: 註解須寫明錯誤類別(Model access is disabled)、「能否成功未證」與「條目保留待裁示」, 不得寫成已驗證
-let FAILED = ['ocgo:opencode-go/minimax-m3.1-flash', 'ocgo:opencode-go/qwen3.8-flash', 'ocgo:opencode-go/mimo-v2.6-flash', 'ocgo:opencode-go/muse-spark-1.3-contributor']
+//2026-12-13 dai1139c移除之4條付費ocgo:(原為2026-11-30實測失敗、註解載「Model access is disabled」「能否成功未證, 條目保留待裁示」者; 使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」)
+let REMOVED_4 = ['ocgo:opencode-go/minimax-m3.1-flash', 'ocgo:opencode-go/qwen3.8-flash', 'ocgo:opencode-go/mimo-v2.6-flash', 'ocgo:opencode-go/muse-spark-1.3-contributor']
 
 
 describe('providers.mjs檔頭【OpenCode Go】段', function() {
@@ -127,7 +126,8 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
             goHead.includes('DeepSeek V4.1 Flash／V4 Pro: Regions須選Global, 否則「This Go model requires Global regions. Select Global in your workspace\'s Privacy settings to use it.」〔提出端〕'),
             goHead.includes('Allow paid endpoints that train on request data」, 否則'),
             goHead.includes('This Go model trains on request data. Allow paid endpoints that train on request data in your workspace\'s Privacy settings to use it.'),
-            goHead.includes('iceman、muse＝訓練Yes且非零保留(敏感內容勿走'),
+            //2026-12-13 dai1139b: 不再替使用端取捨(原「敏感內容勿走」改為引原文並註明由使用端自行決定)
+            goHead.includes('iceman、muse＝訓練Yes且非零保留(官方原文見各條目註解; 可送何種資料由使用端自行決定, 本套件不代為取捨;') && !goHead.includes('敏感內容勿走'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true])
     })
@@ -146,9 +146,9 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
 
-    it('收錄範圍: 7條(2026-12-02 dai807起; 2026-12-01 dai799至該日為8條, 2026-11-30 da762c至該日為10條)與未收之28個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
+    it('收錄範圍: 5條(2026-12-13 dai1139c移除4條付費款並新增muse-ember-1.1-free; 同日dai1139新增subq-savant-1.4-free起至該輪為8條; 2026-12-02 dai807至該日為7條, 2026-12-01 dai799至該日為8條, 2026-11-30 da762c至該日為10條)與未收之28個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
         let r = [
-            goHead.includes('ocgo:共7條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、minimax-m3.1-flash'),
+            goHead.includes('ocgo:共5條, 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、muse-ember-1.1-free'),
             goHead.includes('未收之其餘28個Go模型('),
             goHead.includes('依R-OCFREE-2「實測不到者不收」之精神不收'),
         ]
@@ -181,34 +181,38 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
         })
     }
 
-    it('實測失敗之既有4條(2026-11-30 da762c): 註解載明錯誤字樣「Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」、能否成功未證、條目保留待裁示; 欄位未改(仍在目錄)', function() {
-        let r = FAILED.map((id) => {
-            let s = entrySrc(id)
-            return [s.includes('「AI_APICallError: Model access is disabled. Change model access at https://opencode.ai/console/<工作區>/go.」'), s.includes('能否成功未證, 條目保留待裁示'), providers.some((p) => p.id === id)]
-        })
-        assert.strict.deepEqual(r, FAILED.map(() => [true, true, true]))
+    it('已移除之4條(2026-12-13 dai1139c; 原2026-11-30實測失敗而「條目保留待裁示」者, 使用者裁定移除): 不在目錄、原始碼無其id行與條目區塊; 原位置各以一行註記交代移除依據; 原錯誤字樣之條目註解隨條目刪除', function() {
+        let r = REMOVED_4.map((id) => [providers.some((p) => p.id === id), providersSrc.includes(`id: '${id}'`), entrySrc(id)])
+        assert.strict.deepEqual(r, REMOVED_4.map(() => [false, false, '']))
+        //原位置之移除註記(含使用者裁定原話與兩個工作區皆Model access is disabled)
+        let noteAt = providersSrc.indexOf('//(ocgo:opencode-go/minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor: 2026-11-03 da65收錄')
+        let note = noteAt < 0 ? '' : providersSrc.slice(noteAt, providersSrc.indexOf('\n    {', noteAt)) //僅取該註記本身(至下一個條目之起始大括號), 不讓其後文字代為滿足
+        assert.strict.deepEqual(
+            [note.length > 100, note.includes('2026-12-13 dai1139c依使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」移除'), note.includes('兩個工作區皆回「Model access is disabled」'), note.includes('移除依據與官方Go型錄單價見檔頭漂移紀錄2026-12-13 dai1139c')],
+            [true, true, true, true],
+        )
     })
 
-    it('隱私前提逐條載明: deepseek須Global、iceman與muse為訓練資料(敏感勿走)並須開關(beam-free已於2026-12-02移除, 其限地區與保留30天之記載見檔頭隱私段之歷史句)', function() {
+    it('隱私前提逐條載明: deepseek須Global、iceman為訓練資料(可送何種資料由使用端自行決定)並須開關、muse-ember(Go)引官方原文(不訓練、保留30天、限Meta地理使用政策地區); muse-spark-1.3-contributor(原訓練資料款)已於dai1139c移除; beam-free已於2026-12-02移除(其限地區與保留30天之記載見檔頭隱私段之歷史句)', function() {
         let r = [
             entrySrc('ocgo:opencode-go/deepseek-v4.1-flash').includes('須先於工作區Settings›Privacy›Regions選Global'),
             entrySrc('ocgo:opencode-go/iceman-contributor-free').includes('【訓練資料】官方Privacy'),
             entrySrc('ocgo:opencode-go/iceman-contributor-free').includes('工作區須開「Allow paid endpoints that train on request data」'),
-            entrySrc('ocgo:opencode-go/muse-spark-1.3-contributor').includes('【訓練資料】官方Privacy'),
-            entrySrc('ocgo:opencode-go/muse-spark-1.3-contributor').includes('工作區須開「Allow paid endpoints that train on request data」'),
+            entrySrc('ocgo:opencode-go/muse-ember-1.1-free').includes('No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta’s Geographic Use Policy.'),
+            entrySrc('ocgo:opencode-go/muse-spark-1.3-contributor') === '',
             entrySrc('ocgo:opencode-go/beam-free') === '' && goHead.includes('beam-free〔已於2026-12-02自目錄移除, 此為當時記載〕＝不訓練、保留30天'),
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
     })
 
-    it('qwen3.8-flash註解載明無high檔而取xhigh、偏離「一律high」並待裁示; iceman註解載明脈絡實測上限(262139、輸入約23萬)', function() {
+    it('qwen3.8-flash(原目錄唯一取xhigh之例外)已於dai1139c移除, 條目與其註解隨之刪除; iceman註解載明脈絡實測上限(262139、輸入約23萬)', function() {
         let r = [
-            entrySrc('ocgo:opencode-go/qwen3.8-flash').includes('僅low/medium/xhigh、無high, 故取不低於high之最高檔xhigh'),
-            entrySrc('ocgo:opencode-go/qwen3.8-flash').includes('待使用者裁示'),
+            entrySrc('ocgo:opencode-go/qwen3.8-flash') === '',
+            providersSrc.includes('僅low/medium/xhigh、無high, 故取不低於high之最高檔xhigh'),
             entrySrc('ocgo:opencode-go/iceman-contributor-free').includes('伺服器上限262139'),
             entrySrc('ocgo:opencode-go/iceman-contributor-free').includes('輸入實際上限約23萬token'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, true])
+        assert.strict.deepEqual(r, [true, false, true, true])
     })
 
     it('glm-5.3-flash註解不把「用量計入」寫成已證明(+1%無法歸因於這1次簡答)', function() {
@@ -260,7 +264,8 @@ describe('dispatchOpencode.mjs檔頭【OpenCode Go】段', function() {
         //原斷言「Go額度到頂時run之行為與字樣未查明」之敘述已由使用端實例取代(wda158, Gitea #158; 帳本R-OCLIMIT-2); 改守新敘述之要點並斷言該段不再含「未查明」
         let r = [
             sec.includes('隱私前提: Go繼承工作區Settings›Privacy'),
-            sec.includes('iceman與muse會以提示詞訓練模型, 敏感內容勿走'),
+            //2026-12-13 dai1139b: 改為引原文所在並註明由使用端自行決定(不再「敏感內容勿走」)
+            sec.includes('該兩條官方載明會以請求資料訓練(原文見providers.mjs各條目註解), 可送何種資料由使用端自行決定, 本套件不代為取捨。') && !sec.includes('敏感內容勿走'),
             sec.includes('Go額度到頂(週視窗100%)時run同樣不結束、不重試、不再輸出'),
             sec.includes('OpenCode Go usage limit reached'),
             sec.includes('回errorType \'quota\'、failureKind \'no-credit\', 另帶limitScope \'key\''),
@@ -292,7 +297,7 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
             readme.includes('| `opencodeGoUsage({ key, baseURL, timeoutMs })` |'),
             readme.includes('**The endpoint is not in the official docs — it is observed behaviour (2026-11-03), not a promise.**'),
             readme.includes('62. 內建 providers 新增 **8 條 OpenCode Go 之 CLI 類條目**'),
-            readme.includes('**OpenCode Go（月費訂閱）：7 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條）**'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7
+            readme.includes('**OpenCode Go（月費訂閱）：5 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條；2026-12-13 新增限時免費條目 `subq-savant-1.4-free` 與 `muse-ember-1.1-free`，並依使用者裁定移除 4 條付費條目 `minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`，見行為變更第 125 條）**'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5(移除4條、新增muse-ember-1.1-free)
             readme.includes('//.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰'),
             readme.includes('**沒有 REST 類 Go 條目**'),
             readme.includes('**遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**'),
@@ -377,7 +382,7 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
             gate.includes('也無法讓Unlimited之免費期模型(iceman-contributor-free; 原另有beam-free, 2026-12-02因上游下架自內建目錄移除)免於被一併略過。'),
             gate.includes('免費期條目(iceman-contributor-free; 原另有beam-free, 2026-12-02已自內建目錄移除)亦被略過。'),
             !gate.includes('crouton'),
-            head.includes('②7條ocgo:條目帶detectTruncation: true'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7
+            head.includes('②5條ocgo:條目帶detectTruncation: true'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
     })
@@ -566,23 +571,19 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
     })
 
-    it('條目註解之月額來源與Go Teams: 條目區共通註解改指Console Go頁、已無Go Teams欄; minimax條「月額$20(最低)」限定為本目錄條目中最低; 各條月額與2026-12-09表一致', function() {
+    it('條目註解之月額來源與Go Teams: 條目區共通註解改指Console Go頁、已無Go Teams欄; 各條月額與2026-12-09表一致(2026-12-13 dai1139c移除minimax／qwen／mimo／muse-spark四條後, 仍標月額者為deepseek、glm-5.3-flash; 該四條之月額句隨條目刪除, 其單價與月額改載檔頭紀錄)', function() {
         let r = [
             providersSrc.includes('//「月額」為Console Go頁(2026-12-09 Limits分頁, 見檔頭★官方月額表★)之Go方案(Go Plus另計; 該表已無Go Teams欄)每模型「只用該模型時」之月額(全部Go模型共用同一組額度)'),
             !providersSrc.includes('之Go方案(Go Plus／Go Teams另計)每模型月額'),
-            entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('月額$20(本目錄條目中最低; 2026-12-09表另有多個未收模型為$15)'),
-            !entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('月額$20(最低)'),
-            //「密集使用最先到頂」限定為只用該模型時(額度為全部Go模型共用; 外審B E1)
-            entrySrc('ocgo:opencode-go/minimax-m3.1-flash').includes('5小時視窗僅$4(月額之20%), 只用該模型時, 密集使用最先到頂(額度為全部Go模型共用)。'),
+            //被移除之minimax條原載「月額$20(本目錄條目中最低…)」「密集使用最先到頂」之句已隨條目刪除(不再有條目註解宣稱「本目錄條目中最低」)
+            entrySrc('ocgo:opencode-go/minimax-m3.1-flash') === '' && !providersSrc.includes('月額$20(本目錄條目中最低; 2026-12-09表另有多個未收模型為$15)'),
+            !providersSrc.includes('月額$20(最低)'),
+            !providersSrc.includes('5小時視窗僅$4(月額之20%), 只用該模型時, 密集使用最先到頂(額度為全部Go模型共用)。'),
         ]
         //各條之月額(註解) ↔ 2026-12-09表之Go月額(自SNAPSHOT_ROWS取, 列名對照: 條目id → 頁面列名)
         let NAMES = {
             'ocgo:opencode-go/deepseek-v4.1-flash': ['DeepSeek V4.1 Flash 1017', '月額$100'],
-            'ocgo:opencode-go/minimax-m3.1-flash': ['MiniMax M3.1 Flash', '月額$20'],
-            'ocgo:opencode-go/qwen3.8-flash': ['Qwen3.8 Flash', '月額$30'],
             'ocgo:opencode-go/glm-5.3-flash': ['GLM-5.3-Flash', '月額$60'],
-            'ocgo:opencode-go/mimo-v2.6-flash': ['MiMo-V2.6-Flash', '月額$60'],
-            'ocgo:opencode-go/muse-spark-1.3-contributor': ['Muse Spark 1.3 Contributor Limited regions', '月額$60'],
         }
         for (let [id, [name, note]] of Object.entries(NAMES)) {
             let row = SNAPSHOT_ROWS.find((s) => s.startsWith(`| ${name} | `))
@@ -609,7 +610,7 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
         assert.strict.deepEqual(r, [true, true, true, true, true, false])
     })
 
-    it('2026-12-09清單新見hy4-flash／hy4／glm-5.4: 記入檔頭、本輪均不收、hy4-flash待第1042項實測後另議; ocgo:條目仍7條且不含此三者', function() {
+    it('2026-12-09清單新見hy4-flash／hy4／glm-5.4: 記入檔頭、本輪均不收、hy4-flash待第1042項實測後另議; ocgo:條目現為5條(2026-12-13 dai1139新增subq-savant-1.4-free前為7條; dai1139c移除4條並新增muse-ember-1.1-free後5條)且不含此三者', function() {
         let r = [
             goHead.includes('【2026-12-09 Go型錄新見(本輪不收為條目)】主控2026-12-09 13:2x匿名GET Go模型清單端點'),
             goHead.includes('列36個id, 含hy4-flash、hy4、glm-5.4、claude-haiku-5-5(完整清單本輪未重抓, 本套件未連網核對);'),
@@ -618,7 +619,7 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
         ]
         let goIds = providers.map((p) => p.id).filter((id) => id.startsWith('ocgo:'))
         r.push(goIds.length, goIds.some((id) => /hy4|glm-5\.4/.test(id)))
-        assert.strict.deepEqual(r, [true, true, true, true, 7, false])
+        assert.strict.deepEqual(r, [true, true, true, true, 5, false])
     })
 
     it('多把金鑰換鑰之副作用警示: 檔頭Go段與README各一句(換金鑰即以完整提示詞重新開始; 會寫檔之任務後一把在已被改過之環境重跑、結果不可用; 此類任務只給一把金鑰, 到頂即停; --session續接未實測); 本輪只補文件', function() {

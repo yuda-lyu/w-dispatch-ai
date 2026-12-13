@@ -16,7 +16,7 @@ netGuard()
 //   P4 條目欄位經resolveProviders展開後原樣保留(可用patch覆寫)
 
 
-let PINNED = ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'] //oc:opencode/iceman-free: 2026-11-30 da762新增(context 262144、型錄輸出上限131072, 同理明給32000); 原首條oc:opencode/flint-40b-free於2026-12-10 dai1063因上游下架移除
+let PINNED = ['oc:opencode/nemotron-3.5-lightning-free', 'oc:opencode/flint-v1.1-free', 'oc:opencode/iceman-free', 'ocgo:opencode-go/iceman-contributor-free'] //oc:opencode/iceman-free: 2026-11-30 da762新增(context 262144、型錄輸出上限131072, 同理明給32000); 原首條oc:opencode/flint-40b-free於2026-12-10 dai1063因上游下架移除; oc:opencode/flint-v1.1-free: 2026-12-13 dai1139新增(context 262144、型錄輸出上限262144, 另一個id)
 
 
 describe('providers目錄之輸出上限與截斷偵測欄位', function() {
@@ -27,15 +27,15 @@ describe('providers目錄之輸出上限與截斷偵測欄位', function() {
         assert.strict.deepEqual(r, [true, true])
     })
 
-    it('P2: outputTokenMax: 32000恰為context 262144級之PINNED(原三條; 2026-11-30起四條; 2026-12-10 dai1063下架flint-40b-free後三條), 其餘條目不帶', function() {
+    it('P2: outputTokenMax: 32000恰為context 262144級之PINNED(原三條; 2026-11-30起四條; 2026-12-10 dai1063下架flint-40b-free後三條; 2026-12-13 dai1139新增flint-v1.1-free後四條), 其餘條目不帶(含同批新增之muse-ember、subq-savant: 1M級以上脈絡, 用套件預設)', function() {
         let withCap = providers.filter((p) => 'outputTokenMax' in p).map((p) => [p.id, p.outputTokenMax])
         assert.strict.deepEqual(withCap, PINNED.map((id) => [id, 32000]).sort((a, b) => providers.findIndex((p) => p.id === a[0]) - providers.findIndex((p) => p.id === b[0])))
     })
 
-    it('P3: detectTruncation只出現在kind opencode條目, 且恰為7條ocgo:條目(true; 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7); oc:與其他kind不帶', function() {
+    it('P3: detectTruncation只出現在kind opencode條目, 且恰為5條ocgo:條目(true; 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 移除4條付費款並新增muse-ember Go版, 8 → 5); oc:與其他kind不帶', function() {
         let withDt = providers.filter((p) => 'detectTruncation' in p)
         let r = [withDt.every((p) => p.kind === 'opencode'), withDt.map((p) => p.id.startsWith('ocgo:')), withDt.every((p) => p.detectTruncation === true), withDt.length]
-        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 7])
+        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 5])
     })
 
     it('P4: 經resolveProviders展開後欄位保留, patch可覆寫outputTokenMax', function() {
