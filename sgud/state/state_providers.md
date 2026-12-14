@@ -51,7 +51,7 @@
 
 ## 三、已知待辦
 
-- **待裁示**:①`beam-contributor` 是否收錄——須以已訂閱之金鑰依 R-OCGO-1⑩ 實測(費用型態:免費期／訂閱外計費／他;可用性;脈絡;隱私:官方標訓練 true、限地區),由主控／使用者定.②主控任務書所述「`beam-contributor` 為付費款」與型錄欄位(單價 0、`monthly_usage` null)不符,請主控核對來源(官方 Go 頁之模型表為客戶端渲染,本輪無從佐證).
+- **待裁示**:①~~`beam-contributor` 是否收錄~~(已於 2026-12-14 dai1148c 依常設規則實測全過並收錄,見 `state_freestanding.md` 六;②之「任務書稱付費款」與型錄欄位不符,依 dai1148c 之官方頁〈費用〉原文「免費」〔限時、限地區〕為準,記於報告)——當時之裁示條件:須以已訂閱之金鑰依 R-OCGO-1⑩ 實測(費用型態:免費期／訂閱外計費／他;可用性;脈絡;隱私:官方標訓練 true、限地區),由主控／使用者定.②主控任務書所述「`beam-contributor` 為付費款」與型錄欄位(單價 0、`monthly_usage` null)不符,請主控核對來源(官方 Go 頁之模型表為客戶端渲染,本輪無從佐證).
 - **下游同步(屬主控;只列不改,明細見本輪報告〈下游影響〉)**:①使用端 w-knowledge-capture 之 `DEFAULT_FREE_MODELS` 含 `oc:opencode/beam-free`,升級本套件後其 `unit-bench` 三案(目錄內、與 `freeModelsOf()` 一致、前三條次序)轉紅;②主控外審 C 類審查者鏈(`tools/reviewers.json`、`tools/dispatch-rules.md`)之第二順位 `beam`(`opencode/beam-free`)已失效;③AI 設定庫技能 `dispatch-opencode` 之條目表／Go 條目表／預設與例外敘述仍列兩條為現行條目.
 - 下架判準之呼叫條件未驗(同上);5 小時、週視窗到頂時免費期模型是否仍可呼叫未測(R-OCGO-5 待實證條件改以 `iceman-contributor-free` 為對象).
 - README／`g.mjs`／JSDoc 範例改以 `opencode/deepseek-v4.1-flash-free`,範例輸出註解(`// => … true 完成`)由 id 字樣替換而得,**未重跑**(本輪禁呼模型).

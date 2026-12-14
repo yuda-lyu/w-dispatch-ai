@@ -42,6 +42,7 @@ let FLINT = 'oc:opencode/flint-v1.1-free'
 let SUBQ_GO = 'ocgo:opencode-go/subq-savant-1.4-free'
 let MUSE_GO = 'ocgo:opencode-go/muse-ember-1.1-free' //dai1139當時未收; 2026-12-13 dai1139c補測四項皆過而收錄(最末ocgo:)
 let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO, MUSE_GO]
+let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c重測通過而收錄(最末ocgo:; 不屬dai1139之新增五條, 故不入NEW_IDS; 逐欄斷言見unit-providersBeamContributorGo)
 
 //oc:opencode/*之現行順序(10條; 2026-12-13 dai1139b起三條新增者接在iceman-free之後)
 let OC_ORDER = [
@@ -57,13 +58,14 @@ let OC_ORDER = [
     FLINT,
 ]
 
-//ocgo:之現行順序(5條; 2026-12-13 dai1139b起subq-savant接在最末、dai1139c移除4條付費款並於其後接muse-ember)
+//ocgo:之現行順序(6條; 2026-12-13 dai1139b起subq-savant接在最末、dai1139c移除4條付費款並於其後接muse-ember、2026-12-14 dai1148c再於最末接beam-contributor)
 let GO_ORDER = [
     'ocgo:opencode-go/deepseek-v4.1-flash',
     'ocgo:opencode-go/glm-5.3-flash',
     'ocgo:opencode-go/iceman-contributor-free',
     SUBQ_GO,
     MUSE_GO,
+    BEAM_GO,
 ]
 
 //新增前之37條(HEAD 8cc8741)依序之id去掉dai1139c移除之4條付費ocgo:(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)之33條; 新增後去掉新增之5條須恰為此序(N4)
@@ -214,7 +216,7 @@ describe('providers新增條目: muse-ember、subq-savant、flint-v1.1(oc:)與su
             assert.strict.deepEqual(idsOf(providers.filter((p) => p.id.startsWith('oc:opencode/'))), OC_ORDER)
         })
 
-        it('ocgo:恰5條且依序為GO_ORDER(deepseek → glm-5.3-flash → iceman-contributor-free → subq-savant → muse-ember; dai1139c移除4條付費款後, 所餘3條之相對順序不動, subq-savant、muse-ember依序接在最末)', function() {
+        it('ocgo:恰6條且依序為GO_ORDER(deepseek → glm-5.3-flash → iceman-contributor-free → subq-savant → muse-ember → beam-contributor; dai1139c移除4條付費款後, 所餘3條之相對順序不動, subq-savant、muse-ember依序接在最末; 2026-12-14 dai1148c再於最末接beam-contributor)', function() {
             assert.strict.deepEqual(idsOf(providers.filter((p) => p.id.startsWith('ocgo:'))), GO_ORDER)
         })
 
@@ -224,20 +226,20 @@ describe('providers新增條目: muse-ember、subq-savant、flint-v1.1(oc:)與su
             let base = ids.indexOf('oc:opencode/nemotron-3.5-super-vl-free')
             assert.strict.deepEqual(pos, [base + 1, base + 2, base + 3, base + 4])
             assert.strict.deepEqual(ids[base + 5], 'ocgo:opencode-go/deepseek-v4.1-flash')
-            //ocgo:之subq接在iceman-contributor-free之後(dai1139c移除其間4條付費款)、其後接muse-ember(Go)、再其後為agy:群
+            //ocgo:之subq接在iceman-contributor-free之後(dai1139c移除其間4條付費款)、其後接muse-ember(Go)、beam-contributor(2026-12-14 dai1148c)、再其後為agy:群
             let g = ids.indexOf(SUBQ_GO)
-            assert.strict.deepEqual([ids[g - 1], ids[g + 1], ids[g + 2]], ['ocgo:opencode-go/iceman-contributor-free', MUSE_GO, 'agy:gemini-3.8-flash-high'])
+            assert.strict.deepEqual([ids[g - 1], ids[g + 1], ids[g + 2], ids[g + 3]], ['ocgo:opencode-go/iceman-contributor-free', MUSE_GO, BEAM_GO, 'agy:gemini-3.8-flash-high'])
         })
 
-        it('N4: 去掉新增5條後恰為原37條去掉dai1139c移除之4條付費ocgo:之33條之id且相對順序零改動(新條目僅插入、移除者僅此4條)', function() {
-            let rest = idsOf(providers).filter((id) => !NEW_IDS.includes(id))
+        it('N4: 去掉新增5條(與2026-12-14 dai1148c新增之beam-contributor)後恰為原37條去掉dai1139c移除之4條付費ocgo:之33條之id且相對順序零改動(新條目僅插入、移除者僅此4條)', function() {
+            let rest = idsOf(providers).filter((id) => !NEW_IDS.includes(id) && id !== BEAM_GO)
             assert.strict.deepEqual(rest, ORIGINAL_33)
         })
 
-        it('N4: 條數38(oc:opencode/* 10、ocgo: 5、未設OPENCODE_GO_KEYS者33; 對已發布1.0.153之37條為oc 7 → 10、ocgo 7 → 5、未設者30 → 33), id不重複; README「量級感受」句所載之條數與由目錄推得者一致', function() {
+        it('N4: 條數39(oc:opencode/* 10、ocgo: 6、未設OPENCODE_GO_KEYS者33; 對已發布1.0.153之37條為oc 7 → 10、ocgo 7 → 6、未設者30 → 33, 其中dai1139c後為38／5, 2026-12-14 dai1148c新增beam-contributor後為39／6), id不重複; README「量級感受」句所載之條數與由目錄推得者一致', function() {
             let c = countsOf(providers)
             let ids = idsOf(providers)
-            assert.strict.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 38, go: 5, noGo: 33, ocFree: 10 }, 38, { total: 38, go: 5, noGo: 33 }])
+            assert.strict.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 39, go: 6, noGo: 33, ocFree: 10 }, 39, { total: 39, go: 6, noGo: 33 }])
             assert.ok(read('README.md').includes(scaleSentenceOf(c)), 'README「量級感受」句與目錄條數不一致(應為: ' + scaleSentenceOf(c) + ')')
         })
 
@@ -272,14 +274,14 @@ describe('providers新增條目: muse-ember、subq-savant、flint-v1.1(oc:)與su
             assert.strict.deepEqual([idsOf(r2.providers), r2.providers[0].keys, 'envVar' in r2.providers[0], r2.skipped], [[SUBQ_GO], ['oc_sk_aaa111', 'oc_sk_bbb222'], false, []])
         })
 
-        it('全取且未設OPENCODE_GO_KEYS: providers為33條(含三條新增oc:、不含5條ocgo:); 設有OPENCODE_GO_KEYS: 38條中除未設其他金鑰之條目外含5條ocgo:', function() {
+        it('全取且未設OPENCODE_GO_KEYS: providers為33條(含三條新增oc:、不含6條ocgo:); 設有OPENCODE_GO_KEYS: 39條中除未設其他金鑰之條目外含6條ocgo:', function() {
             let r0 = resolveProviders(providers, { env: {} })
             let r1 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
             let ids0 = idsOf(r0.providers)
             let ids1 = idsOf(r1.providers)
             assert.strict.deepEqual(
                 [ids0.includes(MUSE) && ids0.includes(SUBQ) && ids0.includes(FLINT), ids0.some((id) => id.startsWith('ocgo:')), idsOf(r1.providers.filter((p) => p.id.startsWith('ocgo:'))), ids1.length - ids0.length],
-                [true, false, GO_ORDER, 5],
+                [true, false, GO_ORDER, 6],
             )
         })
 
@@ -457,10 +459,10 @@ process.stdin.on('end', () => {
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('resolveProviders.mjs之JSDoc與outputTokenMax.mjs之註解隨條數同步(內建條目共38條〔2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:〕; 明給32000者四條)', function() {
+        it('resolveProviders.mjs之JSDoc與outputTokenMax.mjs之註解隨條數同步(內建條目共39條〔2026-12-14 dai1148c: 38 + beam-contributor; 此前2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條〕; 明給32000者四條)', function() {
             let rp = read('src/resolveProviders.mjs')
             let ot = read('src/outputTokenMax.mjs')
-            assert.strict.deepEqual([rp.includes('內建條目共38條〔含5條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含8條OpenCode Go之ocgo:'), /flint-v1\.1-free/.test(ot)], [true, false, true])
+            assert.strict.deepEqual([rp.includes('內建條目共39條〔含6條OpenCode Go之ocgo:'), rp.includes('內建條目共38條〔含5條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含8條OpenCode Go之ocgo:'), /flint-v1\.1-free/.test(ot)], [true, false, false, true])
         })
 
         it('README行為變更第125條(2026-12-13 dai1139b改寫、dai1139c再改): 新增五條且移除四條付費ocgo:、排序依實測且不依隱私、官方Privacy原文逐字(含Go版muse-ember)、不再有「勿走這三條」、實測範圍(subq只測到約100萬、flint脈絡長度補測)、REST 429不收zen:版、muse Go由未收改已收(dai1139c以key#1四項皆過)、使用上限、對1.0.153之37 → 38、tidepool重測仍失敗與下游提醒、移除4條之改前改後與須做之事', function() {

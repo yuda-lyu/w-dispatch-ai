@@ -32,10 +32,10 @@ describe('providers目錄之輸出上限與截斷偵測欄位', function() {
         assert.strict.deepEqual(withCap, PINNED.map((id) => [id, 32000]).sort((a, b) => providers.findIndex((p) => p.id === a[0]) - providers.findIndex((p) => p.id === b[0])))
     })
 
-    it('P3: detectTruncation只出現在kind opencode條目, 且恰為5條ocgo:條目(true; 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 移除4條付費款並新增muse-ember Go版, 8 → 5); oc:與其他kind不帶', function() {
+    it('P3: detectTruncation只出現在kind opencode條目, 且恰為6條ocgo:條目(true; 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 移除4條付費款並新增muse-ember Go版, 8 → 5; 2026-12-14 dai1148c: 新增beam-contributor, 5 → 6); oc:與其他kind不帶', function() {
         let withDt = providers.filter((p) => 'detectTruncation' in p)
         let r = [withDt.every((p) => p.kind === 'opencode'), withDt.map((p) => p.id.startsWith('ocgo:')), withDt.every((p) => p.detectTruncation === true), withDt.length]
-        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 5])
+        assert.strict.deepEqual(r, [true, withDt.map(() => true), true, 6])
     })
 
     it('P4: 經resolveProviders展開後欄位保留, patch可覆寫outputTokenMax', function() {

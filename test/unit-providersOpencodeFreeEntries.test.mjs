@@ -314,7 +314,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
     it('providers.mjs條目註解: iceman-free之官方Privacy原文(資料保留並用於改進模型; 2026-12-13 dai1139b起註明由使用端自行決定, 不再標勿送敏感內容)、位置為歷史沿革、實測與未測項、CLI目錄欄位、實測耗時; seaglass已移除之註記與tidepool未收之註記', function() {
         let s = read('src/providers.mjs')
         let a = s.indexOf('//以下iceman-free條目2026-11-30新增(主控任務20261130113736之da762')
-        let b = s.indexOf('//══ 以下5條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條; 2026-12-13 dai1139: 7條改為8條; 2026-12-13 dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free)
+        let b = s.indexOf('//══ 以下6條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條; 2026-12-13 dai1139: 7條改為8條; 2026-12-13 dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5條改為6條(新增beam-contributor)
         let blk = a >= 0 && b > a ? s.slice(a, b) : ''
         let r = [
             blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('Iceman Free: During its free period, collected data is retained and used to improve the model.') && blk.includes('可送何種資料由使用端自行決定, 本套件不代為取捨') && !blk.includes('敏感內容、個人資料、專案程式碼勿走此條'),

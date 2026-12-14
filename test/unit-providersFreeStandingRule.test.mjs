@@ -41,7 +41,9 @@ let FLINT = 'oc:opencode/flint-v1.1-free'
 let SUBQ_GO = 'ocgo:opencode-go/subq-savant-1.4-free'
 let MUSE_GO = 'ocgo:opencode-go/muse-ember-1.1-free' //2026-12-13 dai1139c新增(最末ocgo:, 接在SUBQ_GO之後)
 let TIDEPOOL = 'oc:opencode/tidepool-alpha-free'
+let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c新增(最末ocgo:, 接在MUSE_GO之後; 會以請求資料訓練, 由使用端自行決定; 逐欄斷言見unit-providersBeamContributorGo)
 let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO, MUSE_GO]
+let isOriginal33 = (p) => !NEW_IDS.includes(p.id) && p.id !== BEAM_GO //原33條(去掉dai1139b／c新增之5條與dai1148c新增之beam-contributor)
 //2026-12-13 dai1139c移除之4條付費ocgo:(使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」; 兩個工作區皆回Model access is disabled)
 let REMOVED_GO = [
     'ocgo:opencode-go/minimax-m3.1-flash',
@@ -170,17 +172,17 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('A 順序與位置(③)', function() {
 
-        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增5條後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共38條)', function() {
-            let orig = providers.filter((p) => !NEW_IDS.includes(p.id))
+        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增5條與2026-12-14 dai1148c新增之beam-contributor後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共39條)', function() {
+            let orig = providers.filter(isOriginal33)
             assert.strict.deepEqual(
                 [HASH33.length, new Set(HASH33.map((x) => x[0])).size, orig.length, providers.length],
-                [33, 33, 33, 38],
+                [33, 33, 33, 39],
             )
             assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH33)
         })
 
         it('A1b 雜湊函式有鑑別力: 改一個欄位值、增一個欄位、刪巢狀欄位、對調兩條之順序皆使A1之比對轉紅; 且33條皆可JSON往返而不遺失(無函式或undefined)', function() {
-            let orig = providers.filter((p) => !NEW_IDS.includes(p.id))
+            let orig = providers.filter(isOriginal33)
             let table = (arr) => arr.map((p) => [p.id, hashOf(p)])
             let base = JSON.stringify(table(orig))
             let withPerm = orig.find((p) => p.config && p.config.permission)
@@ -194,14 +196,14 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             assert.strict.deepEqual(orig.map((p) => JSON.stringify(canon(JSON.parse(JSON.stringify(p)))) === JSON.stringify(canon(p))), orig.map(() => true))
         })
 
-        it('A2 位置: iceman-free之後連續為muse-ember → subq-savant → flint-v1.1, flint之後緊接首條ocgo:(deepseek-v4.1-flash); ocgo:共5條, 順序deepseek → glm-5.3-flash → iceman-contributor-free → subq → muse-ember, muse-ember(Go)為ocgo:群最末且其後為agy:gemini-3.8-flash-high; 新增之oc:條目不在iceman-free之前', function() {
+        it('A2 位置: iceman-free之後連續為muse-ember → subq-savant → flint-v1.1, flint之後緊接首條ocgo:(deepseek-v4.1-flash); ocgo:共6條, 順序deepseek → glm-5.3-flash → iceman-contributor-free → subq → muse-ember → beam-contributor, beam-contributor(2026-12-14 dai1148c新收)為ocgo:群最末且其後為agy:gemini-3.8-flash-high; 新增之oc:條目不在iceman-free之前', function() {
             let i = ids.indexOf(ICEMAN)
             assert.ok(i >= 0, '前提: iceman-free須在目錄內')
             assert.strict.deepEqual(ids.slice(i, i + 5), [ICEMAN, MUSE, SUBQ, FLINT, 'ocgo:opencode-go/deepseek-v4.1-flash'])
             let goIds = ids.filter((x) => x.startsWith('ocgo:'))
             assert.strict.deepEqual(
-                [goIds.length, goIds[goIds.length - 1], goIds[goIds.length - 2], ids[ids.indexOf(MUSE_GO) + 1]],
-                [5, MUSE_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'],
+                [goIds.length, goIds[goIds.length - 1], goIds[goIds.length - 2], ids[ids.indexOf(BEAM_GO) + 1]],
+                [6, BEAM_GO, MUSE_GO, 'agy:gemini-3.8-flash-high'],
             )
             assert.strict.deepEqual(goIds, [
                 'ocgo:opencode-go/deepseek-v4.1-flash',
@@ -209,6 +211,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
                 'ocgo:opencode-go/iceman-contributor-free',
                 SUBQ_GO,
                 MUSE_GO,
+                BEAM_GO,
             ])
             //oc:群連續、無他種條目夾入(agnes除外, 其在最前)
             let ocIdx = ids.map((x, k) => (x.startsWith('oc:opencode/') ? k : -1)).filter((k) => k >= 0)
@@ -222,7 +225,8 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             [SUBQ, MUSE, FLINT],
             [FLINT, SUBQ, 'ocgo:opencode-go/deepseek-v4.1-flash'],
             [SUBQ_GO, 'ocgo:opencode-go/iceman-contributor-free', MUSE_GO], //dai1139c: 4條付費款移除後前為iceman-contributor-free; 其後接新收之muse-ember(Go)
-            [MUSE_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'], //dai1139c新收; 「最末ocgo:」之後緊接agy:
+            [MUSE_GO, SUBQ_GO, BEAM_GO], //dai1139c新收; 2026-12-14 dai1148c起其後接新收之beam-contributor
+            [BEAM_GO, MUSE_GO, 'agy:gemini-3.8-flash-high'], //2026-12-14 dai1148c新收; 「最末ocgo:」之後緊接agy:
         ]
         for (let [id, prev, next] of NEIGHBOURS) {
             it(`A2b ${id}之緊鄰: 前為${prev}、後為${next}`, function() {
@@ -325,7 +329,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
         it('重測之失敗形狀、時長與日期同時載於檔頭紀錄④、條目後之說明、README第125條⑦與帳本; 不收之原因為上游不可用而非隱私', function() {
             let headRec = head.slice(head.indexOf('2026-12-13之改序與補測'))
-            let note = body.slice(body.indexOf('//(tidepool-alpha-free未收'), body.indexOf('//══ 以下5條為OpenCode Go'))
+            let note = body.slice(body.indexOf('//(tidepool-alpha-free未收'), body.indexOf('//══ 以下6條為OpenCode Go'))
             assert.ok(note.length > 100, '前提: 須取得條目後之tidepool說明')
             let r = [
                 ['CLI簡答79.9s', '推理題72.6s', 'read 71.7s', '寫檔金絲雀74.1s', "errorType 'exec'", 'Model is unavailable.', 'HTTP 400 server_error', '0.3~0.5s', 'big-pickle', '429', '2026-12-13', '非隱私考量'].map((s) => headRec.includes(s)),
@@ -340,10 +344,10 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('E 文字: 取捨用語改為由使用端決定、官方原文逐字、歷史紀錄原樣(④)', function() {
 
-        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部38條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:); 偵測函式對含取捨用語之字串確實回報', function() {
+        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部39條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor); 偵測函式對含取捨用語之字串確實回報', function() {
             let entryCount = (body.match(/\n {8}id: '/g) || []).length + 1 //首條之id行與其前同為「        id: '」, 切點在其後故少計首條
             assert.ok(firstEntryAt > 0 && body.length > 20000, '前提: 須切得首條條目起之條目區')
-            assert.strict.deepEqual([entryCount, bannedIn(body)], [38, []])
+            assert.strict.deepEqual([entryCount, bannedIn(body)], [39, []])
             //自測: 偵測函式不是永遠回空
             assert.strict.deepEqual(bannedIn('敏感內容勿走此條; 殿後; 只送無害短提示; 不送大脈絡; 勿送'), BANNED)
         })
