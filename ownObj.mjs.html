@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="utf-8">
+    <title>ownObj.mjs - Documentation</title>
+    
+    
+    <script src="scripts/prettify/prettify.js"></script>
+    <script src="scripts/prettify/lang-css.js"></script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc.css">
+    <script src="scripts/nav.js" defer></script>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+
+<input type="checkbox" id="nav-trigger" class="nav-trigger" />
+<label for="nav-trigger" class="navicon-button x">
+  <div class="navicon"></div>
+</label>
+
+<label for="nav-trigger" class="overlay"></label>
+
+<nav >
+    
+    
+    <h2><a href="index.html">Home</a></h2><h3>Global</h3><ul><li><a href="global.html#NO_SIDE_EFFECT">NO_SIDE_EFFECT</a></li><li><a href="global.html#OUTCOME_TEXT">OUTCOME_TEXT</a></li><li><a href="global.html#WDispatchAi">WDispatchAi</a></li><li><a href="global.html#accountIdOf">accountIdOf</a></li><li><a href="global.html#accountTagOf">accountTagOf</a></li><li><a href="global.html#adapters">adapters</a></li><li><a href="global.html#addErrorDetail">addErrorDetail</a></li><li><a href="global.html#addFailureKind">addFailureKind</a></li><li><a href="global.html#addUpstream">addUpstream</a></li><li><a href="global.html#adoptThenable">adoptThenable</a></li><li><a href="global.html#agyGroupIn">agyGroupIn</a></li><li><a href="global.html#agyGroupOf">agyGroupOf</a></li><li><a href="global.html#agyGroupsOf">agyGroupsOf</a></li><li><a href="global.html#agyPrint">agyPrint</a></li><li><a href="global.html#applyCool">applyCool</a></li><li><a href="global.html#applyOutputTokenMax">applyOutputTokenMax</a></li><li><a href="global.html#asText">asText</a></li><li><a href="global.html#assertArrOpt">assertArrOpt</a></li><li><a href="global.html#assertObjOpt">assertObjOpt</a></li><li><a href="global.html#assertReadable">assertReadable</a></li><li><a href="global.html#attachErrorType">attachErrorType</a></li><li><a href="global.html#authSecretsOf">authSecretsOf</a></li><li><a href="global.html#awaitUserFn">awaitUserFn</a></li><li><a href="global.html#baseErrorOf">baseErrorOf</a></li><li><a href="global.html#budgetFor">budgetFor</a></li><li><a href="global.html#buildChain">buildChain</a></li><li><a href="global.html#buildKeyEnv">buildKeyEnv</a></li><li><a href="global.html#cachedQuery">cachedQuery</a></li><li><a href="global.html#callAiWithFallback">callAiWithFallback</a></li><li><a href="global.html#callHookSync">callHookSync</a></li><li><a href="global.html#callOnce">callOnce</a></li><li><a href="global.html#capByHints">capByHints</a></li><li><a href="global.html#castBudgetMs">castBudgetMs</a></li><li><a href="global.html#castCountOr">castCountOr</a></li><li><a href="global.html#castOutputTokenMax">castOutputTokenMax</a></li><li><a href="global.html#castPintOr">castPintOr</a></li><li><a href="global.html#castTimerMs">castTimerMs</a></li><li><a href="global.html#checkAgyStdinSupport">checkAgyStdinSupport</a></li><li><a href="global.html#checkArrOpt">checkArrOpt</a></li><li><a href="global.html#checkConfigOpt">checkConfigOpt</a></li><li><a href="global.html#checkGoQuota">checkGoQuota</a></li><li><a href="global.html#checkObjOpt">checkObjOpt</a></li><li><a href="global.html#checkObjValues">checkObjValues</a></li><li><a href="global.html#checkReadObj">checkReadObj</a></li><li><a href="global.html#checkSafeOpts">checkSafeOpts</a></li><li><a href="global.html#checkTarget">checkTarget</a></li><li><a href="global.html#chkLog">chkLog</a></li><li><a href="global.html#clampUntilMs">clampUntilMs</a></li><li><a href="global.html#classifyCliFailure">classifyCliFailure</a></li><li><a href="global.html#classifyFetchError">classifyFetchError</a></li><li><a href="global.html#classifyLimitLine">classifyLimitLine</a></li><li><a href="global.html#classifyRestFailure">classifyRestFailure</a></li><li><a href="global.html#claudeLimitUntilOf">claudeLimitUntilOf</a></li><li><a href="global.html#cleanLine">cleanLine</a></li><li><a href="global.html#clearAgyStdinSupportCache">clearAgyStdinSupportCache</a></li><li><a href="global.html#cliSpawnGate">cliSpawnGate</a></li><li><a href="global.html#collectAdditional">collectAdditional</a></li><li><a href="global.html#collectCliEvidence">collectCliEvidence</a></li><li><a href="global.html#composeError">composeError</a></li><li><a href="global.html#coolCfgOf">coolCfgOf</a></li><li><a href="global.html#coolEntry">coolEntry</a></li><li><a href="global.html#coolingOf">coolingOf</a></li><li><a href="global.html#createAiCaller">createAiCaller</a></li><li><a href="global.html#createAiEventLogger">createAiEventLogger</a></li><li><a href="global.html#createCountCli">createCountCli</a></li><li><a href="global.html#createCpuSampler">createCpuSampler</a></li><li><a href="global.html#createCutTracker">createCutTracker</a></li><li><a href="global.html#createDenyWatch">createDenyWatch</a></li><li><a href="global.html#createFileStore">createFileStore</a></li><li><a href="global.html#createGateState">createGateState</a></li><li><a href="global.html#createLimitWatch">createLimitWatch</a></li><li><a href="global.html#createQuotaGateState">createQuotaGateState</a></li><li><a href="global.html#createStreamRedactor">createStreamRedactor</a></li><li><a href="global.html#createTail">createTail</a></li><li><a href="global.html#createTailCapture">createTailCapture</a></li><li><a href="global.html#createUsageCounter">createUsageCounter</a></li><li><a href="global.html#decodeJwtPayload">decodeJwtPayload</a></li><li><a href="global.html#defaultImages">defaultImages</a></li><li><a href="global.html#defaultIntegratePrompt">defaultIntegratePrompt</a></li><li><a href="global.html#descOf">descOf</a></li><li><a href="global.html#describeNonJsonBody">describeNonJsonBody</a></li><li><a href="global.html#dfQuotaTimeoutMs">dfQuotaTimeoutMs</a></li><li><a href="global.html#dfTimeoutMs">dfTimeoutMs</a></li><li><a href="global.html#directWindow">directWindow</a></li><li><a href="global.html#dispatchAi">dispatchAi</a></li><li><a href="global.html#dispatchAiFallback">dispatchAiFallback</a></li><li><a href="global.html#dispatchAiWkf">dispatchAiWkf</a></li><li><a href="global.html#dispatchAntigravity">dispatchAntigravity</a></li><li><a href="global.html#dispatchApiAnthropic">dispatchApiAnthropic</a></li><li><a href="global.html#dispatchApiOpenaiCompat">dispatchApiOpenaiCompat</a></li><li><a href="global.html#dispatchApiOpenaiResponses">dispatchApiOpenaiResponses</a></li><li><a href="global.html#dispatchApiTypesafeSystemone">dispatchApiTypesafeSystemone</a></li><li><a href="global.html#dispatchClaude">dispatchClaude</a></li><li><a href="global.html#dispatchCodex">dispatchCodex</a></li><li><a href="global.html#dispatchOpencode">dispatchOpencode</a></li><li><a href="global.html#emitLine">emitLine</a></li><li><a href="global.html#envStrOf">envStrOf</a></li><li><a href="global.html#errField">errField</a></li><li><a href="global.html#errorMessageOf">errorMessageOf</a></li><li><a href="global.html#exeStem">exeStem</a></li><li><a href="global.html#execCliOpt">execCliOpt</a></li><li><a href="global.html#extractJsonLoose">extractJsonLoose</a></li><li><a href="global.html#extractOutputText">extractOutputText</a></li><li><a href="global.html#fail">fail</a></li><li><a href="global.html#fetchQuotaJson">fetchQuotaJson</a></li><li><a href="global.html#filterOpencodeFree">filterOpencodeFree</a></li><li><a href="global.html#finOf">finOf</a></li><li><a href="global.html#findEnvKey">findEnvKey</a></li><li><a href="global.html#findFlagArg">findFlagArg</a></li><li><a href="global.html#findStdinConflictArg">findStdinConflictArg</a></li><li><a href="global.html#fingerprint">fingerprint</a></li><li><a href="global.html#finishOf">finishOf</a></li><li><a href="global.html#firstStr">firstStr</a></li><li><a href="global.html#fkOf">fkOf</a></li><li><a href="global.html#forgetQuota">forgetQuota</a></li><li><a href="global.html#fromBucket">fromBucket</a></li><li><a href="global.html#fromCodexUsageHttp">fromCodexUsageHttp</a></li><li><a href="global.html#fromLimitItem">fromLimitItem</a></li><li><a href="global.html#fromRpcWindow">fromRpcWindow</a></li><li><a href="global.html#fromTopField">fromTopField</a></li><li><a href="global.html#fromWindow">fromWindow</a></li><li><a href="global.html#getCliArgs">getCliArgs</a></li><li><a href="global.html#getErrorResult">getErrorResult</a></li><li><a href="global.html#getErrorType">getErrorType</a></li><li><a href="global.html#getFormatArg">getFormatArg</a></li><li><a href="global.html#getOpencodeLogPath">getOpencodeLogPath</a></li><li><a href="global.html#getQuotaAntigravity">getQuotaAntigravity</a></li><li><a href="global.html#getQuotaClaude">getQuotaClaude</a></li><li><a href="global.html#getQuotaCodex">getQuotaCodex</a></li><li><a href="global.html#gitEnv">gitEnv</a></li><li><a href="global.html#groupTextOf">groupTextOf</a></li><li><a href="global.html#gwOf">gwOf</a></li><li><a href="global.html#hasContent">hasContent</a></li><li><a href="global.html#incStreak">incStreak</a></li><li><a href="global.html#inheritedKeyOf">inheritedKeyOf</a></li><li><a href="global.html#initState">initState</a></li><li><a href="global.html#isCoolingRec">isCoolingRec</a></li><li><a href="global.html#isCustomEndpoint">isCustomEndpoint</a></li><li><a href="global.html#isFreeText">isFreeText</a></li><li><a href="global.html#isGoEntry">isGoEntry</a></li><li><a href="global.html#isKeyIndependentFail">isKeyIndependentFail</a></li><li><a href="global.html#isLinkVar">isLinkVar</a></li><li><a href="global.html#isOfficialAnthropicEntry">isOfficialAnthropicEntry</a></li><li><a href="global.html#isOfficialAnthropicUrl">isOfficialAnthropicUrl</a></li><li><a href="global.html#isSpawnFail">isSpawnFail</a></li><li><a href="global.html#isTimeoutLike">isTimeoutLike</a></li><li><a href="global.html#isTransientFailure">isTransientFailure</a></li><li><a href="global.html#isoOfMs">isoOfMs</a></li><li><a href="global.html#itemsOf">itemsOf</a></li><li><a href="global.html#judgeBudgetCut">judgeBudgetCut</a></li><li><a href="global.html#judgeGoUsage">judgeGoUsage</a></li><li><a href="global.html#judgeTruncated">judgeTruncated</a></li><li><a href="global.html#judgeWindowItems">judgeWindowItems</a></li><li><a href="global.html#keyFingerprint">keyFingerprint</a></li><li><a href="global.html#keyText">keyText</a></li><li><a href="global.html#keysAreActualAuth">keysAreActualAuth</a></li><li><a href="global.html#lastLines">lastLines</a></li><li><a href="global.html#learnQuotaFromFailure">learnQuotaFromFailure</a></li><li><a href="global.html#ledgerDrop">ledgerDrop</a></li><li><a href="global.html#ledgerFind">ledgerFind</a></li><li><a href="global.html#ledgerForget">ledgerForget</a></li><li><a href="global.html#ledgerMark">ledgerMark</a></li><li><a href="global.html#ledgerPut">ledgerPut</a></li><li><a href="global.html#listCodexRefs">listCodexRefs</a></li><li><a href="global.html#logAiOutcome">logAiOutcome</a></li><li><a href="global.html#logFlagsToAdd">logFlagsToAdd</a></li><li><a href="global.html#makeArrayCoverageValidator">makeArrayCoverageValidator</a></li><li><a href="global.html#maskApiKeys">maskApiKeys</a></li><li><a href="global.html#maskDiag">maskDiag</a></li><li><a href="global.html#maskFull">maskFull</a></li><li><a href="global.html#maskStreamCallbacks">maskStreamCallbacks</a></li><li><a href="global.html#maxFor">maxFor</a></li><li><a href="global.html#maxMinAttemptMs">maxMinAttemptMs</a></li><li><a href="global.html#mergeCatalogue">mergeCatalogue</a></li><li><a href="global.html#mergeOwn">mergeOwn</a></li><li><a href="global.html#minutesOf">minutesOf</a></li><li><a href="global.html#monthlyResetMsOf">monthlyResetMsOf</a></li><li><a href="global.html#norm">norm</a></li><li><a href="global.html#normRec">normRec</a></li><li><a href="global.html#normalizeFinishReason">normalizeFinishReason</a></li><li><a href="global.html#normalizeQueryResult">normalizeQueryResult</a></li><li><a href="global.html#nowOf">nowOf</a></li><li><a href="global.html#og">og</a></li><li><a href="global.html#omitOwn">omitOwn</a></li><li><a href="global.html#oneline">oneline</a></li><li><a href="global.html#opencodeGoUsage">opencodeGoUsage</a></li><li><a href="global.html#orStop">orStop</a></li><li><a href="global.html#orderGoKeys">orderGoKeys</a></li><li><a href="global.html#orderWaitMsOf">orderWaitMsOf</a></li><li><a href="global.html#ownGet">ownGet</a></li><li><a href="global.html#ownRead">ownRead</a></li><li><a href="global.html#parseAgyStream">parseAgyStream</a></li><li><a href="global.html#parseCodexEvents">parseCodexEvents</a></li><li><a href="global.html#parseDenyLine">parseDenyLine</a></li><li><a href="global.html#parseGoLimit">parseGoLimit</a></li><li><a href="global.html#parseIndexList">parseIndexList</a></li><li><a href="global.html#parseJsonArray">parseJsonArray</a></li><li><a href="global.html#parseJsonLines">parseJsonLines</a></li><li><a href="global.html#parseLogFields">parseLogFields</a></li><li><a href="global.html#parseModelIds">parseModelIds</a></li><li><a href="global.html#parseOpencodeEvents">parseOpencodeEvents</a></li><li><a href="global.html#parsePsComm">parsePsComm</a></li><li><a href="global.html#parseTasklistCsv">parseTasklistCsv</a></li><li><a href="global.html#pickUpstream">pickUpstream</a></li><li><a href="global.html#pickUsedPercent">pickUsedPercent</a></li><li><a href="global.html#pickWindow">pickWindow</a></li><li><a href="global.html#prefixOf">prefixOf</a></li><li><a href="global.html#prefixOverlapsSecret">prefixOverlapsSecret</a></li><li><a href="global.html#printLogsOn">printLogsOn</a></li><li><a href="global.html#probeAnthropicKey">probeAnthropicKey</a></li><li><a href="global.html#probeAnthropicKeys">probeAnthropicKeys</a></li><li><a href="global.html#probeOnce">probeOnce</a></li><li><a href="global.html#probeReadable">probeReadable</a></li><li><a href="global.html#querySnapshot">querySnapshot</a></li><li><a href="global.html#readAttemptHints">readAttemptHints</a></li><li><a href="global.html#readBodyCapped">readBodyCapped</a></li><li><a href="global.html#readBoolOpt">readBoolOpt</a></li><li><a href="global.html#readCallerObj">readCallerObj</a></li><li><a href="global.html#readDirsOpt">readDirsOpt</a></li><li><a href="global.html#readEnumOpt">readEnumOpt</a></li><li><a href="global.html#readEnvFile">readEnvFile</a></li><li><a href="global.html#readEnvOpt">readEnvOpt</a></li><li><a href="global.html#readExesOpt">readExesOpt</a></li><li><a href="global.html#readFunOpt">readFunOpt</a></li><li><a href="global.html#readJsonOrNull">readJsonOrNull</a></li><li><a href="global.html#readKey">readKey</a></li><li><a href="global.html#readKeys">readKeys</a></li><li><a href="global.html#readLimitHeaders">readLimitHeaders</a></li><li><a href="global.html#readMapOpt">readMapOpt</a></li><li><a href="global.html#readNameOpt">readNameOpt</a></li><li><a href="global.html#readOpencodeUpstream">readOpencodeUpstream</a></li><li><a href="global.html#readOwnOpt">readOwnOpt</a></li><li><a href="global.html#readPatchOpt">readPatchOpt</a></li><li><a href="global.html#readProviderOpt">readProviderOpt</a></li><li><a href="global.html#readState">readState</a></li><li><a href="global.html#readStrOpt">readStrOpt</a></li><li><a href="global.html#readTailLines">readTailLines</a></li><li><a href="global.html#readTickets">readTickets</a></li><li><a href="global.html#readTokenMaxOpt">readTokenMaxOpt</a></li><li><a href="global.html#reasonOf">reasonOf</a></li><li><a href="global.html#recheck">recheck</a></li><li><a href="global.html#redactApiKeyText">redactApiKeyText</a></li><li><a href="global.html#redactDeep">redactDeep</a></li><li><a href="global.html#redactResult">redactResult</a></li><li><a href="global.html#redactText">redactText</a></li><li><a href="global.html#remainingOf">remainingOf</a></li><li><a href="global.html#removeNewCodexRefs">removeNewCodexRefs</a></li><li><a href="global.html#reorderByCooling">reorderByCooling</a></li><li><a href="global.html#reorderKeysByCooling">reorderKeysByCooling</a></li><li><a href="global.html#resetLedgerNotice">resetLedgerNotice</a></li><li><a href="global.html#resetStreak">resetStreak</a></li><li><a href="global.html#reshapeAgyResult">reshapeAgyResult</a></li><li><a href="global.html#resolveCatalogue">resolveCatalogue</a></li><li><a href="global.html#resolveGoKeyOrder">resolveGoKeyOrder</a></li><li><a href="global.html#resolveProviders">resolveProviders</a></li><li><a href="global.html#resolveQuotaGate">resolveQuotaGate</a></li><li><a href="global.html#resolveSpawnGate">resolveSpawnGate</a></li><li><a href="global.html#resolveSubQuotaGate">resolveSubQuotaGate</a></li><li><a href="global.html#retryFits">retryFits</a></li><li><a href="global.html#retryRestCall">retryRestCall</a></li><li><a href="global.html#run">run</a></li><li><a href="global.html#runExecCli">runExecCli</a></li><li><a href="global.html#runFanout">runFanout</a></li><li><a href="global.html#runFanoutPipeline">runFanoutPipeline</a></li><li><a href="global.html#runGit">runGit</a></li><li><a href="global.html#runRolePipeline">runRolePipeline</a></li><li><a href="global.html#runText">runText</a></li><li><a href="global.html#safeValidate">safeValidate</a></li><li><a href="global.html#safeValidateAsync">safeValidateAsync</a></li><li><a href="global.html#salvageTruncatedArray">salvageTruncatedArray</a></li><li><a href="global.html#sampleRamDefault">sampleRamDefault</a></li><li><a href="global.html#secretHeaderValues">secretHeaderValues</a></li><li><a href="global.html#secretList">secretList</a></li><li><a href="global.html#settleUserValue">settleUserValue</a></li><li><a href="global.html#sigOf">sigOf</a></li><li><a href="global.html#snapChain">snapChain</a></li><li><a href="global.html#snapOwn">snapOwn</a></li><li><a href="global.html#splitKeys">splitKeys</a></li><li><a href="global.html#stateOf">stateOf</a></li><li><a href="global.html#streakOf">streakOf</a></li><li><a href="global.html#subFamilyOf">subFamilyOf</a></li><li><a href="global.html#subGateDecide">subGateDecide</a></li><li><a href="global.html#sweepCooling">sweepCooling</a></li><li><a href="global.html#tailOf">tailOf</a></li><li><a href="global.html#timeoutPatch">timeoutPatch</a></li><li><a href="global.html#toMs">toMs</a></li><li><a href="global.html#toQuotaLabel">toQuotaLabel</a></li><li><a href="global.html#toQuotaResult">toQuotaResult</a></li><li><a href="global.html#toQuotaScopedLabel">toQuotaScopedLabel</a></li><li><a href="global.html#toQuotaWindow">toQuotaWindow</a></li><li><a href="global.html#toSnapshot">toSnapshot</a></li><li><a href="global.html#triedText">triedText</a></li><li><a href="global.html#upstreamClassOf">upstreamClassOf</a></li><li><a href="global.html#upstreamFromLines">upstreamFromLines</a></li><li><a href="global.html#usedDetail">usedDetail</a></li><li><a href="global.html#validateNote">validateNote</a></li><li><a href="global.html#valueOf">valueOf</a></li><li><a href="global.html#verifyLedgerHit">verifyLedgerHit</a></li><li><a href="global.html#viaAppServer">viaAppServer</a></li><li><a href="global.html#viaHttp">viaHttp</a></li><li><a href="global.html#wallToUtc">wallToUtc</a></li><li><a href="global.html#windowApplies">windowApplies</a></li><li><a href="global.html#windowOf">windowOf</a></li><li><a href="global.html#windowToSeconds">windowToSeconds</a></li><li><a href="global.html#withOutputInfo">withOutputInfo</a></li><li><a href="global.html#writeTicket">writeTicket</a></li></ul>
+    
+</nav>
+
+<div id="main">
+    
+    <h1 class="page-title">ownObj.mjs</h1>
+    
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>// ownObj.mjs — 內部交接選項物件之「只含自有鍵、無原型」快照與合併(內部模組; 帳本R-OWNOPT-1之2026-12-14延伸[dai1158])
+//
+// 【為何需要】對外入口之opt已於入口以readOwnOpt取自有屬性快照(dai911), 但其後內部交接用之選項物件仍以展開(`{ ...a, ...b }`)、lodash omit、物件字面值組成——
+//   這些都是以Object.prototype為原型之一般物件, 其後以lodash get或屬性存取讀「未給之鍵」時會沿原型鏈讀到Object.prototype上之同名鍵(原型污染時,
+//   如被塞入validate、env、spawnGate、keys、quotaGate等), 令行為改變(換帳號、換端點、略過驗證、解除守門)。
+//   dspec〈輸入參數之檢測機制〉V4/V11: 只讀自有屬性、每鍵一次。故內部交接物件一律以無原型之快照承載: 沒有原型就沒有可被污染之繼承鍵。
+// 【七個函數與常數】(snapOwn、snapChain、mergeOwn、omitOwn、ownGet、ownRead、execCliOpt＋EXEC_CLI_READ_KEYS)
+//   snapOwn(v): 取一個物件之自有可列舉字串鍵之快照(無原型; 每鍵只讀一次, getter只被呼叫一次); 值原樣保留(含undefined, 供env、headers、body等「資料對映」使用, 不改其語意)
+//   mergeOwn(...srcs): 由左而右合併多個物件之自有可列舉字串鍵(無原型); 值為undefined者視為未給、不蓋掉前者(K3: 「給了undefined」＝未給; 展開語法會以undefined蓋掉預設)
+//   omitOwn(obj, keys): 取obj之自有可列舉字串鍵、剔除keys者(無原型; 取代lodash omit, 其會連繼承之可列舉鍵一併複製)
+//   ownGet(v, k, dflt): 單鍵之自有讀取(每次重讀呼叫端物件之站點用); undefined、null視為未給回dflt
+//   ownRead(v, k, dflt): 單鍵之自有讀取、原值交回(含null; 供須分辨「給了null」與「未給」之站點, 如env變數值之型別判定)
+//   snapChain(v): 沿原型鏈至Object.prototype之前之可列舉鍵快照(只供runExecCli直接呼叫入口, 見該函數註解)
+//   execCliOpt(...srcs): mergeOwn並把wsemi execCli逐鍵讀取而未給之鍵宣告為自有null(遮蔽被污染之Object.prototype; 見該函數註解)
+// 【不處理】Symbol鍵與不可列舉鍵不取(同readOwnOpt); 本檔不判型(判型與可讀性由readOwnOpt、probeReadable負責), 傳入null、undefined、原始值者視為空物件。
+// 【wsemi】本檔函數於wsemi 1.9.113無公開之對應者(wsemi內部有_pickOpt、_setOwnKey、_mergeInject, 皆不對外匯出且語意不同), 見sgud回饋之擴充提案。
+
+
+//ownKeysOf, 物件之自有可列舉字串鍵; 非物件(含null、undefined)回[]
+let ownKeysOf = (v) => (v !== null &amp;&amp; (typeof v === 'object' || typeof v === 'function') ? Object.keys(v) : [])
+
+
+/**
+ * 取物件之自有可列舉字串鍵之快照(無原型; 每鍵只讀一次)
+ *
+ * @param {*} v 輸入物件(null、undefined、原始值回空快照)；讀取拋錯(getter拋錯、Proxy陷阱拋錯)時照拋，由呼叫端之try接
+ * @returns {Object} 回傳無原型物件，內含v之自有可列舉字串鍵與其值(值原樣，含undefined)
+ * @example
+ *
+ * import snapOwn from './src/ownObj.mjs'
+ *
+ * let s = snapOwn({ a: 1 })
+ * console.log(Object.getPrototypeOf(s), s.a, s.constructor)
+ * // => null 1 undefined
+ *
+ */
+function snapOwn(v) {
+    let o = Object.create(null)
+    for (let k of ownKeysOf(v)) {
+        o[k] = v[k]
+    }
+    return o
+}
+
+
+/**
+ * 取物件之可列舉字串鍵之快照，沿原型鏈至Object.prototype之前為止(無原型; 每鍵只讀一次)
+ *
+ * 只供runExecCli之直接呼叫入口: 其測試釘住「呼叫端以Object.create(自訂原型)給之retryDelayMs亦採用」(unit-runExecCliRetrySeam S1, 外審neon #3);
+ * 對外入口之opt仍一律只讀自有屬性(readOwnOpt)。鏈上之Object.prototype(與Function.prototype、Array.prototype等內建原型)不取，故其被污染時不影響結果；
+ * 同名鍵以最近者為準。
+ *
+ * @param {*} v 輸入物件(null、undefined、原始值回空快照)；讀取拋錯照拋，由呼叫端之try接
+ * @returns {Object} 回傳無原型物件
+ * @example
+ *
+ * import { snapChain } from './src/ownObj.mjs'
+ *
+ * console.log(snapChain(Object.assign(Object.create({ a: 1, b: 2 }), { b: 3 })))
+ * // => [Object: null prototype] { b: 3, a: 1 }
+ *
+ */
+function snapChain(v) {
+    let o = Object.create(null)
+    if (v === null || (typeof v !== 'object' &amp;&amp; typeof v !== 'function')) {
+        return o
+    }
+    let seen = new Set()
+    let p = v
+    while (p !== null &amp;&amp; p !== Object.prototype &amp;&amp; p !== Function.prototype &amp;&amp; p !== Array.prototype) {
+        for (let k of Object.keys(p)) {
+            if (!seen.has(k)) {
+                seen.add(k)
+                o[k] = v[k] //以v為接收者讀取(存取器之this為v)，每鍵一次
+            }
+        }
+        p = Object.getPrototypeOf(p)
+    }
+    return o
+}
+
+
+/**
+ * 由左而右合併多個物件之自有可列舉字串鍵(無原型)；值為undefined者視為未給，不蓋掉前者
+ *
+ * @param {...*} srcs 輸入多個物件(null、undefined、原始值略過)
+ * @returns {Object} 回傳無原型物件
+ * @example
+ *
+ * import { mergeOwn } from './src/ownObj.mjs'
+ *
+ * console.log(mergeOwn({ a: 1, b: 2 }, { a: undefined, b: 3, c: 4 }))
+ * // => [Object: null prototype] { a: 1, b: 3, c: 4 }
+ *
+ */
+function mergeOwn(...srcs) {
+    let o = Object.create(null)
+    for (let s of srcs) {
+        for (let k of ownKeysOf(s)) {
+            let v = s[k]
+            if (v !== undefined) {
+                o[k] = v
+            }
+        }
+    }
+    return o
+}
+
+
+/**
+ * 取物件之自有可列舉字串鍵、剔除指定鍵(無原型)
+ *
+ * @param {*} obj 輸入物件(null、undefined、原始值回空快照)
+ * @param {Array} keys 輸入欲剔除之鍵名字串陣列(單一鍵名，不解析路徑)
+ * @returns {Object} 回傳無原型物件
+ * @example
+ *
+ * import { omitOwn } from './src/ownObj.mjs'
+ *
+ * console.log(omitOwn({ a: 1, b: 2 }, ['a']))
+ * // => [Object: null prototype] { b: 2 }
+ *
+ */
+function omitOwn(obj, keys) {
+    let drop = new Set(keys)
+    let o = Object.create(null)
+    for (let k of ownKeysOf(obj)) {
+        if (!drop.has(k)) {
+            o[k] = obj[k]
+        }
+    }
+    return o
+}
+
+
+/**
+ * 讀物件之一個自有屬性(單鍵; 供「每次重讀呼叫端物件」之站點用，不讀原型鏈)
+ *
+ * 資料屬性取其值，存取器以v為this呼叫getter一次；v非物件、無此自有屬性、值為undefined或null者回dflt；取描述子或getter拋錯照拋，由呼叫端之try接
+ *
+ * @param {*} v 輸入物件
+ * @param {String} k 輸入鍵名字串
+ * @param {*} [dflt=null] 輸入未給時回傳之預設值，預設null
+ * @returns {*} 回傳自有屬性之值或dflt
+ * @example
+ *
+ * import { ownGet } from './src/ownObj.mjs'
+ *
+ * console.log(ownGet(Object.create({ a: 1 }), 'a', 'none'), ownGet({ a: 2 }, 'a', 'none'))
+ * // => none 2
+ *
+ */
+function ownGet(v, k, dflt = null) {
+    if (v === null || (typeof v !== 'object' &amp;&amp; typeof v !== 'function')) {
+        return dflt
+    }
+    let d = Object.getOwnPropertyDescriptor(v, k)
+    if (d === undefined) {
+        return dflt
+    }
+    let x = Object.prototype.hasOwnProperty.call(d, 'value') ? d.value : (typeof d.get === 'function' ? d.get.call(v) : undefined)
+    return x === undefined || x === null ? dflt : x
+}
+
+
+/**
+ * 讀物件之一個自有屬性並原值交回(單鍵; 不讀原型鏈)
+ *
+ * 與ownGet之差別：值為null、undefined時原樣交回(只有「無此自有屬性」才回dflt)；資料屬性取其值，存取器以v為this呼叫getter一次
+ *
+ * @param {*} v 輸入物件(非物件回dflt)
+ * @param {String} k 輸入鍵名字串
+ * @param {*} [dflt=undefined] 輸入無此自有屬性時回傳之預設值，預設undefined
+ * @returns {*} 回傳自有屬性之值(原值)或dflt
+ * @example
+ *
+ * import { ownRead } from './src/ownObj.mjs'
+ *
+ * console.log(ownRead(Object.create({ a: 1 }), 'a', 'none'), ownRead({ a: null }, 'a', 'none'))
+ * // => none null
+ *
+ */
+function ownRead(v, k, dflt = undefined) {
+    if (v === null || (typeof v !== 'object' &amp;&amp; typeof v !== 'function')) {
+        return dflt
+    }
+    if (!Object.prototype.hasOwnProperty.call(v, k)) {
+        return dflt
+    }
+    return v[k]
+}
+
+
+//EXEC_CLI_READ_KEYS, wsemi execCli(1.9.113)入口對其opt副本(rest解構所得, 原型為Object.prototype)逐鍵以get讀取之鍵(execCli.mjs: cwd、input、env、validate、onStdout、onStderr、maxBuffer、exitGraceMs、
+//stopRetryIf、beforeRetry、onTrace); timeoutMs由呼叫端恆給、maxRetries與retryDelayMs取自解構預設(本檔之無原型物件不受影響)、keepFailOutput與debug、funLog經getOptReader為只讀自有屬性。
+//以execCliOpt宣告其中未給者為自有鍵(null; execCli對null一律視為未給), 遮蔽被污染之Object.prototype; 清單以execCli原始碼逐一核對(unit-ownOptPollution之盤點案守住)
+let EXEC_CLI_READ_KEYS = ['cwd', 'input', 'env', 'validate', 'onStdout', 'onStderr', 'maxBuffer', 'exitGraceMs', 'stopRetryIf', 'beforeRetry', 'onTrace']
+
+
+/**
+ * 組成交wsemi execCli之設定物件(無原型; 同mergeOwn之合併語意，並把execCli逐鍵讀取而呼叫端未給之鍵宣告為自有null)
+ *
+ * mergeOwn不蓋undefined(K3)，故上游以undefined表示「未給」之鍵不會留在結果；而execCli入口以rest解構複製opt後逐鍵以get讀取，未給之鍵會沿原型鏈讀到
+ * 被污染之Object.prototype同名鍵(例: 污染validate使成功結果變驗證失敗，污染env、cwd、input則改變子行程之環境、工作目錄與stdin)。
+ * 此為wsemi execCli尚無「只讀自有屬性」之入口快照(同getOptReader)之權宜，待wsemi擴充後本函數可退回mergeOwn(見sgud回饋之擴充提案)。
+ *
+ * @param {...*} srcs 輸入多個物件(同mergeOwn)
+ * @returns {Object} 回傳無原型物件，EXEC_CLI_READ_KEYS中呼叫端未給者為null
+ * @example
+ *
+ * import { execCliOpt } from './src/ownObj.mjs'
+ *
+ * console.log(execCliOpt({ timeoutMs: 1000 }, { cwd: undefined }).cwd)
+ * // => null
+ *
+ */
+function execCliOpt(...srcs) {
+    let o = mergeOwn(...srcs)
+    for (let k of EXEC_CLI_READ_KEYS) {
+        if (!(k in o)) {
+            o[k] = null
+        }
+    }
+    return o
+}
+
+
+export default snapOwn
+export { snapOwn, snapChain, mergeOwn, omitOwn, ownGet, ownRead, execCliOpt, EXEC_CLI_READ_KEYS }
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+    
+    
+</div>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 14 2026 10:05:45 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+</footer>
+
+<script>prettyPrint();</script>
+<script src="scripts/polyfill.js"></script>
+<script src="scripts/linenumber.js"></script>
+
+
+
+</body>
+</html>
