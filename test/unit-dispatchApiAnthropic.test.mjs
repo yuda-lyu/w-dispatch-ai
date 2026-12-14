@@ -481,11 +481,13 @@ describe('dispatchApiAnthropic', function() {
             { headers: { 'x-extra': { toString: throwing } } },
         ]
         let r = []
-        for (let c of cases) {
+        for (let [i, c] of cases.entries()) {
             let t = await call('ok', c)
-            r.push([t.ok, t.errorType, t.attempts, JSON.stringify(t).includes(KEY), t.error.includes(MASK)])
+            //第6欄: getter不可讀(前二例)之訊息不含例外文字; toJSON與標頭值toString拋錯(後二例)不屬屬性讀取, 其訊息仍為遮蔽後之回顯, 該欄不釘(null)
+            r.push([t.ok, t.errorType, t.attempts, JSON.stringify(t).includes(KEY), t.error.includes(MASK), i < 2 ? t.error.includes('leaky') : null])
         }
-        let rr = cases.map(() => [false, 'params', 0, false, true])
+        //body／headers之getter不可讀: 固定詞彙、不回顯例外文字(dspec V20; 故無遮罩記號可見); toJSON與標頭值toString拋錯者仍為遮蔽後之回顯(見sgud回饋)
+        let rr = [[false, 'params', 0, false, false, false], [false, 'params', 0, false, false, false], [false, 'params', 0, false, true, null], [false, 'params', 0, false, true, null]]
         assert.strict.deepEqual([r, srv.requests.length], [rr, 0])
     })
 

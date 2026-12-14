@@ -205,7 +205,7 @@
 //     各模型所列之月額與每5小時估計請求數, 是「只用該模型時」之上限(例Claude Haiku 5.5為Go $15、DeepSeek V4.1 Flash 1017為Go $100), 不是各模型各自獨立之額度; 混用多個模型時各模型如何折算, 本套件未實測(頁面表另有「Relative request allowances」比例條欄, 快照表未收其值)。
 //     5小時視窗＝月額20%、週＝50%、月＝100%(2026-11-03文件頁說法; 其中5小時窗20%經使用端2026-12-09實測相符〔Claude Haiku 5.5月額$15之20%＝$3, 兩把金鑰之5小時窗各於約$2.89、$3.01到頂〕, 週50%未再核);
 //     到頂後可繼續用免費模型, 或於Go頁開Extra Usage改落回按量餘額(Go Teams預設開)。每次推論回應以 usage.opencode.allowance 回報本次計入額度之美元數。
-//     三視窗之查詢端點「官方文件未載」, 為實測所得、非官方承諾: GET https://opencode.ai/inference/go/v1/usage ＋ Authorization: Bearer, 見opencodeGoUsage.mjs檔頭。
+//     三視窗之查詢端點「已載於官方Go頁〈Usage〉節」: GET https://opencode.ai/inference/go/v1/usage ＋ Authorization: Bearer(官方頁 https://opencode.ai/docs/console/go/ , 2026-12-14重讀; 2026-11-03所寫「官方文件未載」為當時之事實, 該頁其後已載); 官方頁所載與仍屬本機實測之分界見opencodeGoUsage.mjs檔頭。
 //     本套件處置: 匯出opencodeGoUsage供呼叫端排程; 遞補層(dispatchAiFallback)另於選到Go條目之某把金鑰前以quotaGate(src/goQuotaGate.mjs, 2026-11-04 Gitea #67)查該金鑰之三視窗用量,
 //     任一視窗percent≥95(rollingMax／weeklyMax／monthlyMax可調)或端點明說被限即略過該把金鑰、不派, 快取60秒, 端點失敗與欄位缺少一律不擋(預設開, quotaGate:false關閉)——
 //     「到頂前即停」, 不倚賴Go到頂時 `opencode run` 之行為(該行為於2026-11-16由使用端實測: 週視窗到頂後run同樣不結束, 本轉接器讀到錯誤列即終止並回errorType 'quota'＋limitScope 'key'——
@@ -286,7 +286,7 @@
 //       deepseek-v4.1-flash另推理題、read、寫檔金絲雀(被擋未落地)皆過; hungerg-free、hy4-flash-free簡答、推理題、read、寫檔金絲雀(被擋未落地)皆過 → 依R-OCGO-1⑩收錄(脈絡長度未測, 不送大脈絡)。
 //       另以quotaGate:false於到頂之key#1簡答beam-free 1次6.9s成功(月視窗到頂之金鑰上, 該次該模型仍可用; 5小時、週視窗到頂時未測; R-OCGO-5)。外部呼叫合計20次(另opencodeGoUsage與`opencode models`之不呼叫模型之查詢)。
 //       官方Go頁網址由 /v2/docs/console/go/ 改為 /docs/console/go/(301轉址; 上列權威來源之舊網址仍可達), 且該頁已載用量端點(GET /inference/go/v1/usage, 回應形狀同opencodeGoUsage所驗,
-//       含 'rate-limited' 狀態字、401無效金鑰、403 EntitlementError)——本檔與opencodeGoUsage.mjs之「官方文件未載」句為2026-11-03之事實, 改寫待另案(見sgud state之da762c待辦)。
+//       含 'rate-limited' 狀態字、401無效金鑰、403 EntitlementError)——本檔與opencodeGoUsage.mjs之「官方文件未載」句為2026-11-03之事實, 已於2026-12-14(dai1158第767項)依官方頁原文改寫(本檔上方「三視窗之查詢端點」句與opencodeGoUsage.mjs檔頭)。
 //       條目總數41 → 43(ocgo:共8 → 10條); 未設OPENCODE_GO_KEYS者仍為33條; 既有條目之id、欄位與相對順序零改動。
 //     【Go型錄漂移紀錄】2026-12-01(主控任務20261201135047之dai799; 起因: 主控12:08全庫連動之跟跑測試, 連網守門 test/api-providersOpencodeGo.test.mjs 紅燈,
 //       缺ocgo:opencode-go/hungerg-free與ocgo:opencode-go/hy4-flash-free; 本機同日匿名GET實查, 不帶金鑰、不呼叫模型):
@@ -502,7 +502,7 @@
 //       匿名CLI呼叫1次45s逾時並見Free usage limit(同時段對照組big-pickle亦同), 不是約2s回UnknownError(②條件亦不成立)。
 //   2026-11-03稍晚之新增(opencode 1.19.5; 提出端: Gitea issue #65, 使用端; 主控任務20261103201852之da65): 新增OpenCode Go支援——
 //     8條CLI類ocgo:條目(provider opencode-go、envVar OPENCODE_GO_KEYS; 詳【OpenCode Go】段與各條註解之〔本機實測〕／〔提出端〕標註)、新匯出opencodeGoUsage
-//     (Go用量端點三視窗, 實測所得、官方文件未載); 不收REST類Go條目; 既有29條零增刪、零改動(逐欄比對差異0), 條目總數29 → 37。
+//     (Go用量端點三視窗; 當時為實測所得、官方文件未載, 該頁其後已載, 見上「三視窗之查詢端點」句); 不收REST類Go條目; 既有29條零增刪、零改動(逐欄比對差異0), 條目總數29 → 37。
 //   2026-11-07之漂移(opencode 1.19.5; 提出端: Gitea issue #92; 主控任務20261107120446之ke339):
 //     當日曾新增1條ocgo:免費期條目(Go型錄漂移見【OpenCode Go】段〔條目與收錄〕之漂移紀錄), 條目總數37 → 38; 該條已於2026-11-10因上游下架移除(見下一則); oc:／zen:條目零增刪、零改動。
 //     免費池核對(本機同日實查): 匿名GET `/zen/v1/models`(81個)單價0者共11個, 目錄免費池之8個oc:opencode/*皆仍在; `filterOpencodeFree(providers, { refresh: true })`(`opencode models opencode --refresh`列11個)
@@ -1130,7 +1130,7 @@ let providers = [
     //額度池: `/usage`之獨立群組「Gemini 4 Argon」, 只有7天窗口(無5小時窗口), Pro方案與「Gemini Models」群組分開
     //(2026-10-16以4次呼叫前後對照實測: 用Argon時Gemini群組讀數0→0、用3.8時Argon讀數2.11→2.11, 皆未動);
     //官方描述Ultra方案計入較大之Gemini額度桶(Ultra實際回應未見, 未驗證)。故本機Pro觀察到的是額度池獨立(CLI、登入、網路仍與上一條共用, 非故障域獨立);
-    //Ultra若如官方描述則與上一條共池。全取鏈中五條agy條目相鄰(2026-11-13新增Hydrogen後; 原為四條), agy整體卡頓時會連續逾時5次(約5×timeoutMs), 宜搭配budgetMs與cooldownMs。
+    //Ultra若如官方描述則與上一條共池。全取鏈中七條agy條目相鄰(2026-12-14核對現行目錄: gemini-3.8、hydrogen、argon、neon、carbon、claude-sonnet、claude-opus; 2026-11-13新增Hydrogen時為五條、其前為四條), agy整體卡頓時會連續逾時7次(約7×timeoutMs), 宜搭配budgetMs與cooldownMs。
     //排在3.8之後、不取代也不刪除3.8: 下游w-knowledge-extract以id引用3.8條目; 無任務級品質證據可證Argon較佳(四項輕量題兩者同分)。
     //防寫與addDirs同上一條。實測(agy 1.4.0、同時段與3.8對照, 經本條目設定): 簡答8.5s(3.8為8.2s)、推理題10.7s答對(11.9s)、
     //讀檔16.6s正確(13.7s)、寫檔金絲雀12.2s被擋未落地且ok:true、stdout空(stderr同3.8有「jetski: no output produced」說明)。

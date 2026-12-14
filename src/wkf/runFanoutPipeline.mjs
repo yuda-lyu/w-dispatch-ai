@@ -1,5 +1,5 @@
-import omit from 'lodash-es/omit.js'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { omitOwn, mergeOwn } from '../ownObj.mjs'
 import runFanout from './runFanout.mjs'
 import runRolePipeline from './runRolePipeline.mjs'
 
@@ -86,16 +86,13 @@ async function runFanoutPipeline(opt = {}) {
     opt = rown.o
 
     //前段: Fanout(多開 → 整合), 剔除後段專屬鍵後原樣轉傳
-    let rA = await runFanout(omit(opt, B_ONLY_KEYS))
+    let rA = await runFanout(omitOwn(opt, B_ONLY_KEYS)) //無原型之交接物件(2026-12-14 dai1158 第1159項)
     if (!rA.ok) {
         return { ok: false, result: null, A: rA, B: null, totalMs: Date.now() - t0, error: `A failed: ${rA.error}` }
     }
 
     //後段: RolePipeline, 剔除前段專屬鍵後原樣轉傳, input即前段成果
-    let rB = await runRolePipeline({
-        ...omit(opt, A_ONLY_KEYS),
-        input: rA.result,
-    })
+    let rB = await runRolePipeline(mergeOwn(omitOwn(opt, A_ONLY_KEYS), { input: rA.result }))
 
     return {
         ok: rB.ok,

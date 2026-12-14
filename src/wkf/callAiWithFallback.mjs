@@ -1,5 +1,4 @@
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
 import isearr from 'wsemi/src/isearr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -8,6 +7,7 @@ import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from '../dispatchAiFallback.mjs'
 import dfTimeoutMs from '../dfTimeoutMs.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { mergeOwn, omitOwn } from '../ownObj.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { awaitUserFn, settleUserValue, readCallerObj, probeReadable, errMsg, asText } from '../callUserFn.mjs'
@@ -102,7 +102,16 @@ function buildChain(providers, spec) {
             throw new Error(pe.reason)
         }
         if (isobj(entry)) {
-            chain.push({ id: name, ...entry }) //id一律用名稱, 令游標與事件可讀
+            //id一律用名稱, 令游標與事件可讀; 無原型之自有鍵快照(條目之undefined值視為未給; 2026-12-14 dai1158 第1158、1159項);
+            //條目有拋錯之getter者拋出固定詞彙(由呼叫端轉params; 不轉述例外文字, V20)
+            let snap = null
+            try {
+                snap = mergeOwn({ id: name }, entry)
+            }
+            catch {
+                throw new Error('a property is unreadable')
+            }
+            chain.push(snap)
         }
         else {
             missing.push(String(name))
@@ -285,22 +294,21 @@ async function callAiWithFallback(prompt, opt = {}) {
     let uv = buildOutputValidator(get(opt, 'validate', null))
     let validate = (uv === null) ? wkfValidate : both(uv, wkfValidate)
     chain = chain.map((e) => {
-        let ev = buildOutputValidator(get(e, 'validate', null))
+        let ev = buildOutputValidator(get(e, 'validate', null)) //e為buildChain之無原型快照, get只見自有鍵
         if (ev === null) {
             //條目帶validate鍵而值無效(undefined、null、''、無規則字串)時須剔除該鍵, 否則遞補層之條目覆寫以無效值蓋掉本層validate而繞過parse＋check
-            return omit(e, ['validate'])
+            return omitOwn(e, ['validate'])
         }
-        return { ...e, validate: both(ev, validate) }
+        return mergeOwn(e, { validate: both(ev, validate) })
     })
 
     //剔除本層自用鍵後原樣轉傳(含minAttemptMs/retryDelayMs/maxBuffer等), providers、validate與acceptTruncated由本層給定
-    let r = await dispatchAiFallback(promptPrefix + prompt, {
-        ...omit(opt, OWN_KEYS),
+    let r = await dispatchAiFallback(promptPrefix + prompt, mergeOwn(omitOwn(opt, OWN_KEYS), {
         providers: chain,
         validate,
         acceptTruncated,
         timeoutMs: get(opt, 'timeoutMs', null) || dfTimeoutMs, //全套件統一預設300000
-    })
+    }))
 
     //result, 取validate通過時記下之解析結果(不重解析: 免async parse回Promise、免非決定性parse前後不一); 防禦性退回再解析一次(有上限)
     let result = null

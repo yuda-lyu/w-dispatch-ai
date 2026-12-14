@@ -1,5 +1,5 @@
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
+import { omitOwn, mergeOwn } from '../ownObj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -127,12 +127,12 @@ async function runRolePipeline(opt = {}) {
             return { ok: false, result: null, stages: details, results, order, failedStage: id, totalMs: Date.now() - t0, error: details[id].error }
         }
         //overrides, 剔除階段自用鍵後其餘鍵覆寫該階段呼叫設定(rawText、maxRetries、timeoutMs等)
-        let overrides = omit(stage, STAGE_KEYS)
+        let overrides = omitOwn(stage, STAGE_KEYS)
 
         //prompt函式拋錯(如讀上一階段成果之欄位而TypeError)以該階段失敗回報並保留已完成成果, 不reject;
         //prompt函式可為async(帳本R-USERFN-1): 等待上限為該階段timeoutMs與budgetMs取小, 其耗時自budgetMs扣除後交下層(階段≤budgetMs),
         //拋錯、reject以'stage[id].prompt threw: 訊息'、逾時以'stage[id].prompt did not settle within Ns'回報
-        let stageOpt = { ...callOpt, ...overrides }
+        let stageOpt = mergeOwn(callOpt, overrides) //2026-12-14 dai1158 第1158項②: 階段規格之undefined視為未給、不蓋掉callOpt(含defaults)之值; 無原型
         let stageBudget = castBudgetMs(get(stageOpt, 'budgetMs', null)) //執行期之剩餘時間(主控裁示D11甲): ≤0為已無時間、小數向下取整, 未給或非數值為不限
         let stageTo = castTimerMs(get(stageOpt, 'timeoutMs', null), dfTimeoutMs)
         let tp = Date.now()
@@ -149,7 +149,7 @@ async function runRolePipeline(opt = {}) {
         if (stageBudget !== null) {
             stageOpt.budgetMs = Math.max(stageBudget - (Date.now() - tp), 0) //扣prompt等待後之剩餘; 0即已無時間, 遞補層不送出、回budget exhausted(修前夾至≥1以避開「0＝不限」)
         }
-        let r = await callAiWithFallback(prompt, { ...stageOpt, providers, spec: { use: get(stage, 'use', ''), fallback: get(stage, 'fallback', null) }, check: get(stage, 'check', null) })
+        let r = await callAiWithFallback(prompt, mergeOwn(stageOpt, { providers, spec: { use: get(stage, 'use', ''), fallback: get(stage, 'fallback', null) }, check: get(stage, 'check', null) }))
         details[id] = r
         if (!r.ok) {
             //失敗即止: 已完成階段成果保留於results, 供呼叫端接續重跑

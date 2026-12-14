@@ -207,7 +207,7 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
         return mkResult({
             stderr: strTruncate(red(txt), 500, optTruncate),
             code: res.status,
-            error: red(describeNonJsonBody(raw, res.headers)), //含回應標頭值(content-type等), 屬外來文字故一併遮蔽(前綴INVALID_RESPONSE: body is not JSON不受影響)
+            error: red(describeNonJsonBody(raw, res.headers, secrets)), //含回應標頭值(content-type等), 屬外來文字故一併遮蔽(前綴INVALID_RESPONSE: body is not JSON不受影響); 本體前綴與機密值重疊者不附hex(排程第649項)
             errorType: 'invalid-response',
             finishReason: '',
             truncated: false,

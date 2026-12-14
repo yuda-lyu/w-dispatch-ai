@@ -3,6 +3,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import strCompareForVersion from 'wsemi/src/strCompareForVersion.mjs'
 import castTimerMs from './castTimerMs.mjs'
+import { ownRead, execCliOpt } from './ownObj.mjs'
 
 
 // checkAgyStdinSupport.mjs — 探測agy是否支援`--input-format stream-json`(內部模組, 由dispatchAntigravity之stdin路徑使用; 帳本R-AGY-4)
@@ -82,14 +83,13 @@ async function checkAgyStdinSupport(exe, opt = {}) {
         return hit
     }
 
-    let cwd = get(opt, 'cwd', null)
-    let timeoutMs = Math.min(castTimerMs(get(opt, 'timeoutMs', null), PROBE_TIMEOUT_MAX_MS), PROBE_TIMEOUT_MAX_MS)
+    //opt只讀自有屬性(dai1158: 預設{}之cwd不得讀到被污染之Object.prototype.cwd而改在別的目錄起探測子行程)
+    let cwd = ownRead(opt, 'cwd', null)
+    let timeoutMs = Math.min(castTimerMs(ownRead(opt, 'timeoutMs', null), PROBE_TIMEOUT_MAX_MS), PROBE_TIMEOUT_MAX_MS)
 
     let p = (async () => {
-        let ro = { timeoutMs, maxRetries: 0 }
-        if (isestr(cwd)) {
-            ro.cwd = cwd
-        }
+        //交wsemi execCli之選項物件: 無原型且未給之鍵宣告為自有null(execCli逐鍵讀取其副本, 不得讀到被污染之Object.prototype的env、input、validate等; 見ownObj.mjs execCliOpt)
+        let ro = execCliOpt({ timeoutMs, maxRetries: 0 }, isestr(cwd) ? { cwd } : null)
         let rv = await execCli(exe, ['--version'], ro)
         if (!get(rv, 'ok', false)) {
             return { supported: null, version: '', minVersion: MIN_STDIN_VERSION }

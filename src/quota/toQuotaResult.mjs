@@ -1,6 +1,7 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
+import { snapOwn } from '../ownObj.mjs'
 
 
 // toQuotaResult.mjs — 將各家額度查詢結果正規化為統一結構, 並判定帳號是否相符
@@ -48,7 +49,10 @@ import isearr from 'wsemi/src/isearr.mjs'
  * // => false false
  *
  */
-function toQuotaResult(provider, opt = {}) {
+function toQuotaResult(provider, optIn = {}) {
+
+    //opt物化為「只含自有鍵、無原型」之快照(dai1158: 內部以物件字面值交接, 其上未給之error、email、windows、source等不得讀到被污染之Object.prototype同名鍵——error被污染會令每次查詢皆判失敗)
+    let opt = snapOwn(optIn)
 
     //provider
     if (!isestr(provider)) {

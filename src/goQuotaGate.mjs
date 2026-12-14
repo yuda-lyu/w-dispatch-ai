@@ -7,6 +7,7 @@ import getOptReader from 'wsemi/src/getOptReader.mjs'
 import opencodeGoUsage from './opencodeGoUsage.mjs'
 import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
 import { awaitUserFn, readCallerObj } from './callUserFn.mjs'
+import { ownRead } from './ownObj.mjs'
 import castTimerMs from './castTimerMs.mjs'
 
 
@@ -35,7 +36,7 @@ import castTimerMs from './castTimerMs.mjs'
 // 【與訂閱類門檻共用判定件(2026-11-07 Gitea #93)】視窗判定(judgeWindowItems)與快取(cachedQuery)抽至quotaJudge.mjs, Go只負責把rolling／weekly／monthly三視窗轉成視窗項;
 //   行為(判定、快取、事件)逐案不變。同一個quotaGate鍵亦作用於訂閱類條目(claude無金鑰者、codex、antigravity), 見subQuotaGate.mjs。
 //
-// 【不得誤判到頂(用量端點官方文件未載, 為實測所得, 見opencodeGoUsage.mjs檔頭)】只有「端點成功回應且該視窗之percent為有效數字且 ≥ 門檻」或「該視窗status明確為'rate-limited'」才擋:
+// 【不得誤判到頂(用量端點已載於官方Go頁〈Usage〉節, 但形狀曾變過、撞限後恢復時刻未實測, 見opencodeGoUsage.mjs檔頭)】只有「端點成功回應且該視窗之percent為有效數字且 ≥ 門檻」或「該視窗status明確為'rate-limited'」才擋:
 //   端點失敗(逾時、網路、401／403／429／其他非2xx、非JSON、形狀不符)、視窗缺漏、percent缺漏或非數字 → 一律不擋(fail-open), 另以結果之reason:'error'讓呼叫端記WARN;
 //   未知之status字樣不當作被限。門檻本身無效(非0~100之數字)改用預設95, 給false關閉該視窗之判定。
 //
@@ -89,7 +90,7 @@ function resolveQuotaGate(raw) {
     if (raw === false) {
         return null
     }
-    let o = {}
+    let o = Object.create(null) //無原型(dai1158: 未給時o.timeoutMs、o.usage、o.now、o.state不得讀到被污染之Object.prototype同名鍵——usage／now為函數, 污染即換掉用量讀者與時鐘)
     if (raw !== undefined && raw !== null && raw !== true) {
         let r = readCallerObj(raw, 'quotaGate')
         if (r.ok && isobj(r.value)) {
@@ -110,7 +111,7 @@ function resolveQuotaGate(raw) {
         timeoutMs: castTimerMs(o.timeoutMs, DEFAULT_TIMEOUT_MS), //讀者逾時: 與讀者(opencodeGoUsage)同判定(1～2147483647之整數), 免閘門採小數而讀者改用自己之預設(帳本R-TIMEOUT-1)
         usage: isfun(o.usage) ? o.usage : null,
         now: isfun(o.now) ? o.now : Date.now,
-        state: isobj(o.state) && get(o.state, 'cache', null) instanceof Map ? o.state : null,
+        state: isobj(o.state) && ownRead(o.state, 'cache', null) instanceof Map ? o.state : null, //state為呼叫端物件: cache只認自有鍵
     }
 }
 
@@ -122,7 +123,7 @@ function resolveQuotaGate(raw) {
  * @returns {Boolean} 回傳是否為Go條目
  */
 function isGoEntry(attemptOpt) {
-    return get(attemptOpt, 'kind', null) === 'opencode' && get(attemptOpt, 'provider', null) === 'opencode-go'
+    return ownRead(attemptOpt, 'kind', null) === 'opencode' && ownRead(attemptOpt, 'provider', null) === 'opencode-go'
 }
 
 

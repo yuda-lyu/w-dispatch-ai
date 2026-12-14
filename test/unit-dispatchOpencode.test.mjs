@@ -281,8 +281,9 @@ describe('dispatchOpencode', function() {
     it('env不可讀(getter拋錯)時不reject, 以params回報且訊息載明env is not readable(四家同)', async function() {
         //規格: README「All functions never reject」與行為變更紀錄1.0.49起之env不可讀改回params(改寫1.0.48第17條之已知例外); 帳本R-USERFN-1(readCallerObj)、R-SPAWN-3
         let t = await dispatchOpencode('abc', envUnreadableOpt(fake.exe))
-        let r = [t.ok, t.errorType, t.error.indexOf('env is not readable: env getter boom') === 0, t.attempts]
-        let rr = [false, 'params', true, 0]
+        //dspec〈輸入參數之檢測機制〉V20: 訊息為固定詞彙, 不回顯getter拋出之例外文字('env getter boom')
+        let r = [t.ok, t.errorType, t.error, t.attempts]
+        let rr = [false, 'params', 'env is not readable: a property is unreadable', 0]
         assert.strict.deepEqual(r, rr)
     })
 })

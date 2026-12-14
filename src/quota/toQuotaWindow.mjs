@@ -5,6 +5,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import toQuotaLabel from './toQuotaLabel.mjs'
 import isoOfMs from './isoOfMs.mjs'
+import { snapOwn } from '../ownObj.mjs'
 
 
 // toQuotaWindow.mjs — 將各家額度窗口正規化為統一結構
@@ -64,7 +65,10 @@ import isoOfMs from './isoOfMs.mjs'
  * // => 5小時 89
  *
  */
-function toQuotaWindow(opt = {}) {
+function toQuotaWindow(optIn = {}) {
+
+    //opt物化為「只含自有鍵、無原型」之快照(dai1158: 內部以物件字面值交接, 其上未給之key、label、scope、usedPercent等不得讀到被污染之Object.prototype同名鍵)
+    let opt = snapOwn(optIn)
 
     //key
     let key = get(opt, 'key', '')

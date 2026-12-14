@@ -1,5 +1,5 @@
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
+import { omitOwn } from './ownObj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
@@ -161,7 +161,7 @@ async function dispatchCodex(prompt, opt = {}) {
     let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
-    let optCli = omit(opt, OWN_KEYS)
+    let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項)
     if (renv.env !== null) {
         optCli.env = renv.env
     }

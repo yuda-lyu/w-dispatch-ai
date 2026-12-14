@@ -10,17 +10,21 @@ import fetchQuotaJson from './quota/fetchQuotaJson.mjs'
 
 // opencodeGoUsage.mjs — 查詢 OpenCode Go 訂閱之用量(5小時／週／月三視窗)
 //
-// 【這個端點「不在官方文件內」(2026-11-03重查官方Go頁與Console API頁, 全文皆無此端點; 文件只說「可在Console追蹤用量」)】
-//   端點為實測所得, 非官方承諾, 形狀可能無預警改變, 故本函數對回應形狀逐項驗證、不符即以errorType 'parse'失敗, 不猜測、不補預設:
-//   - 路徑: GET https://opencode.ai/inference/go/v1/usage (同日實測另有 https://opencode.ai/zen/go/v1/usage 同效; 其餘路徑
-//     /inference/go/openai/v1/usage、/inference/v1/usage 皆404)。
-//   - 憑證: 只認 `Authorization: Bearer <金鑰>`(上游原始碼以 /^Bearer (\S+)$/ 取金鑰, 故金鑰不得含空白); 同日實測 `x-api-key` 一律401。
+// 【這個端點已載於官方Go頁〈Usage〉節(2026-12-14重讀 https://opencode.ai/docs/console/go/ ; 原「不在官方文件內」為2026-11-03之事實, 該頁其後已載)】
+//   官方頁原文所載(以下僅限頁面文字所證者): 以 `curl https://opencode.ai/inference/go/v1/usage -H "Authorization: Bearer <token>"` 查「you've used」之用量;
+//   用「the same key you use for Go」(Go與Go Plus: 訂閱者之個人API金鑰或service account金鑰; Go Teams: 任一成員之個人API金鑰);
+//   回應 { "usage": { "rolling", "weekly", "monthly" } } 每個限額一個meter(rolling為5小時、weekly、monthly), 各含 status(`ok`, 用盡後為`rate-limited`)、
+//   percent(0到100之整數)、resetsAt(ISO 8601; 5小時窗開始前rolling為「五小時後」重置); 無有效金鑰回HTTP 401; Go不涵蓋之金鑰回HTTP 403並附說明, 例如工作區無有效Go訂閱:
+//   { "type": "error", "error": { "type": "EntitlementError", "message": "OpenCode Go subscription required." } }。
+//   官方頁〈Usage〉節未載、仍屬本機實測(2026-11-03起; 非官方承諾)者如下。又因下列上游PR已見形狀變過, 本函數對回應形狀逐項驗證、不符即以errorType 'parse'失敗, 不猜測、不補預設:
+//   - 路徑別名與錯誤路徑: 同日實測另有 https://opencode.ai/zen/go/v1/usage 同效; 其餘路徑 /inference/go/openai/v1/usage、/inference/v1/usage 皆404(該節只載 /inference/go/v1/usage)。
+//   - 憑證細節: 上游原始碼以 /^Bearer (\S+)$/ 取金鑰, 故金鑰不得含空白; 同日實測 `x-api-key` 一律401(該節只載 `Authorization: Bearer`)。
 //   - 來源佐證: 上游anomalyco/opencode之PR #16513「feat(console): add go usage endpoint」(2026-08-11合併)。該PR當時之回應形狀為
-//     { useBalance, rollingUsage, weeklyUsage, monthlyUsage }, 與2026-11-03實測之 { usage: { rolling, weekly, monthly } } 不同
+//     { useBalance, rollingUsage, weeklyUsage, monthlyUsage }, 與2026-11-03實測及官方頁現載之 { usage: { rolling, weekly, monthly } } 不同
 //     ——即形狀曾變過, 為本函數嚴格驗證形狀之理由。
 //   - 實測回應(2026-11-03, 已訂閱Go之金鑰): { "usage": { "rolling": { "status": "ok", "percent": 10, "resetsAt": "2026-11-03T16:48:24.000Z" },
 //     "weekly": { "status": "ok", "percent": 4, "resetsAt": "2026-11-09T00:00:00.000Z" }, "monthly": { "status": "ok", "percent": 2, "resetsAt": "2026-12-03T09:36:23.000Z" } } }
-//     status實測只見'ok'; 'rate-limited'來自第三方記載與issue #65, 本機未撞限故未見過。
+//     'rate-limited'狀態字: 官方頁現已載明, 本機亦於2026-11-30首次實見(第1把金鑰之monthly; 見providers.mjs檔頭da762c紀錄); 官方頁未載而仍未實測者: 撞限後實際何時恢復、端點自身之429行為。
 //
 // 【三視窗語意(官方Go頁「Usage limits」; 2026-12-09更新)】全部Go模型共用同一組5小時／週／月額度(2026-12-09 Console Go頁: 「All Go models draw on the same limits」), 各模型所列月額(美元, 依方案而異)為只用該模型時之上限; 5小時視窗＝月額20%、週＝50%、月＝100%(2026-11-03文件頁說法; 5小時窗20%經使用端2026-12-09實測相符)。
 //   rolling＝5小時滾動視窗; weekly＝本機實測resetsAt為週一00:00Z; monthly＝帳務月(resetsAt為訂閱時刻之次月同時)。
@@ -95,7 +99,7 @@ function fail(errorType, error, code, t0, extra = {}) {
  * 查詢 OpenCode Go 訂閱之用量(5小時／週／月三視窗)
  *
  * 特點：
- * 只送GET與Authorization: Bearer，端點為實測所得而非官方文件所載，形狀不符即失敗不猜測(見檔頭)；
+ * 只送GET與Authorization: Bearer，端點已載於官方Go頁〈Usage〉節(https://opencode.ai/docs/console/go/，見檔頭；形狀曾變過，故不符即失敗不猜測)；
  * 回傳三視窗原值(status、percent、resetsAt)，不換算金額；
  * 判讀請用available(三視窗皆為'ok')，status之未知值不會被當成正常；
  * 逾時、網路錯誤、各種HTTP錯誤皆以結果物件回報，本函數不會reject；

@@ -28,6 +28,17 @@ describe('fetchQuotaJson', function() {
         assert.strict.deepEqual(rr, [false, 0, null, 'params'])
     })
 
+    it('opt不可讀(拋錯之getter)→params, 固定訊息不回顯例外訊息, 不reject、不發出請求(dai1158; V20)', async function() {
+        let bad = {
+            get headers() {
+                throw new Error('boom-sk-leak-123456')
+            },
+        }
+        let r = await fetchQuotaJson(svr.usageUrlClaude, bad)
+        let rr = [r.ok, r.status, r.data, r.errorType, r.error]
+        assert.strict.deepEqual(rr, [false, 0, null, 'params', 'opt is not readable: a property is unreadable'])
+    })
+
     it('200且JSON合法時回data; 物件body自動序列化並補Content-Type', async function() {
         let r1 = await call('tok-ok')
         let r2 = await fetchQuotaJson(svr.usageUrlClaude, { method: 'POST', headers: { Authorization: 'Bearer tok-echo' }, body: { a: 1 } })

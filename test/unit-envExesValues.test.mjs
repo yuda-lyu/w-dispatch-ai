@@ -172,7 +172,8 @@ describe('env各變數之值、exes各kind之值、pick／patch給了而無效 �
                 },
             }
             let m = thrown(() => resolveProviders([{ id: 'a', kind: 'claude' }], { exes: boom }))
-            assert.strict.deepEqual(m, 'exes is not readable: getter boom')
+            assert.strict.deepEqual(m, 'exes is not readable: a property is unreadable') //dai1158: 固定詞彙, 不回顯原例外訊息(V20; 修前為'exes is not readable: getter boom')
+            assert.strict.equal(m.includes('getter boom'), false)
             n = 0
             resolveCatalogue({ catalogue: [{ id: 'a', kind: 'claude' }], exes })
             assert.strict.deepEqual(n, 1) //resolveCatalogue物化一次, 其副本交resolveProviders(不再讀)
@@ -181,7 +182,8 @@ describe('env各變數之值、exes各kind之值、pick／patch給了而無效 �
         it('V1 readExesOpt: 回物化之副本(非原物件); 未給回null; 非物件與無效值回err', function() {
             let src = { claude: 'a.exe' }
             let r = readExesOpt(src, 'exes')
-            assert.strict.deepEqual([r.err, r.exes, r.exes === src], ['', { claude: 'a.exe' }, false])
+            //副本只含自有鍵、無原型(dai1158: 其後以get讀未給之kind不得讀到被污染之Object.prototype同名鍵)
+            assert.strict.deepEqual([r.err, { ...r.exes }, r.exes === src, Object.getPrototypeOf(r.exes)], ['', { claude: 'a.exe' }, false, null])
             assert.strict.deepEqual([readExesOpt(undefined).exes, readExesOpt(null).err], [null, ''])
             assert.strict.deepEqual([readExesOpt('x').err !== '', readExesOpt({ a: 1 }).err !== '', readExesOpt(revoked()).err.startsWith('exes is not readable')], [true, true, true])
         })

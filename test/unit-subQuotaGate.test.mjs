@@ -245,14 +245,16 @@ describe('resolveSubQuotaGate: 適用範圍與選項', function() {
 
     it('windowMax: label → 數字或false; 非預期之值略過; 不可讀之物件視為未給', function() {
         let sq = r({ windowMax: { '5小時': false, '7天': '90', 'bad': 0, 'bad2': 'x', 'bad3': null } }, { kind: 'claude' })
-        assert.strict.deepEqual(sq.windowMax, { '5小時': null, '7天': 90 })
-        assert.strict.deepEqual(r({ windowMax: 5 }, { kind: 'claude' }).windowMax, {})
+        //windowMax為內部解析結果, 無原型(dai1158 R-OWNOPT-1: 查label門檻不讀被污染之Object.prototype鍵); 內容以展開之一般物件比對, 原型另行斷言
+        assert.strict.ok(Object.getPrototypeOf(sq.windowMax) === null, 'windowMax須為無原型物件')
+        assert.strict.deepEqual({ ...sq.windowMax }, { '5小時': null, '7天': 90 })
+        assert.strict.deepEqual({ ...r({ windowMax: 5 }, { kind: 'claude' }).windowMax }, {})
         let hostile = new Proxy({}, {
             ownKeys() {
                 throw new Error('x')
             }
         })
-        assert.strict.deepEqual(r({ windowMax: hostile }, { kind: 'claude' }).windowMax, {})
+        assert.strict.deepEqual({ ...r({ windowMax: hostile }, { kind: 'claude' }).windowMax }, {})
     })
 
     it('快取與逾時預設: claude／codex 60000／15000、antigravity 300000／60000; 各鍵可覆寫; 非正數值取預設', function() {

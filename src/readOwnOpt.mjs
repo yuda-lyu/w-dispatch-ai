@@ -1,5 +1,8 @@
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
+import isestr from 'wsemi/src/isestr.mjs'
+import isobj from 'wsemi/src/isobj.mjs'
+import castTimerMs from './castTimerMs.mjs'
 import { errMsg } from './callUserFn.mjs'
 
 
@@ -13,6 +16,21 @@ import { errMsg } from './callUserFn.mjs'
 //【鍵層(V4)】嚴格鍵(未列於general者)讀取拋錯即回錯誤; general列名之一般鍵(只影響逾時、識別字串與回呼之類)讀取拋錯視為未給、由呼叫端取預設。新增鍵時預設為嚴格。
 //【全部自有鍵模式(options.all)】派工入口會把未列名之鍵原樣轉傳execCli(onStdout、maxBuffer、spawnGate等), 故除keys外另取opt之全部自有可列舉字串鍵(Object.keys), 一律為嚴格鍵(讀取拋錯即回錯誤;
 //   修前該類getter拋錯使async函數reject); 快照為無原型物件, 其後lodash get與omit只見自有鍵。Symbol鍵與不可列舉鍵不取。
+//【一般鍵之除錯提示(dspec K3、V20、K9; 2026-12-14排程第989項)】opt.debug恰為true時, general列名之一般鍵若「給了(非undefined、null)而無效」(格式不符或讀取拋錯; 下游視為未給而取預設),
+//   對每個鍵(每個tag一次, 去重由wsemi之同一出口負責)輸出一則'[tag] invalid opt.<鍵>: must be <格式>, ignored'; 訊息只含tag、鍵名與格式描述(程式常數), 不含值(V20);
+//   出口為opt.funLog(以(msg, { fn, reason, key })呼叫), 未給則console.warn(wsemi getOptReader之rd.warn)。只提示、不改變回傳之快照(值照舊原樣進o, 其後由各入口之cast判定取預設);
+//   嚴格鍵(未列於general者)之拒收訊息不變。GENERAL_FORMATS為一般鍵之格式表(鍵名 → 判定與格式描述); 一般鍵未列於表者不提示(無從得知其格式)。
+
+//GENERAL_FORMATS, 一般鍵之格式表: 判定須與各入口之下游取值一致(timeoutMs: castTimerMs; userAgent、originator: isestr; providerTimeouts: isobj; splitSemicolon: 布林; stamp、onReject: 函數)
+let GENERAL_FORMATS = {
+    timeoutMs: { check: (v) => castTimerMs(v, null) !== null, desc: 'an integer between 1 and 2147483647 (milliseconds)' },
+    userAgent: { check: (v) => isestr(v), desc: 'a non-empty string' },
+    originator: { check: (v) => isestr(v), desc: 'a non-empty string' },
+    providerTimeouts: { check: (v) => isobj(v), desc: 'an object of id to timeout milliseconds' },
+    splitSemicolon: { check: (v) => typeof v === 'boolean', desc: 'a boolean' },
+    stamp: { check: (v) => isfun(v), desc: 'a function' },
+    onReject: { check: (v) => isfun(v), desc: 'a function' },
+}
 
 
 //以Array.isArray判陣列(不用內部標籤: 偽造Symbol.toStringTag為'Array'之一般物件不是陣列, 不得丟棄其設定); 已撤銷之Proxy拋錯者回false, 交下方判為不可讀
@@ -91,6 +109,15 @@ function readOwnOpt(tag, opt, keys, general = [], options = {}) {
                 rd.strict(k, undefined, () => true, 'readable') //opt非一般物件或該鍵讀取拋錯即拋
             }
             let v = rd.read(k) //讀取拋錯者回undefined(一般鍵取預設)
+
+            //一般鍵給了而無效(格式不符或讀取拋錯)且opt.debug為true: 提示一則(不含值); 未給(undefined、null)不提示
+            if (rd.debug === true && general.includes(k) && Object.hasOwn(GENERAL_FORMATS, k)) {
+                let st = rd.status(k)
+                let fmt = GENERAL_FORMATS[k]
+                if (st === 'unreadable' || (st === 'given' && !fmt.check(v))) {
+                    rd.warn(k, fmt.desc)
+                }
+            }
             if (v !== undefined) {
                 o[k] = v
             }

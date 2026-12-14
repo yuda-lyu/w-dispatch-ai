@@ -642,7 +642,7 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
         assert.strict.deepEqual([r.ok, outChunks.join('')], [true, 'OK key=undefined other=sk-ant-api03-OTHERLEAK1234567890abcdef'])
     })
 
-    it('R05 啟動前參數檢核失敗(opt.env之getter拋出夾帶key之例外)時, params錯誤訊息已遮蔽key', async function() {
+    it('R05 啟動前參數檢核失敗(opt.env之getter拋出夾帶key之例外)時, params錯誤訊息不含key(固定詞彙, 不回顯例外文字; dspec V20)', async function() {
         let env = Object.defineProperty({}, 'X', {
             enumerable: true,
             get: () => {
@@ -650,7 +650,7 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
             },
         })
         let r = await dispatchClaude('abc', { exe: fake.exe, key: KEY, env })
-        assert.strict.deepEqual([r.ok, r.errorType, r.attempts, JSON.stringify(r).includes(KEY), r.error.includes(MASK)], [false, 'params', 0, false, true])
+        assert.strict.deepEqual([r.ok, r.errorType, r.attempts, JSON.stringify(r).includes(KEY), r.error.includes('leaked'), r.error], [false, 'params', 0, false, false, 'env is not readable: a property is unreadable'])
     })
 
     it('R05 結果之error夾帶key(以exe名含key模擬子進程啟動失敗之訊息: ENOENT: spawn <exe> ENOENT)亦以***遮蔽key, 不洩漏', async function() {

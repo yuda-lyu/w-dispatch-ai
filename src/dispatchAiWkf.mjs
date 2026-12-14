@@ -6,6 +6,7 @@ import runRolePipeline from './wkf/runRolePipeline.mjs'
 import runFanoutPipeline from './wkf/runFanoutPipeline.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readCallerObj } from './callUserFn.mjs'
+import { mergeOwn } from './ownObj.mjs'
 
 
 // dispatchAiWkf.mjs — 工作流工廠: 注入provider定義表與共用預設, 回傳綁定版API
@@ -124,14 +125,17 @@ function dispatchAiWkf(opt = {}) {
     if (!rdefaults.ok) {
         throw new Error(`dispatchAiWkf: opt.${rdefaults.msg}`)
     }
-    let defaults = isobj(rdefaults.value) ? rdefaults.value : {}
+    let defaults = isobj(rdefaults.value) ? rdefaults.value : Object.create(null) //readCallerObj之快照為無原型; 無效(非物件)視為未給
 
+    //合併語意(2026-12-14 dai1158 第1158項②, 帳本R-OWNOPT-1; 本工廠內單一規則): 以mergeOwn由左而右合併(defaults ← 逐次設定或callOpt),
+    //「給了undefined」視為未給、不蓋掉defaults之值(K3; 修前之展開語法 `{ ...defaults, ...so }` 會以undefined蓋掉, 令預設悄悄失效); 函數與其他值照常覆寫;
+    //結果為無原型之快照(其後讀未給之鍵不讀被污染之Object.prototype)。defaults ← callOpt(各工作流) ← 名額／階段規格 ← 條目, 各層同此規則(下層見wkf/runFanout、runRolePipeline、dispatchAiFallback)
     //mergeCallOpt, defaults併入各工作流之callOpt; callOpt不可讀(拋錯之getter、已撤銷之Proxy)時原樣交下層,
-    //由各工作流以失敗結果回報(此處若展開會同步拋錯, 連Promise都不回)
+    //由各工作流以失敗結果回報(此處若展開會同步拋錯, 連Promise都不回); callOpt給了而非物件(原始值、陣列、函數)視為未給(只取defaults; 修前之展開會把字串攤成索引鍵)
     let mergeCallOpt = (o) => {
         let co = get(o, 'callOpt', {})
         let r = readCallerObj(co, 'callOpt')
-        return r.ok ? { ...defaults, ...r.value } : co
+        return r.ok ? mergeOwn(defaults, isobj(r.value) ? r.value : null) : co
     }
 
     //bound, 逐次設定物件o之入口判定(帳本R-OWNOPT-1, 2026-12-13第911項): 下方之展開(...o)會把原始值、陣列、類別實例攤平成一般物件, 交下層時已看不出其型別與原型鏈, 故須於此先判;
@@ -146,16 +150,16 @@ function dispatchAiWkf(opt = {}) {
         providers,
 
         //單一名額呼叫: callAi(prompt, { spec:{use,fallback}, check, ... })
-        callAi: (prompt, o = {}) => bound((x) => callAiWithFallback(prompt, x), o, (so) => ({ ...defaults, ...so, providers })),
+        callAi: (prompt, o = {}) => bound((x) => callAiWithFallback(prompt, x), o, (so) => mergeOwn(defaults, so, { providers })),
 
         //Fanout工作流: runFanout({ task, agents, integrate, check, schema, minCandidates, callOpt? })
-        runFanout: (o = {}) => bound(runFanout, o, (so) => ({ ...so, providers, callOpt: mergeCallOpt(so) })),
+        runFanout: (o = {}) => bound(runFanout, o, (so) => mergeOwn(so, { providers, callOpt: mergeCallOpt(so) })),
 
         //RolePipeline工作流: runRolePipeline({ input, stages, callOpt? })
-        runRolePipeline: (o = {}) => bound(runRolePipeline, o, (so) => ({ ...so, providers, callOpt: mergeCallOpt(so) })),
+        runRolePipeline: (o = {}) => bound(runRolePipeline, o, (so) => mergeOwn(so, { providers, callOpt: mergeCallOpt(so) })),
 
         //FanoutPipeline工作流: runFanoutPipeline({ task, agents, integrate, stages, check, schema, callOpt? })
-        runFanoutPipeline: (o = {}) => bound(runFanoutPipeline, o, (so) => ({ ...so, providers, callOpt: mergeCallOpt(so) })),
+        runFanoutPipeline: (o = {}) => bound(runFanoutPipeline, o, (so) => mergeOwn(so, { providers, callOpt: mergeCallOpt(so) })),
     }
 }
 

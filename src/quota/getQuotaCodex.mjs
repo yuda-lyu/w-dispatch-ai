@@ -16,6 +16,7 @@ import toQuotaScopedLabel from './toQuotaScopedLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { snapOwn, mergeOwn } from '../ownObj.mjs'
 
 
 // getQuotaCodex.mjs — 查詢Codex(ChatGPT訂閱)帳號之當前額度
@@ -124,9 +125,9 @@ async function viaAppServer(opt) {
     }
 
     //rpc, errorType為params/notfound/timeout/exit/rpc
-    let r = await execCliJsonRpc(exe, ['app-server', '--stdio'], RPC_REQUESTS, {
+    let r = await execCliJsonRpc(exe, ['app-server', '--stdio'], RPC_REQUESTS, snapOwn({
         timeoutMs: get(opt, 'timeoutMs', null),
-    })
+    })) //交wsemi之選項物件: 無原型(dai1158)
     if (!r.ok) {
         return { ok: false, error: r.error, errorType: r.errorType, raw: { appServer: { error: r.error, errorType: r.errorType, exitCode: r.exitCode, responses: r.responses } } }
     }
@@ -414,7 +415,7 @@ async function getQuotaCodex(email = '', opt = {}) {
     //app-server
     let appErr = null
     if (useAppServer) {
-        let a = await viaAppServer({ ...opt, exe: rexe.value === null ? undefined : rexe.value, timeoutMs })
+        let a = await viaAppServer(mergeOwn(opt, { exe: rexe.value === null ? undefined : rexe.value, timeoutMs })) //無原型之合併(dai1158: 未給之鍵不得讀到被污染之繼承鍵; undefined視為未給)
         if (a.ok) {
             return fin('codex-app-server', {
                 email: a.email,
@@ -436,7 +437,7 @@ async function getQuotaCodex(email = '', opt = {}) {
     }
 
     //http fallback
-    let h = await viaHttp({ ...opt, env }, codexHome, timeoutMs) //env為上方已判定並物化者(不再重讀呼叫端物件)
+    let h = await viaHttp(mergeOwn(opt, { env }), codexHome, timeoutMs) //env為上方已判定並物化者(不再重讀呼叫端物件); 無原型之合併(dai1158)
     let note = appErr !== null ? ` (app-server path failed: ${appErr.error})` : ''
     if (!h.ok) {
         return fin('chatgpt-wham-usage-api', {

@@ -460,7 +460,8 @@ describe('呼叫端注入之函數與物件(外審補格)', function() {
             },
         }
         let k = await dispatchAiFallback('abc', { providers: [{ id: 'K', kind: kindBoom }] })
-        let rows = [/^dispatchAiWkf: opt\.defaults is not readable: defaults-getter$/.test(factoryErr), syncThrow, r && r.ok, reads, k.ok, k.tried[0].errorType, /^unknown ai kind: "\[object\]"/.test(k.tried[0].error)]
+        //dspec V20: 訊息為固定詞彙, 不回顯getter拋出之例外文字(defaults-getter)
+        let rows = [/^dispatchAiWkf: opt\.defaults is not readable: a property is unreadable$/.test(factoryErr), syncThrow, r && r.ok, reads, k.ok, k.tried[0].errorType, /^unknown ai kind: "\[object\]"/.test(k.tried[0].error)]
         assert.strict.deepEqual(rows, [true, '', true, 1, false, 'params', true])
     })
 

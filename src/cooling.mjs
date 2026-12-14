@@ -4,6 +4,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import castPintOr from './castPintOr.mjs'
 import { callHookSync } from './callUserFn.mjs'
+import { snapOwn, ownRead } from './ownObj.mjs'
 
 
 // cooling.mjs — 條目冷卻紀錄、冷卻加長與持久連敗(單一擁有者; 2026-11-11 da402／di402, 併 Gitea #130; 帳本 R-COOL-2、R-COOL-3)
@@ -52,10 +53,12 @@ let FIXED_REASONS = new Set(['quota', 'budget'])
  * @returns {Object} 回傳{ cooldownMs(非負整數，0代表未啟用), growth(≥1之有限數), maxMs(≥cooldownMs之正整數) }
  */
 function coolCfgOf(o) {
-    let cooldownMs = castPintOr(o?.cooldownMs, 0)
-    //倍率: ≥1之有效數字(數字字串亦可, K7), 其餘取預設; 判定與取值交wsemi getOptReader之rd.num。呼叫端物件之讀法不變(含繼承鍵), 故讀值後另組一般物件供讀取
-    let growth = getOptReader('w-dispatch-ai cooling', { cooldownGrowth: o?.cooldownGrowth }).num('cooldownGrowth', DEFAULT_GROWTH, { min: 1 })
-    let maxMs = castPintOr(o?.cooldownMaxMs, DEFAULT_COOLDOWN_MAX_MS)
+
+    //只讀o之自有屬性(dai1158: 呼叫端之設定物件, 未給之cooldownMs、cooldownGrowth、cooldownMaxMs不得讀到被污染之Object.prototype同名鍵; 修前讀法含繼承鍵)
+    let cooldownMs = castPintOr(ownRead(o, 'cooldownMs'), 0)
+    //倍率: ≥1之有效數字(數字字串亦可, K7), 其餘取預設; 判定與取值交wsemi getOptReader之rd.num; 讀值後另組無原型物件供讀取
+    let growth = getOptReader('w-dispatch-ai cooling', snapOwn({ cooldownGrowth: ownRead(o, 'cooldownGrowth') })).num('cooldownGrowth', DEFAULT_GROWTH, { min: 1 })
+    let maxMs = castPintOr(ownRead(o, 'cooldownMaxMs'), DEFAULT_COOLDOWN_MAX_MS)
     if (maxMs < cooldownMs) {
         maxMs = cooldownMs
     }
@@ -81,8 +84,8 @@ function normRec(v, now) {
         at = v
     }
     else if (isobj(v)) {
-        let a = v.at
-        let k = v.n
+        let a = ownRead(v, 'at') //紀錄之欄位只認自有鍵(dai1158: 缺n或reason之紀錄不得讀到被污染之Object.prototype同名鍵)
+        let k = ownRead(v, 'n')
         if (!(typeof a === 'number' && Number.isFinite(a) && a > 0)) {
             return null
         }
@@ -91,7 +94,8 @@ function normRec(v, now) {
         }
         at = a
         n = k
-        reason = REASONS.includes(v.reason) ? v.reason : 'timeout'
+        let rsn = ownRead(v, 'reason')
+        reason = REASONS.includes(rsn) ? rsn : 'timeout'
     }
     else {
         return null
@@ -352,7 +356,10 @@ function readState(target, isStore) {
  */
 function coolEntry(state, id, opt = {}) {
     let isStore = checkTarget('coolEntry', state, id)
-    if (castPintOr(opt?.cooldownMs, null) === null) {
+
+    //opt物化為「只含自有鍵、無原型」之快照(dai1158: 每鍵只讀一次; 未給之reason、now、cooldownMs等不得讀到被污染之Object.prototype同名鍵; null、原始值視為空); 其後一律讀快照
+    opt = snapOwn(opt)
+    if (castPintOr(opt.cooldownMs, null) === null) {
         throw new Error('coolEntry: invalid opt.cooldownMs: must be a positive integer')
     }
     let reason = (opt.reason === undefined || opt.reason === null) ? 'timeout' : opt.reason
@@ -404,7 +411,8 @@ function coolingOf(state, id, opt = {}) {
     if (st === null) {
         return null
     }
-    let now = nowOf(opt?.now)
+    opt = snapOwn(opt) //只含自有鍵、無原型之快照(dai1158; 同coolEntry)
+    let now = nowOf(opt.now)
     let rec = null
     try {
         rec = isobj(st.cooling) ? normRec(st.cooling[id], now) : null
@@ -415,7 +423,7 @@ function coolingOf(state, id, opt = {}) {
     if (rec === null) {
         return null
     }
-    if (castPintOr(opt?.cooldownMs, null) === null) {
+    if (castPintOr(opt.cooldownMs, null) === null) {
         return rec
     }
     let cfg = coolCfgOf(opt)

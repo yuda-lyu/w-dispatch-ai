@@ -10,6 +10,7 @@ import readEnvFile from './readEnvFile.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { assertReadable } from './callUserFn.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
+import { snapOwn, mergeOwn, ownRead } from './ownObj.mjs'
 import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSafeOpt.mjs'
 
 
@@ -70,23 +71,27 @@ function mergeCatalogue(catalogue, extraProviders) {
         throw new Error('ai.extraProviders 須為陣列')
     }
 
-    //先全數檢核再合併, 不合規時不留任何半成品
+    //先全數檢核再合併, 不合規時不留任何半成品;
+    //各條目物化為「只含自有鍵、無原型」之快照(dai1158: 條目為呼叫端物件, id只認自有鍵、不讀被污染之Object.prototype.id; 每鍵只讀一次)
+    let snaps = []
     for (let i = 0; i < extra.length; i++) {
         let x = extra[i]
-        if (!isobj(x) || !isstr(x.id) || x.id === '') {
+        let s = isobj(x) ? snapOwn(x) : null
+        if (s === null || !isstr(s.id) || s.id === '') {
             throw new Error(`ai.extraProviders[${i}] 須為含 id 之條目物件`)
         }
+        snaps.push(s)
     }
 
-    //merge, 新id追加、同id逐欄覆蓋(輸入陣列與條目皆不改動)
+    //merge, 新id追加、同id逐欄覆蓋(輸入陣列與條目皆不改動); 覆蓋之值為undefined者視為未給(不蓋掉目錄原值, K3/R-OWNOPT-1延伸); 輸出為一般物件
     let out = [...base]
-    for (let x of extra) {
-        let k = out.findIndex((p) => isobj(p) && p.id === x.id)
+    for (let s of snaps) {
+        let k = out.findIndex((p) => isobj(p) && ownRead(p, 'id') === s.id)
         if (k >= 0) {
-            out[k] = { ...out[k], ...x }
+            out[k] = { ...mergeOwn(out[k], s) }
         }
         else {
-            out.push({ ...x })
+            out.push({ ...s })
         }
     }
 
@@ -125,24 +130,29 @@ function timeoutPatch(merged, opt = {}) {
         throw new Error('timeoutPatch 需要 merged（條目陣列）')
     }
 
-    let pick = get(opt, 'pick', null)
+    //opt與各條目皆只讀自有屬性(dai1158: 公開函數之opt預設{}、條目為一般物件, 其上未給之pick、providerTimeouts、timeoutMs、id不得讀到被污染之Object.prototype同名鍵)
+    let pick = ownRead(opt, 'pick', null)
     let ids = isearr(pick) ? new Set(pick) : null
-    let pts = get(opt, 'providerTimeouts', null)
-    let tm = castTimerMs(get(opt, 'timeoutMs', null), null)
+    let pts = ownRead(opt, 'providerTimeouts', null)
+    let tm = castTimerMs(ownRead(opt, 'timeoutMs', null), null)
 
     let out = {}
     for (let p of merged) {
-        if (!isobj(p) || !isstr(p.id) || p.id === '') {
+        if (!isobj(p)) {
             continue
         }
-        if (ids !== null && !ids.has(p.id)) {
+        let pid = ownRead(p, 'id')
+        if (!isstr(pid) || pid === '') {
             continue
         }
-        let v1 = (isobj(pts) && Object.prototype.hasOwnProperty.call(pts, p.id)) ? castTimerMs(pts[p.id], null) : null
-        let v2 = castTimerMs(p.timeoutMs, null)
+        if (ids !== null && !ids.has(pid)) {
+            continue
+        }
+        let v1 = (isobj(pts) && Object.prototype.hasOwnProperty.call(pts, pid)) ? castTimerMs(pts[pid], null) : null
+        let v2 = castTimerMs(ownRead(p, 'timeoutMs'), null)
         let v = v1 ?? v2 ?? tm
         if (v !== null) {
-            out[p.id] = { timeoutMs: v }
+            out[pid] = { timeoutMs: v }
         }
     }
 
@@ -250,7 +260,7 @@ function resolveCatalogue(opt = {}) {
     if (isobj(pin)) {
         for (let id of Object.keys(pin)) {
             if (isobj(pin[id])) {
-                patch[id] = { ...get(tp, [id], {}), ...pin[id] }
+                patch[id] = { ...mergeOwn(ownRead(tp, id, {}), pin[id]) } //呼叫端patch值為undefined之鍵視為未給, 不蓋掉逾時三層之結果(K3)
             }
         }
     }

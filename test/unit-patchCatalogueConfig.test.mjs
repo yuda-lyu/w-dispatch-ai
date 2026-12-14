@@ -165,7 +165,8 @@ describe('patch逐id之值、catalogue、opencode config給了而無效 → 拒�
             assert.strict.deepEqual([/^patch values must be objects/.test(m), m.includes('extraProviders')], [true, false])
             let src = { a: { x: 1 } }
             let r = readPatchOpt(src, 'patch')
-            assert.strict.deepEqual([r.err, r.patch, r.patch === src, r.patch.a === src.a], ['', { a: { x: 1 } }, false, true])
+            //副本只含自有鍵、無原型(dai1158: 其後以get讀未給之id不得讀到被污染之Object.prototype同名鍵); 巢狀值同一參照
+            assert.strict.deepEqual([r.err, { ...r.patch }, r.patch === src, r.patch.a === src.a, Object.getPrototypeOf(r.patch)], ['', { a: { x: 1 } }, false, true, null])
             assert.strict.deepEqual([readPatchOpt(undefined).patch, readPatchOpt(null).err], [null, ''])
             assert.strict.deepEqual([readPatchOpt('x').err !== '', readPatchOpt({ a: 1 }).err !== '', readPatchOpt(revoked()).err.startsWith('patch is not readable')], [true, true, true])
         })

@@ -1,5 +1,4 @@
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
@@ -10,6 +9,7 @@ import splitKeys from './splitKeys.mjs'
 import { readKeys } from './readKeyOpt.mjs'
 import { assertReadable } from './callUserFn.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
+import { snapOwn, mergeOwn, omitOwn, ownRead } from './ownObj.mjs'
 import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSafeOpt.mjs'
 
 
@@ -135,8 +135,8 @@ function resolveProviders(providers, opt = {}) {
         env = (typeof process !== 'undefined' && process && isobj(process.env)) ? process.env : {}
     }
 
-    //providersRaw
-    let providersRaw = isarr(providers) ? providers.filter(isobj) : []
+    //providersRaw, 各條目物化為「只含自有鍵、無原型」之快照(dai1158: 條目為呼叫端物件, 其後以get讀id、envVar、keys、kind、exe時不得讀到被污染之繼承鍵; 每鍵只讀一次, getter不重複執行)
+    let providersRaw = isarr(providers) ? providers.filter(isobj).map(snapOwn) : []
 
     //pick, 依id自選並依pick順序回傳
     let pick = get(opt, 'pick', null)
@@ -178,13 +178,13 @@ function resolveProviders(providers, opt = {}) {
         //(修前isearr判「已自帶」: 字串、物件等非陣列之無效keys被環境變數靜默取代, 原指定之金鑰意圖遭換掉), 留待遞補層以params拒絕
         let rk = readKeys(get(entry, 'keys', null))
         if (!isestr(envVar) || rk.err !== '' || rk.keys.length > 0) {
-            out.push(omit(entry, ['envVar']))
+            out.push(omitOwn(entry, ['envVar']))
             continue
         }
 
         //envVar → keys, 變數值以逗號分隔多把; 名稱以_KEYS結尾者(複數形＝清單)遇分號時視同逗號並發warning(見splitKeys.mjs檔頭), 其餘變數名只認逗號
         let isList = /_KEYS$/i.test(envVar)
-        let raw = get(env, envVar, '')
+        let raw = ownRead(env, envVar, '') //只讀env自有之變數(dai1158: env為呼叫端物件, 未設之變數不得讀到Object.prototype上被污染之同名鍵而換掉金鑰來源); getter只讀一次
         if (raw !== undefined && !isstr(raw)) {
 
             //所取之變數值須為字串(undefined為缺值): 數字等修前被String()轉成金鑰、null被當缺值而停用條目(規則11); 存取器(getter)於此才讀(讀一次), 訊息不含值與變數名
@@ -213,7 +213,9 @@ function resolveProviders(providers, opt = {}) {
             skipped.push({ id: get(entry, 'id', ''), envVar })
             continue
         }
-        out.push({ ...omit(entry, ['envVar']), keys })
+        let expanded = omitOwn(entry, ['envVar'])
+        expanded.keys = keys
+        out.push(expanded)
     }
 
     //後處理: exes(逐kind)與patch(逐id), 於table組建「之前」施作——
@@ -222,23 +224,26 @@ function resolveProviders(providers, opt = {}) {
     let patch = rpatch.patch //物化之副本(已驗各id之值為一般物件或未給)
     if (isobj(exes) || isobj(patch)) {
         out = out.map((entry) => {
-            let e = entry
+            let e = entry //無原型之快照(上方展開所得), get只讀自有鍵
 
             //exes: 條目已自帶exe者不覆寫(條目層設定優先於全域注入)
             let exe = isobj(exes) ? get(exes, get(e, 'kind', ''), null) : null
             if (isestr(exe) && !isestr(get(e, 'exe', null))) {
-                e = { ...e, exe }
+                e = mergeOwn(e, { exe })
             }
 
-            //patch: 依id淺合併, 於exes之後施作故可覆寫exe
+            //patch: 依id淺合併, 於exes之後施作故可覆寫exe; patch內值為undefined之鍵視為未給(不蓋掉條目原值, K3/R-OWNOPT-1延伸)
             let pt = isobj(patch) ? get(patch, get(e, 'id', ''), null) : null
             if (isobj(pt)) {
-                e = { ...e, ...pt }
+                e = mergeOwn(e, pt)
             }
 
             return e
         })
     }
+
+    //輸出轉為一般物件(Object.prototype; 對外輸出形狀不變, 呼叫端可照舊以toString、hasOwnProperty等使用); 內部處理期間一律無原型
+    out = out.map((entry) => ({ ...entry }))
 
     //table, id → 條目, 可直接作dispatchAiWkf之providers定義表
     let table = {}

@@ -14,6 +14,7 @@ import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
 import { ledgerFind, ledgerPut, ledgerDrop, ledgerMark, toMs, clampUntilMs } from './quotaLedger.mjs'
 import claudeLimitUntilOf from './claudeLimitUntil.mjs'
 import { awaitUserFn, callHookSync, readCallerObj } from './callUserFn.mjs'
+import { ownRead } from './ownObj.mjs'
 import { baseErrorOf } from './failureDiag.mjs'
 import castTimerMs from './castTimerMs.mjs'
 
@@ -176,9 +177,10 @@ function subFamilyOf(attemptOpt, nk, env) {
     if (nk > 0) {
         return null
     }
-    let kind = get(attemptOpt, 'kind', null)
+    //attemptOpt只讀自有屬性(dai1158: 條目與共用設定合併後之物件, 其上未給之kind、key不得讀到被污染之Object.prototype同名鍵——key在場會使訂閱類門檻被關閉)
+    let kind = ownRead(attemptOpt, 'kind', null)
     if (kind === 'claude') {
-        if (isestr(get(attemptOpt, 'key', null)) || envStrOf(env, 'ANTHROPIC_API_KEY') !== null) {
+        if (isestr(ownRead(attemptOpt, 'key', null)) || envStrOf(env, 'ANTHROPIC_API_KEY') !== null) {
             return null //API金鑰在場: API計費, 不適用
         }
         return 'claude'
@@ -204,20 +206,20 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     if (raw === false) {
         return null
     }
-    let kind0 = get(attemptOpt, 'kind', null)
+    let kind0 = ownRead(attemptOpt, 'kind', null)
     if (kind0 !== 'claude' && kind0 !== 'codex' && kind0 !== 'antigravity') {
         return null
     }
 
     //env, 原樣取用(不展開、不執行getter: 由轉接器物化讀一次, 本層只以屬性描述子讀所需之三個鍵)
-    let env = get(attemptOpt, 'env', null)
+    let env = ownRead(attemptOpt, 'env', null)
     let family = subFamilyOf(attemptOpt, nk, env)
     if (family === null) {
         return null
     }
 
-    //明給(true或可讀物件)與否
-    let o = {}
+    //明給(true或可讀物件)與否; o為無原型物件(dai1158: 未給時其後o.windowMax、o.readers、o.now等不得讀到被污染之Object.prototype同名鍵; 給了者readCallerObj已物化為無原型快照)
+    let o = Object.create(null)
     let given = false
     if (raw === true) {
         given = true
@@ -231,7 +233,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     }
 
     //預設只作用於「真的該CLI」
-    let exe = get(attemptOpt, 'exe', null)
+    let exe = ownRead(attemptOpt, 'exe', null)
     let realExe = !isestr(exe) || exeStem(exe) === KIND_CLI[family]
     if (!given && !realExe) {
         return null
@@ -253,7 +255,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     let ms = (key, d) => ro.num(key, d, { use: 'timer', gt: 0 })
 
     //windowMax: label → 0~100之數字或false(關閉該視窗); 非預期之值略過(沿用該家門檻)
-    let windowMax = {}
+    let windowMax = Object.create(null) //無原型(查某視窗label之門檻以Object.hasOwn判, 不讀繼承鍵)
     let wm = readCallerObj(o.windowMax, 'windowMax')
     if (wm.ok && isobj(wm.value)) {
         let rw = getOptReader('w-dispatch-ai quotaGate.windowMax', wm.value)
@@ -295,7 +297,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     }
 
     //帳鍵: 讀者家族(agy含群組)與條目(僅明給id者)
-    let model = get(attemptOpt, 'model', null)
+    let model = ownRead(attemptOpt, 'model', null)
     let group = isAgy ? agyGroupOf(model) : null
     let familyKey = isAgy ? `antigravity:${group || '*'}` : `${family}${dirTag}`
     let entryKey = (idExplicit && isestr(id)) ? `entry:${id}` : null
@@ -303,7 +305,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     return {
         family,
         label: LABELS[family],
-        kind: get(attemptOpt, 'kind', null),
+        kind: ownRead(attemptOpt, 'kind', null),
         model,
         group,
         groups: isAgy ? agyGroupsOf(model) : null,
@@ -316,7 +318,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
         reader,
         readerOpt,
         now: isfun(o.now) ? o.now : Date.now,
-        state: isobj(o.state) && get(o.state, 'cache', null) instanceof Map ? o.state : null,
+        state: isobj(o.state) && ownRead(o.state, 'cache', null) instanceof Map ? o.state : null, //state為呼叫端物件: cache只認自有鍵
         cacheKey: `sub:${family}${dirTag}`,
         familyKey,
         entryKey,

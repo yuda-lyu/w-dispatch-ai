@@ -19,6 +19,7 @@ import toQuotaLabel from './toQuotaLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { execCliOpt } from '../ownObj.mjs'
 
 
 // getQuotaAntigravity.mjs — 查詢Antigravity(Google側, agy CLI)帳號之當前額度
@@ -176,7 +177,7 @@ async function agyPrint(exe, cmd, o) {
     //且agy計時自其啟動完成後才起算, 故外層必先到時(真agy加--print-timeout 1s仍完整回3群組, 2026-10-16實測); 與dispatchAntigravity之+30s推導同一原則
     args.push('-p', cmd, '--output-format', 'json', '--print-timeout', `${Math.max(5, Math.ceil(o.timeoutMs / 1000))}s`)
 
-    let r = await execCli(exe, args, { timeoutMs: o.timeoutMs, cwd: o.cwd })
+    let r = await execCli(exe, args, execCliOpt({ timeoutMs: o.timeoutMs, cwd: o.cwd })) //交wsemi execCli之選項物件: 無原型且未給之鍵宣告為自有null(dai1158; 見ownObj.mjs execCliOpt)
 
     //stdout最後一行非空者為JSON
     let last = sep(String(get(r, 'stdout', '')), '\n').pop() || ''
@@ -306,7 +307,7 @@ async function getQuotaAntigravity(email = '', opt = {}) {
     //version gate
     let version = ''
     if (checkVersion) {
-        let rv = await execCli(exe, ['--version'], { timeoutMs: Math.min(timeoutMs, 15000), cwd })
+        let rv = await execCli(exe, ['--version'], execCliOpt({ timeoutMs: Math.min(timeoutMs, 15000), cwd }))
         if (!rv.ok) {
 
             //未能啟動 → notfound; 已啟動但逾時或非零離開 → timeout/exit(與略過把關之agyPrint同一分法, 判準見getErrorType.mjs之isSpawnFail)

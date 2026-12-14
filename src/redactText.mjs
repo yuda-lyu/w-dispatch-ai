@@ -93,6 +93,47 @@ function secretList(secrets) {
 
 
 /**
+ * 文字之開頭n個字元是否與任一已登錄機密值重疊(供「不得把可能含機密值之前綴改以另一種編碼，如hex，外顯」之判定; 2026-12-14排程第649項)
+ *
+ * 機密值之變體與遮罩器同源(secretList: 原值、去頭尾空白、去Bearer前綴，各須達長度下限; 另加其JSON跳脫形)，比對不分大小寫(伺服器可能以大小寫改過之形回顯)。
+ * 重疊＝①某機密值變體於text中之某次出現，其起點落在開頭n個字元內(可延伸至n之後: 其外顯之前段仍洩漏機密值之一部分)，或
+ * ②開頭n個字元整段(須達長度下限)為某機密值變體之一段(本體為機密值之截取或中段)
+ *
+ * @param {String} text 輸入文字(須含開頭n個字元，其後可再附若干字元，使起於n內而延伸至其後之機密值整段在內)
+ * @param {Number} n 輸入開頭字元數(非負整數)
+ * @param {Array} secrets 輸入機密值字串陣列，長度不足6者不處理
+ * @returns {Boolean} 回傳是否重疊
+ * @example
+ *
+ * import { prefixOverlapsSecret } from './src/redactText.mjs'
+ *
+ * console.log(prefixOverlapsSecret('Bearer sk-abc123 rest', 16, ['sk-abc123']), prefixOverlapsSecret('<html>ok</html>', 15, ['sk-abc123']))
+ * // => true false
+ *
+ */
+function prefixOverlapsSecret(text, n, secrets) {
+    let low = String(text).toLowerCase()
+    let head = low.slice(0, n)
+    for (let x of secretList(secrets)) {
+        for (let v of [x, JSON.stringify(x).slice(1, -1)]) {
+            let y = v.toLowerCase()
+            if (y.length < SECRET_MIN_LEN) {
+                continue
+            }
+            let i = low.indexOf(y)
+            if (i !== -1 && i < n) {
+                return true
+            }
+            if (head.length >= SECRET_MIN_LEN && y.includes(head)) {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+
+/**
  * 全文遮罩(不截長度)：整段交串流遮罩器一次push再flush，輸出等於逐列之maskDiagText結果
  *
  * @param {*} text 輸入文字，非字串以String轉換
@@ -382,4 +423,4 @@ function maskStreamCallbacks(optCli, secrets) {
 
 
 export default redactText
-export { secretHeaderValues, maskApiKeys, redactApiKeyText, redactDeep, createStreamRedactor, redactResult, maskStreamCallbacks, API_KEY_PATTERN, DIAG_PATTERNS, SECRET_MIN_LEN }
+export { secretHeaderValues, maskApiKeys, redactApiKeyText, redactDeep, createStreamRedactor, redactResult, maskStreamCallbacks, prefixOverlapsSecret, API_KEY_PATTERN, DIAG_PATTERNS, SECRET_MIN_LEN }

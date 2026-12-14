@@ -1,5 +1,5 @@
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
+import { omitOwn } from './ownObj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import getEnvValue from 'wsemi/src/getEnvValue.mjs'
@@ -433,7 +433,7 @@ async function dispatchClaude(prompt, opt = {}) {
     let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
-    let optCli = omit(opt, OWN_KEYS)
+    let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項: lodash omit之結果為一般物件, 其後get(optCli, 'env')等讀未給之鍵會讀到被污染之Object.prototype)
 
     //key, 有效字串才啟用API金鑰模式(無效視同未給, 與全套件「無效回退預設」慣例一致; 未給時env原樣交runExecCli, 行為與舊版相同)
     //給了而無效(非字串: 數字、物件、包裝物件、已撤銷之Proxy等)以params回報、不起子進程: 不靜默改走登入態(訂閱)或繼承之環境金鑰(帳本R-KEYOPT-1); 未給(undefined、null、'')照舊

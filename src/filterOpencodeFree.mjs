@@ -275,14 +275,15 @@ async function filterOpencodeFree(providers = providersDefault, opt = {}) {
                 continue
             }
             let inScope = get(p, 'kind', '') === 'opencode' && isestr(model) && model.startsWith(OC_PREFIX)
+            //讀取用之p為無原型快照(未給之id、model、kind不讀被污染之Object.prototype); 交回之條目為一般物件之淺層副本(公開輸出之形狀不變, 呼叫端可照常以其原型之方法與deepEqual使用)
             if (!inScope) {
-                unchecked.push(p)
+                unchecked.push({ ...p })
             }
             else if (listedSet.has(model)) {
-                available.push(p)
+                available.push({ ...p })
             }
             else {
-                removed.push(p)
+                removed.push({ ...p })
             }
         }
         let uncatalogued = listed.filter((id) => id.startsWith(OC_PREFIX) && isFreeText(id) && !known.has(id))

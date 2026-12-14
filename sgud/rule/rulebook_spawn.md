@@ -5,7 +5,7 @@
 ## 「子進程未能啟動／呼叫無法開始」之回報與分流(2026-10-14 立)
 
 > 狀態:**生效**(2026-10-14,依主控任務 20261014001436 之 run01 複審裁示 Q1–Q11;run02 依此實作,版本 1.0.48)。
-> 來源:`建議w-dispatch-ai調整.md`;審計回應 `C:\opensrcOper\dnow\20261014001436\agent-out\run01-審計回應.md`;主控裁示 `C:\opensrcOper\dnow\20261014001436\review\run01-複審.md`;全盤 `./tmp/spawnfail-20261014-全盤.md`(含獨立複審之採納)。
+> 來源:`建議w-dispatch-ai調整.md`;審計回應(主控任務夾 20261014001436 之 `agent-out/run01-審計回應.md`);主控裁示(同任務夾之 `review/run01-複審.md`);全盤 `./tmp/spawnfail-20261014-全盤.md`(含獨立複審之採納)。
 > 依賴:wsemi ≥1.9.15(execCli 對 spawn 同步錯誤回結果物件,不再 reject);`package.json` 之 `wsemi ^1.9.15` 與本組規則之實作同一提交(主控已更新)。
 > 裁示摘要:Q1 結構判定;Q2 params 整組跳過;Q3 移除 antigravity 之 try/catch;Q4 runExecCli 單一入口(validate 拋錯);Q5 額度查詢歸類;Q6 cwd 訊息等 wsemi(1.9.16 一路),本套件不前置檢查;Q8 REST fetch 錯誤維持現行分流與重試,只做遮蔽,預檢列已知限制;Q9 onStdout/onStderr 只文件化;Q10 fetchQuotaJson 之網路錯誤附 cause.code;Q11 F8–F10 併入。
 
@@ -39,7 +39,7 @@
 ### R-SPAWN-3 CLI 轉接器之 execCli 呼叫只有一個入口 `runExecCli`,不自包 try/catch
 
 - 規則:四家 CLI 轉接器一律 `return runExecCli(exe, args, {...})`(`src/runExecCli.mjs`:env 經 `readCallerObj` 物化、validate 由本層判定(R-USERFN-2)、失敗結果補 errorType);不另包 try/catch(依 wsemi ≥1.9.15 之不 throw 契約;自建 catch 之訊息會帶回 node 之「. Received 值」)。
-- 2026-10-16 改寫(原載「病態 env(拋錯之 getter)使 execCli reject 屬 wsemi(已交 wsemi)」):env 不可讀(拋錯之 getter、已撤銷之 Proxy)於 `runExecCli` 啟動前以 `params` 回報(`env is not readable: <訊息>`,attempts 0),四家同;opencode 自組 env 前同經 `readCallerObj`。wsemi 1.9.16 對 getter 拋錯已回結果物件,但對已撤銷 Proxy 之 env 仍 reject(`execCli.mjs:485-486` 之 `isobj(env)` 在 try 外,已提 `建議wsemi修正.md`),本層之物化使兩者皆不到達 wsemi。wsemi ≥1.9.17 對兩者皆回結果物件(`UNKNOWN: <訊息>`、code null、pid 鍵 undefined、attempts 1;已撤銷 Proxy 不再 reject),**本層前置判讀仍須保留**:移除後兩者被 `isSpawnFail` 歸 `'spawn'`(attempts 1)而非 `params`(attempts 0),把呼叫端之壞輸入誤報為子進程啟動失敗(2026-10-16 實測 wsemi 1.9.17 直呼 `execCli` 與經 `runExecCli` 之對照;於 `./tmp` 副本移除前置判讀,claude／codex／antigravity 各 1 案「env不可讀(getter拋錯)…」與 `unit-userFnValidate` 之「CLI四家之env: …已撤銷之Proxy以params回報」1 案,共 4 案轉紅,opencode 因自組 env 時另經 `readCallerObj` 不受影響;即現有測試已釘住,無需新增)。
+- 2026-10-16 改寫(原載「病態 env(拋錯之 getter)使 execCli reject 屬 wsemi(已交 wsemi)」):env 不可讀(拋錯之 getter、已撤銷之 Proxy)於 `runExecCli` 啟動前以 `params` 回報(`env is not readable: <原因詞彙>`,attempts 0;**2026-12-14 dai1158 起 getter 拋錯時為固定詞彙 `a property is unreadable`,不轉述例外文字**,見 `rulebook_userfn.md` R-USERFN-1),四家同;opencode 自組 env 前同經 `readCallerObj`。wsemi 1.9.16 對 getter 拋錯已回結果物件,但對已撤銷 Proxy 之 env 仍 reject(`execCli.mjs:485-486` 之 `isobj(env)` 在 try 外,已提 `建議wsemi修正.md`),本層之物化使兩者皆不到達 wsemi。wsemi ≥1.9.17 對兩者皆回結果物件(`UNKNOWN: <訊息>`、code null、pid 鍵 undefined、attempts 1;已撤銷 Proxy 不再 reject),**本層前置判讀仍須保留**:移除後兩者被 `isSpawnFail` 歸 `'spawn'`(attempts 1)而非 `params`(attempts 0),把呼叫端之壞輸入誤報為子進程啟動失敗(2026-10-16 實測 wsemi 1.9.17 直呼 `execCli` 與經 `runExecCli` 之對照;於 `./tmp` 副本移除前置判讀,claude／codex／antigravity 各 1 案「env不可讀(getter拋錯)…」與 `unit-userFnValidate` 之「CLI四家之env: …已撤銷之Proxy以params回報」1 案,共 4 案轉紅,opencode 因自組 env 時另經 `readCallerObj` 不受影響;即現有測試已釘住,無需新增)。
 - 盤點指令:`Grep "execCli\(|attachErrorType\(|try \{" src/dispatchClaude.mjs src/dispatchCodex.mjs src/dispatchOpencode.mjs src/dispatchAntigravity.mjs`——預期只剩 `dispatchOpencode.mjs` 包住 `JSON.stringify(config)` 之 try 一筆(R-NOREJECT-1);execCli 呼叫只在 `src/runExecCli.mjs`。
 - 對應測試:T1、T2(四家 CLI 轉接器不 reject 且結構一致);四家測試之「env不可讀(getter拋錯)時不reject, 以params回報…」(T12,情境 `envUnreadableOpt` 於 `test/tools/spawnFailCasesForTest.mjs`)。
 
@@ -65,7 +65,7 @@
 
 ### 驗證指令
 
-- 全套:`npm test`(mocha --parallel;run02 基準 352 個測試,實作後 376 passing)。**判讀一律確認摘要行(`N passing`)存在**(2026-10-16 立,主控裁示 Q15):`--parallel` 多檔時若有未處理 rejection 交 mocha,會因 `ERR_MOCHA_MULTIPLE_DONE` 不印摘要且離開碼 0(假綠);經 `node C:/opensrcOper/tools/quiet-run.mjs --name test -- npm test` 執行時缺摘要會警告。
+- 全套:`npm test`(mocha --parallel;run02 基準 352 個測試,實作後 376 passing)。**判讀一律確認摘要行(`N passing`)存在**(2026-10-16 立,主控裁示 Q15):`--parallel` 多檔時若有未處理 rejection 交 mocha,會因 `ERR_MOCHA_MULTIPLE_DONE` 不印摘要且離開碼 0(假綠);經主控之安靜執行器(`quiet-run.mjs --name test -- npm test`)執行時缺摘要會警告。
 - 依賴下限:`node --import ./tmp/spawnfail-20261014/hook-old.mjs node_modules/mocha/bin/mocha.js test/unit-dispatchAntigravity.test.mjs`(wsemi 1.9.12 下 T1/T2 應為紅)。
 - 修前紅:以 `git show HEAD:<path>` 取 src 副本置 `./tmp/spawnfail-20261014/run02-pre/src/`,配新測試跑 `npx mocha --parallel "tmp/spawnfail-20261014/run02-pre/test/*.test.mjs" --timeout 180000`。
 - 使用者視角:`node ./tmp/spawnfail-20261014/probe.mjs final` 後 `node ./tmp/spawnfail-20261014/compare-final.mjs`(與 `out-proto.json` 逐列比對,97 情境;run02:97/97 一致);`node ./tmp/spawnfail-20261014/summarize3.mjs`。注意 `./tmp/` 會被清除,上列腳本僅供本案期間重跑。

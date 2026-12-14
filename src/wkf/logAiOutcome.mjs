@@ -7,6 +7,7 @@ import iseint from 'wsemi/src/iseint.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import { callHookSync } from '../callUserFn.mjs'
+import { ownRead } from '../ownObj.mjs'
 import { maskApiKeys } from '../redactText.mjs'
 
 
@@ -83,6 +84,22 @@ function oneline(s, n) {
         return line
     }
     return strTruncate(line, Number(n))
+}
+
+
+/**
+ * 只讀自有屬性之取值(單鍵；取值語意同lodash get之單一鍵：自有屬性之值為undefined、或無此自有屬性才回預設值，null照回)
+ *
+ * dai1158: 設定物件opt與事件物件ev皆不得讀到被污染之Object.prototype同名鍵(log、result、tag、providerId、until、reason、error等)
+ *
+ * @param {*} v 輸入物件(非物件回預設值)
+ * @param {String} k 輸入鍵名字串(單一鍵名，不解析路徑)
+ * @param {*} d 輸入預設值
+ * @returns {*} 回傳自有屬性之值或預設值
+ */
+function og(v, k, d) {
+    let x = ownRead(v, k)
+    return x === undefined ? d : x
 }
 
 
@@ -250,12 +267,14 @@ function triedText(t) {
  *
  */
 function logAiOutcome(opt) {
-    let log = chkLog(get(opt, 'log', null), 'logAiOutcome')
-    let result = get(opt, 'result', null)
+
+    //opt只讀自有屬性(dai1158: 呼叫端之設定物件, 未給之log、result、tag不得讀到被污染之Object.prototype同名鍵——log被污染即把記錄轉給別人之記錄器)
+    let log = chkLog(og(opt, 'log', null), 'logAiOutcome')
+    let result = og(opt, 'result', null)
     if (!isobj(result)) {
         return
     }
-    let pre = prefixOf(get(opt, 'tag', ''))
+    let pre = prefixOf(og(opt, 'tag', ''))
 
     //① 使用 AI, 以providerId有值為準(不看ok; dispatchAiFallback失敗結果亦帶最後嘗試之providerId, 原契約如此)
     if (isestr(result.providerId)) {
@@ -308,15 +327,16 @@ function logAiOutcome(opt) {
  *
  */
 function createAiEventLogger(opt) {
-    let log = chkLog(get(opt, 'log', null), 'createAiEventLogger')
-    let pre = prefixOf(get(opt, 'tag', ''))
+    let log = chkLog(og(opt, 'log', null), 'createAiEventLogger')
+    let pre = prefixOf(og(opt, 'tag', ''))
 
+    //事件物件ev之欄位亦只讀自有屬性(dai1158: 事件為內部以物件字面值或展開組成, 缺之providerId、until、reason、error等不得讀到被污染之Object.prototype同名鍵而寫進日誌)
     return (ev) => {
 
         //額度帳命中(quota-skip且source為ledger): 該條目因store.quota記載「至某時刻額度用盡」而被略過; 每行程每條目(同一重置時刻)只記一行, 免滿額期間每輪每席洗版
-        if (get(ev, 'type', null) === 'quota-skip' && get(ev, 'source', null) === 'ledger') {
-            let pid = get(ev, 'providerId', '?')
-            let until = get(ev, 'until', null)
+        if (og(ev, 'type', null) === 'quota-skip' && og(ev, 'source', null) === 'ledger') {
+            let pid = og(ev, 'providerId', '?')
+            let until = og(ev, 'until', null)
             let k = `${pid}|${until}`
             if (!ledgerNoticed.has(k)) {
                 ledgerNoticed.add(k)
@@ -326,25 +346,25 @@ function createAiEventLogger(opt) {
         }
         //額度帳作廢(quota-ledger-void, Gitea #116): 帳經帳號比對或定期重探而作廢, 該次判定改走用量讀者; 帳作廢後即不存在, 每次作廢記一行(無洗版疑慮);
         //帳號欄只有雜湊前8碼(事件本身不含email), 缺漏記'?'
-        if (get(ev, 'type', null) === 'quota-ledger-void') {
-            let pid = get(ev, 'providerId', '?')
+        if (og(ev, 'type', null) === 'quota-ledger-void') {
+            let pid = og(ev, 'providerId', '?')
             let tagOf = (v) => (isstr(v) && v !== '' ? v : '?')
-            if (get(ev, 'reason', null) === 'account-changed') {
-                emitLine(log, 'warn', `${pre}額度帳：${pid} 之帳因登入帳號改變（${tagOf(get(ev, 'accountFrom', null))} → ${tagOf(get(ev, 'accountTo', null))}）而作廢，改查用量讀者`)
+            if (og(ev, 'reason', null) === 'account-changed') {
+                emitLine(log, 'warn', `${pre}額度帳：${pid} 之帳因登入帳號改變（${tagOf(og(ev, 'accountFrom', null))} → ${tagOf(og(ev, 'accountTo', null))}）而作廢，改查用量讀者`)
             }
             else {
                 emitLine(log, 'warn', `${pre}額度帳：${pid} 之帳經重探確認用量已低於門檻而作廢，改查用量讀者`)
             }
             return
         }
-        if (get(ev, 'type', null) !== 'cooled') {
+        if (og(ev, 'type', null) !== 'cooled') {
             return
         }
-        let min = minutesOf(get(ev, 'cooldownMs', null))
-        let err = oneline(get(ev, 'error', ''), 60)
-        let isKey = get(ev, 'scope', null) === 'key'
+        let min = minutesOf(og(ev, 'cooldownMs', null))
+        let err = oneline(og(ev, 'error', ''), 60)
+        let isKey = og(ev, 'scope', null) === 'key'
         let when = (min === null) ? '冷卻視窗內' : `${min} 分鐘內`
-        let head = isKey ? `AI 金鑰進入冷卻 → ${get(ev, 'providerId', '?')}${keyText(get(ev, 'keyIndex', null))}` : `AI 供應商進入冷卻 → ${get(ev, 'providerId', '?')}`
+        let head = isKey ? `AI 金鑰進入冷卻 → ${og(ev, 'providerId', '?')}${keyText(og(ev, 'keyIndex', null))}` : `AI 供應商進入冷卻 → ${og(ev, 'providerId', '?')}`
         let tail = isKey ? `${when}降至組內最後；只降序不移除，仍會被嘗試以偵測恢復` : `${when}降至鏈尾；只降序不移除，前面全敗時仍會被嘗試`
         emitLine(log, 'warn', `${pre}${head}（${err === '' ? '' : `${err}，`}${tail}）`)
     }

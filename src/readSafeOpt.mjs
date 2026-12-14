@@ -4,6 +4,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import { probeReadable, errMsg } from './callUserFn.mjs'
+import { snapOwn, ownRead } from './ownObj.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import { castOutputTokenMax } from './outputTokenMax.mjs'
 
@@ -165,12 +166,14 @@ function readEnvOpt(v, name) {
     if (v === process.env) {
         return { env: v, err: '' } //行程環境本身原樣交回(淺層副本會失去Windows之大小寫不分查找; 其值恆為字串)
     }
+    //物化為「只含自有鍵、無原型」之快照(dai1158: 不留Object.prototype, 其後以get讀未給之鍵不會讀到被污染之繼承鍵; 每鍵只讀一次);
+    //讀取失敗(拋錯之getter、拋錯之Proxy陷阱)之訊息用固定詞彙, 不回顯原例外訊息(V20: 例外訊息可能含值或金鑰)
     let copy = null
     try {
-        copy = { ...v }
+        copy = snapOwn(v)
     }
-    catch (err) {
-        return { env: null, err: `${name} is not readable: ${errMsg(err)}` }
+    catch {
+        return { env: null, err: `${name} is not readable: a property is unreadable` }
     }
 
     //各變數之值於物化之副本上判(getter已讀一次: 檢查之值即使用之值, K4); 值須為字串, undefined為合法(移除該變數)
@@ -230,10 +233,10 @@ function readMapOpt(v, name, vals) {
     }
     let copy = null
     try {
-        copy = { ...v }
+        copy = snapOwn(v) //只含自有鍵、無原型之快照(dai1158; 同readEnvOpt)
     }
-    catch (err) {
-        return { value: null, err: `${name} is not readable: ${errMsg(err)}` }
+    catch {
+        return { value: null, err: `${name} is not readable: a property is unreadable` }
     }
     let ev = checkObjValues(copy, name, vals)
     if (ev !== '') {
@@ -278,8 +281,8 @@ function checkObjValues(v, name, vals) {
             }
         }
     }
-    catch (err) {
-        return `${name} is not readable: ${errMsg(err)}`
+    catch {
+        return `${name} is not readable: a property is unreadable` //固定詞彙(V20: 不回顯原例外訊息)
     }
     if (n > 0) {
         return `${name} values must be ${want} when given (${n} invalid, first got ${first}); an invalid ${name} is rejected instead of silently coerced or skipped`
@@ -579,9 +582,9 @@ function checkSafeOpts(kind, opt, ctx = {}) {
         return ''
     }
     try {
-        let keyed = ctx !== null && ctx !== undefined && ctx.keyed === true
+        let keyed = ownRead(ctx, 'keyed') === true //只讀自有屬性(dai1158: ctx預設{}不得讀到被污染之繼承鍵)
         for (let [key, type, extra] of spec) {
-            let v = opt === null || opt === undefined ? undefined : opt[key]
+            let v = ownRead(opt, key)
             let r = null
             if (type === 'bool') {
                 r = readBoolOpt(v, key)
@@ -596,7 +599,7 @@ function checkSafeOpts(kind, opt, ctx = {}) {
                 r = { err: checkObjOpt(v, key) } //body: 只驗形狀(不執行getter; 值為何由轉接器物化後判)
             }
             else if (type === 'provider') {
-                r = readProviderOpt(v, keyed || readKey(opt === null || opt === undefined ? undefined : opt.key).key !== '', key)
+                r = readProviderOpt(v, keyed || readKey(ownRead(opt, 'key')).key !== '', key)
             }
             else if (type === 'name') {
                 r = readNameOpt(v, key)

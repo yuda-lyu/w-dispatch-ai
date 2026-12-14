@@ -80,7 +80,7 @@
 ### da762c 待辦
 
 - **待裁示**:①`ocgo:opencode-go/minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor` 實測失敗(`Model access is disabled`,推定為 key#2 工作區之 Go 模型存取未開;key#1 已到頂而無從對照),條目保留;去留或待工作區開放後重驗由主控／使用者定.②R-OCGO-5:到頂金鑰上免費期模型仍可呼叫,是否讓內建免費期條目免於整把金鑰之門檻.
-- 官方 Go 頁已載用量端點與回應形狀(改址 `/docs/console/go/`):`providers.mjs` 檔頭、`opencodeGoUsage.mjs` 檔頭、README 之「端點官方文件未載」句與釘住該句之文字守門(`unit-providersOpencodeGoDocs`)待改寫.
+- ~~官方 Go 頁已載用量端點與回應形狀(改址 `/docs/console/go/`):`providers.mjs` 檔頭、`opencodeGoUsage.mjs` 檔頭、README 之「端點官方文件未載」句與釘住該句之文字守門(`unit-providersOpencodeGoDocs`)待改寫.~~(2026-12-14 dai1158 第 767 項已改寫,含文字守門;見 `state_ownopt.md` 〇之21.)
 - ~~hungerg-free、hy4-flash-free:是否 Unlimited 未核實(公開型錄 `monthly_usage` null);脈絡長度未測;限時免費,會下架(R-OCGO-1⑩).~~(2026-12-01 dai799 已下架移除.)
 
 ### dai799 待辦

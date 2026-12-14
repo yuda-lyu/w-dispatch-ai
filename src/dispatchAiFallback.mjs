@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import get from 'lodash-es/get.js'
 import omit from 'lodash-es/omit.js'
+import { omitOwn, mergeOwn } from './ownObj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -144,7 +145,7 @@ import { isTimeoutLike } from './attemptDeadline.mjs'
 //   ②Go用量冷卻(quotaGate, 見goQuotaGate.mjs檔頭): 選到provider為opencode-go之條目(kind opencode, 即ocgo:)某把金鑰前, 先查該金鑰之opencodeGoUsage(快取60秒, 並行共用),
 //     任一視窗percent≥門檻(預設95)或端點明說被限即略過該把金鑰(事件quota-skip, tried outcome 'quota-skip', 合成失敗結果errorType 'quota'、failureKind 'no-credit', 不送請求);
 //     視同該把「沒額度」併入noCreditIdx: 組內每把皆略過即quotaExhausted(cooldownMs>0時條目降至鏈尾, 同既有沒額度處置), 最終error為QUOTA_EXHAUSTED: …;
-//     端點失敗、欄位缺少、percent非數字、未知狀態字一律不擋(fail-open; 端點官方文件未載), 失敗發quota-gate-error事件; quotaGate為本層自用鍵(FALLBACK_KEYS與ENTRY_KEYS), 不轉傳轉接器。
+//     端點失敗、欄位缺少、percent非數字、未知狀態字一律不擋(fail-open; 端點雖已載於官方Go頁〈Usage〉節, 形狀曾變過), 失敗發quota-gate-error事件; quotaGate為本層自用鍵(FALLBACK_KEYS與ENTRY_KEYS), 不轉傳轉接器。
 //     (2026-11-07 Gitea #93)同一個quotaGate擴及訂閱類條目——claude(無金鑰者)、codex、antigravity(見subQuotaGate.mjs檔頭): 選到該條目、呼叫轉接器前先看額度帳(store.quota; now<until即略過),
 //     再以三家既有讀者(getQuotaClaude／getQuotaCodex／getQuotaAntigravity)查用量, 任一視窗usedPercent≥門檻(預設95)即略過(判定與Go共用quotaJudge.mjs; 讀者失敗一律不擋), 並於重置時刻可解析時入帳;
 //     條目失敗後, 結果文字命中Claude Code官方額度字樣(帶重置時刻)或呼叫端注入之opt.quotaUntilOf回傳時刻, 以entry:<id>入帳(事件source 'limit-text')。
@@ -774,7 +775,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
     //於迴圈中以params失敗(與kind無效同為整組跳過), 不reject
     providers = providers.map(([p, i]) => {
         let r = readCallerObj(p, `providers[${i}]`)
-        return r.ok ? r.value : { [ENTRY_ERR]: r.msg }
+        return r.ok ? r.value : Object.assign(Object.create(null), { [ENTRY_ERR]: r.msg }) //無原型(不可讀之條目亦不被污染之Object.prototype影響)
     })
     if (providers.length === 0) {
         return { ...getErrorResult('providers must be a non-empty array'), tried: [] }
@@ -838,7 +839,8 @@ async function dispatchAiFallback(prompt, opt = {}) {
     }
 
     //sharedOpt, 剔除fallback層自用鍵後作為各attempt共用預設, 條目覆寫之
-    let sharedOpt = omit(opt, FALLBACK_KEYS)
+    //(無原型: lodash omit之結果為一般物件, 其後讀未給之鍵會讀到被污染之Object.prototype; 2026-12-14 dai1158第1158、1159項)
+    let sharedOpt = omitOwn(opt, FALLBACK_KEYS)
 
     //quotaGate(用量門檻: OpenCode Go見goQuotaGate.mjs, 訂閱類claude／codex／antigravity見subQuotaGate.mjs): 呼叫層設定, 條目之同名鍵覆寫; 為本層自用鍵, 不轉傳轉接器
     let quotaGateRaw = get(opt, 'quotaGate', undefined)
@@ -921,7 +923,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
         }
 
         //entryOpt, 剔除條目自用鍵後即該條目之opt
-        let entryOpt = omit(entry, ENTRY_KEYS)
+        let entryOpt = omitOwn(entry, ENTRY_KEYS)
 
         //游標, 逐群組記錄, 以現行keys長度取模自癒(金鑰陣列改動時不出界)
         let cursor = 0
@@ -943,7 +945,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             order.push(null)
         }
         //trusted, keys[]即實際認證身分(headers未覆寫認證標頭)才可由失敗推論「該把沒額度」並累計quotaExhausted; scoped, 另須打向官方端點才與他條目共享沒額度紀錄(略過／金鑰冷卻)
-        let entryAttemptOpt = { ...sharedOpt, ...entryOpt }
+        let entryAttemptOpt = mergeOwn(sharedOpt, entryOpt) //共用 <- 條目; 條目之值為undefined視為未給, 不蓋掉共用值(K3; 修前展開語法會以undefined蓋掉), 無原型
 
         //單一金鑰(opt.key, 共用或條目層)給了而無效: 同keys, 該條目以params失敗(不起用量查詢、不起子進程、不送請求); 有keys時各把金鑰覆寫opt.key故不判; 只判吃key之kind(codex／antigravity無金鑰概念)
         if (entryErr === '' && nk === 0 && isestr(kind) && KEY_KINDS.has(kind)) {
@@ -1143,7 +1145,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             }
 
             //attemptOpt, 共用預設 <- 條目覆寫 <- 本把金鑰
-            let attemptOpt = { ...sharedOpt, ...entryOpt }
+            let attemptOpt = mergeOwn(sharedOpt, entryOpt) //同entryAttemptOpt(undefined視為未給; 無原型)
             if (nk > 0) {
                 attemptOpt.key = keys[keyIndex]
             }

@@ -6,6 +6,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import util from 'util'
+import { snapOwn } from './ownObj.mjs'
 
 
 // callUserFn.mjs — 呼叫「呼叫端注入之函數」與讀取「呼叫端物件」之單一入口(內部模組, 不列入README之Functions; 帳本R-USERFN-1)
@@ -181,7 +182,7 @@ async function awaitUserFn(thunk, timeoutMs) {
     )
     //逾時交wsemi pmTimeout(整數毫秒): pUser恆resolve, 故pmTimeout之reject只可能是逾時
     let ms = Math.trunc(Math.min(Math.max(isenum(timeoutMs) ? Number(timeoutMs) : 0, 1), TIMER_MAX)) //Node之計時器對小數毫秒捨去小數, 沿用之
-    return pmTimeout(pUser, ms).catch(() => ({ state: 'timeout', value: undefined, msg: `did not settle within ${ms / 1000}s` }))
+    return pmTimeout(pUser, ms, Object.create(null)).catch(() => ({ state: 'timeout', value: undefined, msg: `did not settle within ${ms / 1000}s` }))
 }
 
 
@@ -272,13 +273,16 @@ function assertReadable(v, name) {
 
 
 /**
- * 讀取呼叫端物件(本套件會展開者)：非物件原樣交回；物件回物化之淺層副本；不可讀(拋錯之getter、已撤銷之Proxy)回錯誤訊息
+ * 讀取呼叫端物件(本套件會展開者)：非物件原樣交回；物件回物化之淺層副本(無原型、只含自有可列舉字串鍵、每鍵只讀一次)；不可讀(拋錯之getter、已撤銷之Proxy)回錯誤訊息
  *
- * 可讀性先經probeReadable(不借isobj對敵意輸入拋錯)，含函數型(已撤銷之函數Proxy亦為不可讀)；只有內部標籤為'[object Object]'之物件才展開(函數、陣列、Headers、Map等原樣交回)
+ * 可讀性先經probeReadable(不借isobj對敵意輸入拋錯)，含函數型(已撤銷之函數Proxy亦為不可讀)；只有內部標籤為'[object Object]'之物件才展開(函數、陣列、Headers、Map等原樣交回)。
+ * 副本為無原型之快照(ownObj.snapOwn; 2026-12-14 dai1158，帳本R-OWNOPT-1之巢狀物件延伸): 其後以lodash get或屬性存取讀「未給之鍵」不會沿原型鏈讀到被污染之Object.prototype。
+ * 內部標籤為'[object Object]'者含類別實例與Object.create之物件: 一律只取其自有可列舉字串鍵(原型上之鍵與類別之方法、存取器不取; 同修前之物件展開, 未新增拒絕——頂層opt之非一般物件拒絕見readOwnOpt)。
+ * getter拋錯時訊息為固定詞彙(不轉述例外文字: 其內可能含機密值, V20; 同probeReadable之固定詞彙)
  *
  * @param {*} v 輸入呼叫端給予之值
  * @param {String} name 輸入名稱字串，用於錯誤訊息，例如'env'、'headers'
- * @returns {Object} 回傳物件，內含ok(是否可讀布林值)、value(原值或物化之副本)、msg(不可讀時之訊息'<name> is not readable: <訊息>')
+ * @returns {Object} 回傳物件，內含ok(是否可讀布林值)、value(原值或物化之副本)、msg(不可讀時之訊息'<name> is not readable: <原因詞彙>')
  */
 function readCallerObj(v, name) {
     if (v === null || (typeof v !== 'object' && typeof v !== 'function')) {
@@ -292,10 +296,10 @@ function readCallerObj(v, name) {
         return { ok: true, value: v, msg: '' } //函數(可讀者)、陣列、Headers、Map等原樣交回
     }
     try {
-        return { ok: true, value: { ...v }, msg: '' }
+        return { ok: true, value: snapOwn(v), msg: '' }
     }
-    catch (err) {
-        return { ok: false, value: undefined, msg: `${name} is not readable: ${errMsg(err)}` }
+    catch {
+        return { ok: false, value: undefined, msg: `${name} is not readable: a property is unreadable` } //固定詞彙, 不轉述例外文字(V20)
     }
 }
 

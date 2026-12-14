@@ -1,6 +1,6 @@
 import path from 'path'
 import get from 'lodash-es/get.js'
-import omit from 'lodash-es/omit.js'
+import { omitOwn, snapOwn } from './ownObj.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -143,7 +143,7 @@ import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.
 //   〔2026-11-16 使用端以真實CLI實測, 見opencodeLimit.mjs檔頭【訂閱(opencode-go)到頂】〕Go額度到頂(週視窗100%)時run同樣不結束、不重試、不再輸出, 錯誤列為
 //     「AI_APICallError: OpenCode Go usage limit reached (weekly, resets in 5h 3m). To keep going now, turn on Extra Usage or upgrade to Go Plus at …」(providerID=opencode-go、agent=build)。
 //     本轉接器讀到該列即樹狀終止並回errorType 'quota'、failureKind 'no-credit', 另帶limitScope 'key'與可解析時之limitWindow、limitResetsInMs、limitUntil(見上【免費池用盡與免費層429】③)。
-//     用量端點(opencodeGoUsage, src/opencodeGoUsage.mjs; 該端點官方文件未載, 為實測所得)於到頂之同一秒即回limited(同次實測), 故派前之檢查(經dispatchAiFallback時預設由quotaGate〔src/goQuotaGate.mjs〕
+//     用量端點(opencodeGoUsage, src/opencodeGoUsage.mjs; 該端點已載於官方Go頁〈Usage〉節, 「到頂之同一秒即回limited」為同次本機實測)於到頂之同一秒即回limited(同次實測), 故派前之檢查(經dispatchAiFallback時預設由quotaGate〔src/goQuotaGate.mjs〕
 //     於用量≥95%或被限時略過該把金鑰)於快取(cacheMs預設60秒)過期且查詢成功時可擋住「已到頂」者(查詢失敗一律不擋), 本項處理的是「呼叫中途才到頂」者與閘門未擋住者。其他視窗(5小時、月)到頂之字樣無實例: 判準只認`OpenCode Go usage limit reached`, 不以視窗名為判準;
 //     opencode-go之429與免費池字樣仍不判(不臆測)。呼叫端仍宜以timeoutMs封頂。
 //
@@ -544,7 +544,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
-    let optCli = omit(opt, OWN_KEYS)
+    let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項)
 
     //金鑰之不外洩(2026-11-24 tdai4b, 帳本R-REDACT-2、R-REDACT-3): 本次子進程之OPENCODE_AUTH_CONTENT(本轉接器注入或呼叫端以opt.env自給)與key所含之機密值, 結果之stdout／stderr／error與
     //呼叫端自給之onStdout／onStderr回調皆遮蔽(同dispatchClaude之key模式: stdout精確家族、stderr診斷家族; 回調以列為單位, 結束時補送結尾之一段)。
@@ -619,7 +619,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         let pidNow = null
         let killP = null
         let hitAt = null //判中之時刻(毫秒; 訂閱到頂之limitUntil據以推算), 每次spawn重置
-        let limTrace = getTrace({ onTrace: get(optCli, 'onTrace', null) })
+        let limTrace = getTrace(snapOwn({ onTrace: get(optCli, 'onTrace', null) })) //交wsemi之選項物件: 無原型(dai1158)
         let watch = createLimitWatch({
             onHit: (h) => {
                 hitAt = Date.now()
@@ -705,7 +705,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     let secrets = maskSecrets //failureDetail、deniedRule、errorDetail與上游原因所用之遮蔽對象(2026-11-24 tdai4b起含OPENCODE_AUTH_CONTENT所含之金鑰, 不只key)
     let hit = lim !== null ? lim.watch.hit() : null
     if (lim !== null && lim.killing() !== null) {
-        await pmTimeout(lim.killing(), KILL_WAIT_MS).catch(() => {}) //killing()恆resolve, reject只可能是逾時(不再等, 照原結果回)
+        await pmTimeout(lim.killing(), KILL_WAIT_MS, Object.create(null)).catch(() => {}) //killing()恆resolve, reject只可能是逾時(不再等, 照原結果回)
     }
     if (hit !== null && r.ok === true) {
         let rf = { ...r, ok: false, stdout: strTruncate(String(get(r, 'stdout', '') || ''), 500, optTruncate), error: 'Exit code 0', errorType: 'exec' }

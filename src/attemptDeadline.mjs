@@ -1,6 +1,7 @@
 import isobj from 'wsemi/src/isobj.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import castPintOr from './castPintOr.mjs'
+import { ownGet } from './ownObj.mjs'
 
 
 // attemptDeadline.mjs — 遞補層期限於轉接器內之執行(重試受期限約束、封頂之標記; 2026-11-11 da402／di402; 帳本 R-COOL-1、R-COOL-4)
@@ -30,18 +31,19 @@ let DEFAULT_MIN_ATTEMPT_MS = 20000
  */
 function readAttemptHints(opt) {
     try {
-        let h = opt?.attemptHints
+        //只讀自有屬性(2026-12-14 dai1158 第1159項; 帳本R-OWNOPT-1): opt與其attemptHints為內部交接物件, 不讀原型鏈(被污染之Object.prototype上之attemptHints、deadlineAt不被讀到)
+        let h = ownGet(opt, 'attemptHints', null)
         if (!isobj(h)) {
             return null
         }
-        let d = h.deadlineAt
+        let d = ownGet(h, 'deadlineAt', null)
         if (!(typeof d === 'number' && Number.isFinite(d) && d > 0)) {
             return null
         }
         return {
             deadlineAt: d,
-            minAttemptMs: castPintOr(h.minAttemptMs, DEFAULT_MIN_ATTEMPT_MS),
-            entryTimeoutMs: castPintOr(h.entryTimeoutMs, null),
+            minAttemptMs: castPintOr(ownGet(h, 'minAttemptMs', null), DEFAULT_MIN_ATTEMPT_MS),
+            entryTimeoutMs: castPintOr(ownGet(h, 'entryTimeoutMs', null), null),
         }
     }
     catch {

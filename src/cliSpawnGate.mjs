@@ -18,6 +18,7 @@ import cdbl from 'wsemi/src/cdbl.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
 import genID from 'wsemi/src/genID.mjs'
 import { awaitUserFn, callHookSync, readCallerObj, errMsg } from './callUserFn.mjs'
+import { snapOwn, mergeOwn, ownGet } from './ownObj.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 
 
@@ -253,8 +254,10 @@ function runText(file, args) {
  * @returns {Function} 回傳async函數(images)=>行程數，指令失敗時reject(由守門視為探針失敗、fail-open)
  */
 function createCountCli(opt = {}) {
-    let platform = isestr(get(opt, 'platform', null)) ? opt.platform : process.platform
-    let run = isfun(get(opt, 'run', null)) ? opt.run : runText
+    let pf = ownGet(opt, 'platform', null) //自有屬性單鍵讀取(內部交接物件, 不讀原型鏈; 2026-12-14 dai1158 第1159項)
+    let platform = isestr(pf) ? pf : process.platform
+    let rn = ownGet(opt, 'run', null)
+    let run = isfun(rn) ? rn : runText
     return async (images) => {
         if (platform === 'win32') {
             let ns = await Promise.all(images.map(async (img) => {
@@ -285,10 +288,14 @@ function createCountCli(opt = {}) {
  * @param {Number} [opt.reuseMaxAgeMs=10000] 輸入以差值計之最長間隔毫秒
  * @returns {Object} 回傳物件，內含sample(async函數，回傳使用率0~1)
  */
-function createCpuSampler(opt = {}) {
-    let cpus = isfun(get(opt, 'cpus', null)) ? opt.cpus : os.cpus
-    let sleep = isfun(get(opt, 'sleep', null)) ? opt.sleep : delay
-    let now = isfun(get(opt, 'now', null)) ? opt.now : Date.now
+function createCpuSampler(opt0 = {}) {
+    let opt = snapOwn(opt0) //入口快照(無原型、每鍵一次; 2026-12-14 dai1158 第1159項)
+    let cpusFn = get(opt, 'cpus', null)
+    let sleepFn = get(opt, 'sleep', null)
+    let nowFn = get(opt, 'now', null)
+    let cpus = isfun(cpusFn) ? cpusFn : os.cpus
+    let sleep = isfun(sleepFn) ? sleepFn : delay
+    let now = isfun(nowFn) ? nowFn : Date.now
     let windowMs = toMs(get(opt, 'windowMs', null)) ?? 1000
     let reuseMinGapMs = toMs(get(opt, 'reuseMinGapMs', null)) ?? 300
     let reuseMaxAgeMs = toMs(get(opt, 'reuseMaxAgeMs', null)) ?? 10000
@@ -440,7 +447,10 @@ let moduleState = createGateState()
  * @param {String} [opt.platform=process.platform] 輸入平台字串(測試用)
  * @returns {Object|null} 回傳正規化設定物件，不守門時回傳null
  */
-function resolveSpawnGate(opt = {}) {
+function resolveSpawnGate(opt0 = {}) {
+    //入口快照(2026-12-14 dai1158 第1159項; 帳本R-OWNOPT-1): opt為內部交接物件(runExecCli組成)或測試直呼之物件, 其後以get讀「未給之鍵」不得沿原型鏈讀到被污染之Object.prototype(例: spawnGate、exe、cores、platform、deadlineAt);
+    //快照無原型、每鍵只讀一次; 讀取拋錯照拋(同修前get讀取拋錯, 由cliSpawnGate之最後防線fail-open)
+    let opt = snapOwn(opt0)
     let kind = get(opt, 'kind', null)
     kind = isestr(kind) ? kind : null
     let sg = get(opt, 'spawnGate', undefined)
@@ -448,8 +458,8 @@ function resolveSpawnGate(opt = {}) {
         return null
     }
 
-    //物件讀取(只讀一次的淺層副本; 不可讀視為未給)
-    let o = {}
+    //物件讀取(只讀一次的淺層副本; 不可讀視為未給); 未給時之回退物件亦為無原型(dai1158 第1158項: 其後o.pid、o.ticketDir、o.images、o.log、o.state與fn(key)不得讀到被污染之Object.prototype同名鍵)
+    let o = Object.create(null)
     let given = false //使用端明給(true或物件)
     if (sg === true) {
         given = true
@@ -476,12 +486,11 @@ function resolveSpawnGate(opt = {}) {
     let log = isfun(o.log) ? o.log : null
     //設定值之讀取與debug警告交wsemi getOptReader(o為使用端物件之淺層副本): debug恰為true才警告, 同一鍵與原因每行程一次, 訊息只含鍵名與預設(不含傳入之值);
     //出口仍為使用端之log(level, msg)(未給用console.warn), 以funLog轉接
-    let rd = getOptReader('w-dispatch-ai spawnGate', {
-        ...o,
+    let rd = getOptReader('w-dispatch-ai spawnGate', mergeOwn(o, {
         funLog: (msg) => callHookSync(() => (log || ((lv, m) => console.warn(m)))('warn', msg)),
-    })
+    }))
 
-    let platform = isestr(get(opt, 'platform', null)) ? opt.platform : process.platform
+    let platform = isestr(get(opt, 'platform', null)) ? get(opt, 'platform', null) : process.platform
     let cores = get(opt, 'cores', null)
     cores = iseint(cores, { use: 'count', min: 1 }) ? cdbl(cores) : os.cpus().length
 
@@ -603,7 +612,7 @@ function resolveSpawnGate(opt = {}) {
         onTrace: fn('onTrace'),
         log,
         platform,
-        state: isobj(o.state) && (isfun(get(o.state, 'mutex', null)) || isarr(get(o.state, 'queue', null))) ? o.state : null,
+        state: isobj(o.state) && (isfun(ownGet(o.state, 'mutex', null)) || isarr(ownGet(o.state, 'queue', null))) ? o.state : null, //state為呼叫端物件: mutex、queue只認自有鍵
     }
 }
 
@@ -630,7 +639,7 @@ async function run(opt, logArg) {
     }
     let now = cfg.now || Date.now
     let sleep = cfg.sleep || delay
-    let trace = getTrace({ onTrace: cfg.onTrace })
+    let trace = getTrace(snapOwn({ onTrace: cfg.onTrace })) //交wsemi之選項物件: 無原型(dai1158)
     let logFn = isfun(logArg) ? logArg : cfg.log
     let say = (level, msg) => {
         if (logFn) {
@@ -938,7 +947,7 @@ async function run(opt, logArg) {
         }
         let step = null
         try {
-            step = await st.mutex(LOCK_KEY, section, lockMs === null ? undefined : { waitMs: lockMs })
+            step = await st.mutex(LOCK_KEY, section, lockMs === null ? undefined : snapOwn({ waitMs: lockMs })) //交wsemi pmKeyMutex之選項物件: 無原型(其讀未給之onTrace不得讀到被污染之Object.prototype)
         }
         catch (err) {
             if (err !== MSG_WAIT_EXCEEDED) {

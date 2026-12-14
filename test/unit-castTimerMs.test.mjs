@@ -132,6 +132,7 @@ describe('src內timeoutMs判定站點之盤點(R-TIMEOUT-1)', function() {
             'quota/getQuotaAntigravity.mjs': 1,
             'quota/getQuotaClaude.mjs': 1,
             'quota/getQuotaCodex.mjs': 1,
+            'readOwnOpt.mjs': 1, //opt.debug之一般鍵提示(排程第989項): 只以castTimerMs判「給了之timeoutMs是否有效」, 不取值; 判定與各入口下游取值同一來源
             'resolveCatalogue.mjs': 3,
             'runExecCli.mjs': 2, //timeoutMs與transientRetry.delayMs(交wsemi delay之計時器)
             'subQuotaGate.mjs': 2, //訂閱類額度閘之讀者逾時: timeoutMs(claude／codex)與antigravityTimeoutMs

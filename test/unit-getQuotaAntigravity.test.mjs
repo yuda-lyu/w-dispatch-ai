@@ -1,4 +1,7 @@
 import assert from 'assert'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
@@ -13,6 +16,9 @@ import fs from 'fs'
 let args = process.argv.slice(2)
 let mode = '${mode}'
 let say = (o) => process.stdout.write((typeof o === 'string' ? o : JSON.stringify(o)) + '\\n')
+if (mode === 'cwd') {
+    fs.appendFileSync(process.env.AGY_CWD_FILE, (args.includes('--version') ? 'version' : 'print') + '|' + process.cwd() + '\\n', 'utf8') //記下每次被啟動時之工作目錄
+}
 if (args.includes('--version')) {
     if (mode === 'verhang') {
         setInterval(() => {}, 1000) //保持事件迴圈存活, 直到被逾時樹殺
@@ -93,6 +99,37 @@ describe('getQuotaAntigravity', function() {
             ],
             null,
         ])
+    })
+
+    it('opt.cwd: 版本把關與/usage、/credits三種子行程皆於所給之工作目錄執行(未給為系統暫存目錄; dai1158 交execCli之選項物件須逐鍵帶到)', async function() {
+        let fd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'getQuotaAntigravityCwd')
+        let fdWork = path.join(fd, 'work')
+        fs.rmSync(fd, { recursive: true, force: true })
+        fs.mkdirSync(fdWork, { recursive: true })
+        let mark = path.join(fd, 'cwd.txt')
+        let old = process.env.AGY_CWD_FILE
+        process.env.AGY_CWD_FILE = mark
+        try {
+            let r = await getQuotaAntigravity('', { exe: mkFake('cwd'), cwd: fdWork, withCredits: true, timeoutMs: 20000 })
+            let rows = fs.readFileSync(mark, 'utf8').trim().split('\n').map((s) => s.trim())
+            let want = fs.realpathSync.native(fdWork).toLowerCase()
+            let kinds = rows.map((s) => s.split('|')[0])
+            let dirs = rows.map((s) => fs.realpathSync.native(s.split('|').slice(1).join('|')).toLowerCase())
+            assert.strict.deepEqual([r.ok, kinds, dirs], [true, ['version', 'print', 'print'], [want, want, want]])
+        }
+        finally {
+            if (old === undefined) {
+                delete process.env.AGY_CWD_FILE
+            }
+            else {
+                process.env.AGY_CWD_FILE = old
+            }
+            fs.rmSync(fd, { recursive: true, force: true })
+            try {
+                fs.rmdirSync(path.dirname(fd)) //test/_tmp已空才移除(並行之他測試仍在用時失敗即忽略)
+            }
+            catch {}
+        }
     })
 
     it('帳號比對相符與不符', async function() {

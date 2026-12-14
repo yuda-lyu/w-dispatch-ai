@@ -108,16 +108,19 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
         assert.strict.deepEqual(r, [true, true, true])
     })
 
-    it('用量端點標明為實測所得、非官方承諾; 遞補層以quotaGate於用量≥95%時略過(到頂前即停, 不倚賴Go到頂時run之行為; 到頂行為已於2026-11-16由使用端實測, 見dispatchOpencode【OpenCode Go】段; 2026-11-04 Gitea #67)', function() {
+    it('用量端點標明已載於官方Go頁〈Usage〉節(附網址與重讀日), 官方頁未載者另標本機實測之分界; 遞補層以quotaGate於用量≥95%時略過(到頂前即停, 不倚賴Go到頂時run之行為; 到頂行為已於2026-11-16由使用端實測, 見dispatchOpencode【OpenCode Go】段; 2026-11-04 Gitea #67)', function() {
         //2026-11-16(wda158, Gitea #158): 原斷言「該行為仍未查明」已由使用端實例取代, 改守新敘述並斷言舊句不再出現
+        //2026-12-14(dai1158 第767項): 原斷言「端點官方文件未載、為實測所得非官方承諾」改守官方Go頁已載之敘述(僅限頁面文字所證者, 附網址), 並斷言舊句不再出現、不得放寬為「只要含有端點字樣」
         let r = [
-            goHead.includes('三視窗之查詢端點「官方文件未載」, 為實測所得、非官方承諾: GET https://opencode.ai/inference/go/v1/usage'),
+            goHead.includes('三視窗之查詢端點「已載於官方Go頁〈Usage〉節」: GET https://opencode.ai/inference/go/v1/usage ＋ Authorization: Bearer(官方頁 https://opencode.ai/docs/console/go/ , 2026-12-14重讀;'),
+            goHead.includes('官方頁所載與仍屬本機實測之分界見opencodeGoUsage.mjs檔頭'),
+            !goHead.includes('三視窗之查詢端點「官方文件未載」, 為實測所得、非官方承諾'),
             goHead.includes('遞補層(dispatchAiFallback)另於選到Go條目之某把金鑰前以quotaGate(src/goQuotaGate.mjs, 2026-11-04 Gitea #67)查該金鑰之三視窗用量'),
             goHead.includes('不倚賴Go到頂時 `opencode run` 之行為(該行為於2026-11-16由使用端實測: 週視窗到頂後run同樣不結束'),
             !goHead.includes('該行為仍未查明'),
             !goHead.includes('遞補層(dispatchAiFallback)不查用量、不依用量冷卻'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, true, true])
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
 
     it('隱私前提: 預設擋train-on-data與地區、DeepSeek須Global、Muse／Iceman須開關; iceman／muse訓練Yes; 附兩句原文字樣', function() {
@@ -279,23 +282,29 @@ describe('dispatchOpencode.mjs檔頭【OpenCode Go】段', function() {
 
 describe('opencodeGoUsage.mjs檔頭與README', function() {
 
-    it('檔頭標明端點「不在官方文件內」、為實測所得非官方承諾, 並記上游PR與形狀曾變', function() {
+    it('檔頭標明端點已載於官方Go頁〈Usage〉節(附網址)、官方頁未載者仍為本機實測非官方承諾, 並記上游PR與形狀曾變(舊句「不在官方文件內」「端點為實測所得, 非官方承諾」不得再出現)', function() {
+        //2026-12-14(dai1158 第767項): 官方Go頁(https://opencode.ai/docs/console/go/)已載用量端點; 檔頭改依頁面原文, 只寫頁面文字所證者, 其餘仍標本機實測
         let src = readSrc('../src/opencodeGoUsage.mjs')
         let r = [
-            src.includes('這個端點「不在官方文件內」'),
-            src.includes('端點為實測所得, 非官方承諾, 形狀可能無預警改變'),
+            src.includes('這個端點已載於官方Go頁〈Usage〉節(2026-12-14重讀 https://opencode.ai/docs/console/go/ ;'),
+            src.includes('官方頁〈Usage〉節未載、仍屬本機實測(2026-11-03起; 非官方承諾)者如下'),
+            !src.includes('這個端點「不在官方文件內」'),
+            !src.includes('端點為實測所得, 非官方承諾, 形狀可能無預警改變'),
+            src.includes('本函數對回應形狀逐項驗證、不符即以errorType \'parse\'失敗, 不猜測、不補預設'),
             src.includes('anomalyco/opencode之PR #16513'),
             src.includes('nextResetAt   「被限視窗全部解除」之最早時刻(ISO字串): 取被限視窗之 resetsAt 的**最晚者**'),
             src.includes('判讀: 用 available, 不要用 !limited'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, true, true])
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
     })
 
-    it('README: 函數表列opencodeGoUsage並標明端點不在官方文件; 行為變更第62條; Go用法段含ocgo:與OPENCODE_GO_KEYS', function() {
+    it('README: 函數表列opencodeGoUsage並標明端點已載於官方Go頁、頁面未載者仍為本機實測; 行為變更第62條; Go用法段含ocgo:與OPENCODE_GO_KEYS', function() {
         let readme = readSrc('../README.md')
         let r = [
             readme.includes('| `opencodeGoUsage({ key, baseURL, timeoutMs })` |'),
-            readme.includes('**The endpoint is not in the official docs — it is observed behaviour (2026-11-03), not a promise.**'),
+            readme.includes('**The endpoint is documented on the official Go page (https://opencode.ai/docs/console/go/, section "Usage"; re-read 2026-12-14)'),
+            readme.includes('What that section does not state — the `/zen/go/v1/usage` alias, other paths returning 404, `x-api-key` returning 401, when a rate-limited window actually recovers — remains local observation (2026-11-03 onward), not a promise'),
+            !readme.includes('**The endpoint is not in the official docs — it is observed behaviour (2026-11-03), not a promise.**'),
             readme.includes('62. 內建 providers 新增 **8 條 OpenCode Go 之 CLI 類條目**'),
             readme.includes('**OpenCode Go（月費訂閱）：5 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條；2026-12-13 新增限時免費條目 `subq-savant-1.4-free` 與 `muse-ember-1.1-free`，並依使用者裁定移除 4 條付費條目 `minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`，見行為變更第 125 條）**'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5(移除4條、新增muse-ember-1.1-free)
             readme.includes('//.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰'),
@@ -303,7 +312,7 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
             readme.includes('**遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**'),
             !readme.includes('- **遞補層不接用量**：'),
         ]
-        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true])
+        assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true])
     })
 
 })

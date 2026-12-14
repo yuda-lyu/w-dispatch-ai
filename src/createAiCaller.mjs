@@ -141,7 +141,8 @@ function createAiCaller(opt = {}) {
 
     //建構期設定, 只收有給(非undefined與null)者原樣交dispatchAiFallback, 其檢核與預設由其負責;
     //冷卻加長、持久連敗與環境歸因(cooldownGrowth、cooldownMaxMs、coolAfterFails、envDown; 2026-11-11 da402 DA-8)同此
-    let base = {}
+    //base為無原型物件(dai1158: 其後get(base,'budgetMs')等「未給之鍵」不得讀到被污染之Object.prototype同名鍵)
+    let base = Object.create(null)
     for (let k of ['maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf', 'goKeyOrder']) {
         let v = get(opt, k, null)
         if (v !== null && v !== undefined) {

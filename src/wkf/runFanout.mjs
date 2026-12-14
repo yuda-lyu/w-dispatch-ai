@@ -5,6 +5,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import castCountOr from '../castCountOr.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { mergeOwn } from '../ownObj.mjs'
 import callAiWithFallback from './callAiWithFallback.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import castBudgetMs from '../castBudgetMs.mjs'
@@ -146,7 +147,8 @@ async function runFanout(opt = {}) {
             return { ok: false, json: null, error: `agent spec must be an object: ${shown}`, errorType: 'params', ms: 0, tried: [] }
         }
         let { use, fallback, check: checkAgent, meta, ...overrides } = spec
-        return callAiWithFallback(task, { ...callOpt, ...overrides, providers, spec: { use, fallback }, check: isfun(checkAgent) ? checkAgent : check })
+        //合併(2026-12-14 dai1158 第1158項②): callOpt ← 名額規格之其餘鍵, 值為undefined者視為未給、不蓋掉callOpt(含defaults)之值; 結果無原型
+        return callAiWithFallback(task, mergeOwn(callOpt, overrides, { providers, spec: { use, fallback }, check: isfun(checkAgent) ? checkAgent : check }))
     }))
     let candidates = rsAgents.filter((r) => r.ok).map((r) => r.json)
 
@@ -174,7 +176,7 @@ async function runFanout(opt = {}) {
     //整合prompt函式拋錯以整合失敗回報並保留成功候選(同整合失敗之既有回傳形狀), 不reject;
     //整合prompt函式可為async(帳本R-USERFN-1); 自訂與預設模板同走awaitUserFn(預設模板以JSON.stringify序列化呼叫端parse之產物亦可能拋錯, 如BigInt);
     //等待上限為整合名額之timeoutMs與budgetMs取小, 其耗時自budgetMs扣除後交下層(整合段≤budgetMs), 逾時以'integrate prompt did not settle within Ns'回報
-    let intOpt = { ...callOpt, ...intOverrides }
+    let intOpt = mergeOwn(callOpt, intOverrides) //同上: 整合規格之undefined視為未給, 無原型
     let intBudget = castBudgetMs(get(intOpt, 'budgetMs', null)) //執行期之剩餘時間(主控裁示D11甲): ≤0為已無時間、小數向下取整, 未給或非數值為不限
     let intTo = castTimerMs(get(intOpt, 'timeoutMs', null), dfTimeoutMs)
     let tp = Date.now()
@@ -189,7 +191,7 @@ async function runFanout(opt = {}) {
     if (intBudget !== null) {
         intOpt.budgetMs = Math.max(intBudget - (Date.now() - tp), 0) //扣prompt等待後之剩餘; 0即已無時間, 遞補層不送出、回budget exhausted(修前夾至≥1以避開「0＝不限」)
     }
-    let rInt = await callAiWithFallback(intPrompt, { ...intOpt, providers, spec: { use, fallback }, check: isfun(checkInt) ? checkInt : check })
+    let rInt = await callAiWithFallback(intPrompt, mergeOwn(intOpt, { providers, spec: { use, fallback }, check: isfun(checkInt) ? checkInt : check }))
 
     return {
         ok: rInt.ok,

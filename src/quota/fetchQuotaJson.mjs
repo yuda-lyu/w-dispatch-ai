@@ -9,6 +9,7 @@ import castTimerMs from '../castTimerMs.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
 import redactText from '../redactText.mjs'
 import { errField } from '../callUserFn.mjs'
+import { snapOwn, ownRead } from '../ownObj.mjs'
 
 
 // fetchQuotaJson.mjs — 各額度查詢端點共用之HTTP請求並解析JSON
@@ -133,23 +134,33 @@ async function fetchQuotaJson(url, opt = {}) {
         return rs(false, 0, null, 'url must be a non-empty string', 'params')
     }
 
+    //opt物化為「只含自有鍵、無原型」之快照(dai1158: 內部交接用之選項物件, 其上未給之body、maxBodyBytes、redact等不得讀到被污染之Object.prototype同名鍵;
+    //body被污染即把請求內容換掉, redact被污染即換掉遮蔽名單); 每鍵只讀一次; 不可讀以params回報(本函數不reject), 訊息用固定詞彙不回顯原例外訊息
+    let o = null
+    try {
+        o = snapOwn(opt)
+    }
+    catch {
+        return rs(false, 0, null, 'opt is not readable: a property is unreadable', 'params')
+    }
+
     //headers, 非物件回退空物件
-    let headers = get(opt, 'headers', null)
+    let headers = get(o, 'headers', null)
     if (!iseobj(headers)) {
         headers = {}
     }
 
     //method, 無效回退GET
-    let method = get(opt, 'method', null)
+    let method = get(o, 'method', null)
     if (!isestr(method)) {
         method = 'GET'
     }
 
     //body, 物件即序列化為JSON並補Content-Type, 字串原樣送出
-    let body = get(opt, 'body', null)
+    let body = get(o, 'body', null)
     if (iseobj(body)) {
         body = JSON.stringify(body)
-        if (!isestr(get(headers, 'Content-Type', null))) {
+        if (!isestr(ownRead(headers, 'Content-Type', null))) {
             headers = {
                 ...headers,
                 'Content-Type': 'application/json',
@@ -161,13 +172,13 @@ async function fetchQuotaJson(url, opt = {}) {
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfQuotaTimeoutMs)
+    let timeoutMs = castTimerMs(get(o, 'timeoutMs', null), dfQuotaTimeoutMs)
 
     //maxBodyBytes
-    let maxBodyBytes = castPintOr(get(opt, 'maxBodyBytes', null), DEFAULT_MAX_BODY_BYTES)
+    let maxBodyBytes = castPintOr(get(o, 'maxBodyBytes', null), DEFAULT_MAX_BODY_BYTES)
 
     //redact
-    let redact = get(opt, 'redact', null)
+    let redact = get(o, 'redact', null)
     if (!isearr(redact)) {
         redact = []
     }

@@ -50,14 +50,28 @@ describe('agy:gemini-4-hydrogen-high條目註解與文件', function() {
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true, true, true, true, true])
     })
 
-    it('providers.mjs檔頭agy檔位說明含Hydrogen之slug與檔位(low／medium／high／xhigh), 全取鏈agy條目相鄰數為五條', function() {
+    it('providers.mjs檔頭agy檔位說明含Hydrogen之slug與檔位(low／medium／high／xhigh), 全取鏈agy條目相鄰數與註解所寫一致(2026-12-14 dai1158 第767項: 原「五條」為2026-11-13新增Hydrogen時之數, 現行目錄為七條)', async function() {
         let s = read('src/providers.mjs')
+        //相鄰數取自現行目錄(不寫死): 全取鏈(預設匯出之條目陣列)中連續kind為antigravity之最長段; 註解所寫之數須等於它
+        let mod = await import('../src/providers.mjs')
+        let list = mod.default
+        assert.ok(Array.isArray(list) && list.length > 0, '預設匯出非條目陣列')
+        let run = 0
+        let maxRun = 0
+        for (let e of list) {
+            run = e.kind === 'antigravity' ? run + 1 : 0
+            maxRun = Math.max(maxRun, run)
+        }
+        let words = { 5: '五', 6: '六', 7: '七', 8: '八', 9: '九' }
+        assert.ok(words[maxRun] !== undefined, `agy條目相鄰數${maxRun}不在測試涵蓋範圍, 請補此表`)
         let r = [
             s.includes('gemini-4-hydrogen-high、gemini-4-argon-high、claude-sonnet-5-5-high、claude-opus-5-5-high'),
             s.includes('Gemini 4 Hydrogen為low/medium/high/xhigh'),
-            s.includes('全取鏈中五條agy條目相鄰') && s.includes('連續逾時5次'),
+            s.includes(`全取鏈中${words[maxRun]}條agy條目相鄰`) && s.includes(`連續逾時${maxRun}次`),
+            !s.includes('全取鏈中五條agy條目相鄰') && !s.includes('連續逾時5次'), //舊數已不得再出現(現行為七條)
+            maxRun === 7, //現行目錄之相鄰數; 目錄增減agy條目時此數與註解須一併改
         ]
-        assert.strict.deepEqual(r, [true, true, true])
+        assert.strict.deepEqual(r, [true, true, true, true, true])
     })
 
     it('README: 行為變更第73條載明新增Hydrogen條目(位置、不取代不刪除3.8、不收xhigh、37 → 38、額度歸Gemini Models)與README之model slug舉例', function() {

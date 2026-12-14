@@ -10,7 +10,7 @@ netGuard()
 //
 // 規格: 本套件不借wsemi判斷函數(isobj、isarr、isstr等)對敵意輸入拋錯來成立防線——wsemi 1.9.69起判斷函數對任何輸入皆不拋錯(拋錯者回false, dspec〈輸入參數之檢測機制〉C2),
 //   「不可讀」與「不是物件」於判斷函數上不可分; 站點須先經本探針(內部標籤＋自有鍵列表, 拋錯即不可讀)分辨, 不可讀者依該站點既有之失敗通道回報(多為params), 可讀者才交判斷函數判型。
-//   readCallerObj: 非物件原樣交回、物件回物化之淺層副本、不可讀回'<name> is not readable: <訊息>'(帳本R-USERFN-1)。
+//   readCallerObj: 非物件原樣交回、物件回物化之淺層副本(只含自有鍵、無原型; dai1158)、不可讀回'<name> is not readable: <固定詞彙>'(帳本R-USERFN-1; 不回顯原例外訊息, V20)。
 
 
 //敵意值夾具: label → 產生函數(每次回新物件)
@@ -149,7 +149,10 @@ describe('readCallerObj(依可讀性探針; 帳本R-USERFN-1、R-USERFN-4)', fun
             },
         })
         let r = readCallerObj(o, 'headers')
-        assert.strict.deepEqual([r.ok, r.msg], [false, 'headers is not readable: getter-boom'])
+
+        //dai1158: 訊息用固定詞彙, 不回顯原例外訊息(dspec V20/K9: 例外訊息可能含值或金鑰; 修前為'headers is not readable: getter-boom')
+        assert.strict.deepEqual([r.ok, r.msg], [false, 'headers is not readable: a property is unreadable'])
+        assert.strict.equal(r.msg.includes('getter-boom'), false)
     })
 
     it('可讀者: 一般物件回淺層副本(非同一參照、巢狀值同一參照、只讀一次getter); 陣列、Map、純量、null、函數原樣交回', function() {

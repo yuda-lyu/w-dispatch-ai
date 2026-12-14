@@ -24,7 +24,7 @@
    - `budgetMs`:「執行期剩餘時間」,`castBudgetMs`(R-CALLER-1-6、D11 甲);建構值走 `castPintOr`(規則 6).
    - **次數／索引類(非毫秒;2026-11-22 排程第 446 項已一次改為 `castCountOr`／`iseint`,見 `rulebook_count.md` R-COUNT-1;下列為原清單,保留供對照)**:`maxRetries`(REST 四家、`runExecCli` 以 `isp0int`＋`cint`:`Infinity`→1.8e308 近乎無限重試)、`keepDays`、`maxLengths`、`minCandidates`、`parseIndexList` 之 `min`／`max`／`topN`、遞補層之 `cursor`(索引)與舊式冷卻時間戳 `ts`、內部結果值 `appliedTimeoutMs`.
 
-### 站點全集(33 站點,27 檔;含規則 6 之 5 個新增站點;2026-11-22 排程第 446 項於 `dispatchAiFallback.mjs` 增 `appliedTimeoutMs` 一站,由 2 變 3)
+### 站點全集(34 站點,28 檔;含規則 6 之 5 個新增站點;2026-11-22 排程第 446 項於 `dispatchAiFallback.mjs` 增 `appliedTimeoutMs` 一站,由 2 變 3;2026-12-14 dai1158 第 989 項於 `readOwnOpt.mjs` 增 debug 提示之有效性判斷一站)
 
 `Grep "castTimerMs\(" src` 排除 `castTimerMs.mjs` 自身後逐檔計數(`test/unit-castTimerMs.test.mjs`「站點全集」固定此表;新增站點須先檢查再改此表與本表).`castPintOr` 之站點(規則 6)不在此表:`minAttemptMs`(`dispatchAiFallback`、`runExecCli`、`attemptDeadline`)、`cooldownMs`／`cooldownMaxMs`／`coolAfterFails`、`cooling.mjs` 四處、REST 四家與 `runExecCli` 之 `retryDelayMs`、`transientRetry.fastMs`、`createAiCaller` 之 `budgetMs` 建構值、`fetchQuotaJson` 之 `maxBodyBytes`:
 
@@ -43,13 +43,14 @@
 | `quota/fetchQuotaJson.mjs`、`quota/getQuotaClaude.mjs`、`quota/getQuotaCodex.mjs` | 各 1 | 20000 |
 | `quota/getQuotaAntigravity.mjs` | 1 | 60000 |
 | `resolveCatalogue.mjs` | 3(`timeoutPatch`:全域、`providerTimeouts` 層、條目層) | null(該層視為未給,落到下一層) |
+| `readOwnOpt.mjs` | 1(`opt.debug === true` 時之有效性判斷,只決定是否提示「鍵名與須為之格式」,不取值、不回值;與各站點同一個 `castTimerMs` 判定來源) | 不適用(無預設,不回值) |
 | `runExecCli.mjs` | 2(`timeoutMs`:直呼時之一致性,四家轉接器已先正規化;`transientRetry.delayMs`:交 wsemi `delay`) | 300000／2000 |
 | `wkf/callAiWithFallback.mjs`、`wkf/runFanout.mjs`、`wkf/runRolePipeline.mjs` | 各 1(validate／parse 等待上限) | 300000 |
 
 ### 盤點指令
 
 - `Grep "castPintOr\([^)]*timeoutMs" src` → 0 筆(舊判定不得殘留;`test/unit-castTimerMs.test.mjs`「src 內無 castPintOr(… timeoutMs …) 站點」).
-- `Grep "castTimerMs\(" src` → 33 站點(同檔「站點全集」);`Grep "ispint\(|isp0int\(|isint\(" src`(排除註解)→ 0 筆(2026-11-22 起,次數／索引類已改 `castCountOr`,見 `rulebook_count.md`).
+- `Grep "castTimerMs\(" src` → 34 站點(同檔「站點全集」);`Grep "ispint\(|isp0int\(|isint\(" src`(排除註解)→ 0 筆(2026-11-22 起,次數／索引類已改 `castCountOr`,見 `rulebook_count.md`).
 
 ### 對應測試
 
