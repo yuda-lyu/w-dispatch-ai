@@ -194,6 +194,7 @@ function ownRead(v, k, dflt = undefined) {
 //EXEC_CLI_READ_KEYS, wsemi execCli(1.9.113)入口對其opt副本(rest解構所得, 原型為Object.prototype)逐鍵以get讀取之鍵(execCli.mjs: cwd、input、env、validate、onStdout、onStderr、maxBuffer、exitGraceMs、
 //stopRetryIf、beforeRetry、onTrace); timeoutMs由呼叫端恆給、maxRetries與retryDelayMs取自解構預設(本檔之無原型物件不受影響)、keepFailOutput與debug、funLog經getOptReader為只讀自有屬性。
 //以execCliOpt宣告其中未給者為自有鍵(null; execCli對null一律視為未給), 遮蔽被污染之Object.prototype; 清單以execCli原始碼逐一核對(unit-ownOptPollution之盤點案守住)
+//wsemi 1.9.114起execCli改以getOptReader只讀opt之自有屬性(R-EXEC-OWNOPT-01), 上述遮蔽自此為多餘而無害; execCliOpt退回mergeOwn之簡化另案處理
 let EXEC_CLI_READ_KEYS = ['cwd', 'input', 'env', 'validate', 'onStdout', 'onStderr', 'maxBuffer', 'exitGraceMs', 'stopRetryIf', 'beforeRetry', 'onTrace']
 
 

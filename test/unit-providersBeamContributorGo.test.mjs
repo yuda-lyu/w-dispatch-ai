@@ -24,7 +24,7 @@ netGuard()
 //      README Go條目表之隱私欄標「以請求資料訓練、保留30天、限地區」且「工作區須開放此模型」; 同類之iceman-contributor-free用語一致(同為【訓練資料】首段、同樣由使用端決定);
 //   B4 經resolveProviders展開(缺OPENCODE_GO_KEYS列入skipped、不拋)與經dispatchAiFallback以假opencode執行(金鑰注入、argv、防寫設定);
 //   B5 實測數字(脈絡長度、耗時、用量)同時載於條目註解與README第131條, 且其推算(百分比、1048576 − 128000)可由數字重算;
-//   B6 條數: 內建providers 39條(oc 11〔含oc:agnes-ai〕、ocgo 6、未設OPENCODE_GO_KEYS者33), README「量級感受」句所載與目錄一致;
+//   B6 條數: 內建providers 41條(oc 11〔含oc:agnes-ai〕、ocgo 6、未設OPENCODE_GO_KEYS者35), README「量級感受」句所載與目錄一致;
 //   B7 sgud同步: 帳本R-OCGO-1、漂移紀錄、state、回饋各載本輪。
 // 全部不連網、不呼叫任何AI模型(整合案以假opencode執行檔)。連網守門(目錄 ⊆ 官方Go型錄)在 test/api-providersOpencodeGo.test.mjs。
 
@@ -204,14 +204,14 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
             assert.strict.deepEqual(rs.map((x) => [x.providers.length, x.skipped.map((s) => [s.id, s.envVar]), x.missing]), rs.map(() => [0, [[ID, 'OPENCODE_GO_KEYS']], []]))
         })
 
-        it('全取: 備齊OPENCODE_GO_KEYS時ocgo:共6條且beam-contributor為最末; 未設時6條全列入skipped、providers為33條', function() {
+        it('全取: 備齊OPENCODE_GO_KEYS時ocgo:共6條且beam-contributor為最末; 未設時6條全列入skipped、providers為35條(2026-12-15 lh1252: 33 → 35)', function() {
             let r1 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
             let go = r1.providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id)
             assert.strict.deepEqual(go, [...FIRST_FIVE, ID])
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             assert.strict.deepEqual(
                 [r0.providers.length, r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').map((s) => s.id)],
-                [33, [...FIRST_FIVE, ID]],
+                [35, [...FIRST_FIVE, ID]],
             )
         })
 
@@ -288,12 +288,12 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
 
     describe('B6 條數', function() {
 
-        it('內建providers 39條(oc: 11〔含oc:agnes-ai〕、oc:opencode/* 10、ocgo: 6、未設OPENCODE_GO_KEYS者33); README「量級感受」句所載之條數與目錄一致', function() {
+        it('內建providers 41條(2026-12-15 lh1252新增兩條CLI訂閱條目: 39 → 41、未設OPENCODE_GO_KEYS者33 → 35; oc: 11〔含oc:agnes-ai〕、oc:opencode/* 10、ocgo: 6); README「量級感受」句所載之條數與目錄一致', function() {
             let c = countsOf(providers)
             let ids = providers.map((p) => p.id)
             assert.strict.deepEqual(
                 [c, new Set(ids).size, ids.filter((x) => x.startsWith('oc:')).length, readmeTotals()],
-                [{ total: 39, go: 6, noGo: 33, ocFree: 10 }, 39, 11, { total: 39, go: 6, noGo: 33 }],
+                [{ total: 41, go: 6, noGo: 35, ocFree: 10 }, 41, 11, { total: 41, go: 6, noGo: 35 }],
             )
         })
 

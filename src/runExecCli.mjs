@@ -44,7 +44,7 @@ import { snapOwn, snapChain, mergeOwn, ownGet, execCliOpt } from './ownObj.mjs'
 // 【自wsemi複製之部分(來源: wsemi 1.9.16之src/execCli.mjs; 帳本R-USERFN-2之Q3來源記錄)】wsemi改下列任一項時須同步本檔,
 //   測試unit-userFnValidate之「CLI驗證失敗之結果形狀、attempts與重試間隔與wsemi之execCli一致」把兩者釘在一起:
 //   ①重試間隔Math.min(retryDelayMs × 已嘗試次數, 15000)(:562-566) ②maxRetries無效回退0、retryDelayMs無效回退5000(:522-536)
-//   ③驗證失敗結果{ ok, stdout, stderr, code: 0, error: 'OUTPUT_VALIDATION_FAILED', durationMs, pid }與stderr前綴之組法(:352-370), attempts(:589)
+//   ③驗證失敗結果{ ok, stdout, stderr, code: 0, error: 'OUTPUT_VALIDATION_FAILED', failReason: 'validate'(wsemi 1.9.114起), durationMs, pid }與stderr前綴之組法(:352-370), attempts(:589)
 //   ④截斷500之optTruncate(:33-36)
 //   已知差異(2026-10-16外審): 驗證失敗後重呼execCli時, 其後「非驗證之失敗」之重試間隔由execCli以其本次呼叫內之次數計(自1起算),
 //   故「驗證不過→非零離開→…」之混合序列中, 後段間隔短於整輪以已嘗試次數計之公式(attempts與成敗判定不受影響);
@@ -731,6 +731,7 @@ async function runExecCli(exe, args, opt0 = {}) {
             stderr: note !== '' ? `${note}${se !== '' ? `\n${se}` : ''}` : se,
             code: 0,
             error: 'OUTPUT_VALIDATION_FAILED',
+            failReason: 'validate', //同execCli(wsemi 1.9.114起失敗結果帶failReason)
             durationMs: r.durationMs + vMs,
             pid: r.pid,
             attempts: used + trAtt,

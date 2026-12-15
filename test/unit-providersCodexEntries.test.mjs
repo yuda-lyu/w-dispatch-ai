@@ -63,16 +63,17 @@ describe('providers: codex條目(terra／sol／luna)', function() {
         assert.strict.deepEqual(strip(terra), strip(sol))
     })
 
-    it('codex群組順序: luna、(2026-11-30新增之gpt-6.2-sol)、terra、sol, 且相鄰成一段(terra在sol之前, 未落入他群組)', function() {
+    it('codex群組順序: gpt-6-luna(2026-12-15新增)、gpt-5.6-luna、(2026-11-30新增之gpt-6.2-sol)、terra、sol, 且相鄰成一段(terra在sol之前, 未落入他群組)', function() {
         //規格: 任務2「codex群組內terra排在sol之前; 其他群組之順序不動」; luna維持最前(既有相對順序不變)
         //2026-11-30 da762b(主控裁示第5項): 新首選codex:gpt-6.2-sol依帳本R-CODEX-1②排在luna之後、terra之前(既有三條之相對順序不變, 見unit-providersCodexAgyNewEntries), codex條目3 → 4
+        //2026-12-15 lh1252(使用者指示): codex:gpt-6-luna排在codex:gpt-5.6-luna之前(R-CODEX-1②: luna維持群組最前、新版在舊版前), codex條目4 → 5, 既有四條之相對順序不變
         let ids = providers.map((p) => p.id)
         let codex = ids.filter((id) => id.startsWith('codex:'))
         let iLuna = ids.indexOf(LUNA)
         let iTerra = ids.indexOf(TERRA)
         let iSol = ids.indexOf(SOL)
         let r = [codex, iTerra < iSol, iLuna < iSol, iTerra - iLuna, iSol - iTerra, providers.filter((p) => p.kind === 'codex').length]
-        let rr = [[LUNA, 'codex:gpt-6.2-sol', TERRA, SOL], true, true, 2, 1, 4]
+        let rr = [['codex:gpt-6-luna', LUNA, 'codex:gpt-6.2-sol', TERRA, SOL], true, true, 2, 1, 5]
         assert.strict.deepEqual(r, rr)
     })
 

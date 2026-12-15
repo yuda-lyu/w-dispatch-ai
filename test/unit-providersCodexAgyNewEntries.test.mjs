@@ -137,12 +137,12 @@ describe('providers: 新增codex:gpt-6.2-sol與agy:gemini-4-neon-high／gemini-4
         ])
     })
 
-    it('S3 條目次序: codex群組為luna、6.2-sol、terra、6.1-sol且相鄰; agy群組為3.8、Hydrogen、Argon、Neon、Carbon、Claude Sonnet、Claude Opus且相鄰', function() {
+    it('S3 條目次序: codex群組為gpt-6-luna(2026-12-15 lh1252新增)、5.6-luna、6.2-sol、terra、6.1-sol且相鄰; agy群組為3.8、Hydrogen、Argon、Neon、Carbon、Claude Sonnet、Claude Opus且相鄰', function() {
         let ids = providers.map((p) => p.id)
         let codex = providers.filter((p) => p.kind === 'codex').map((p) => p.id)
         let agy = providers.filter((p) => p.kind === 'antigravity').map((p) => p.id)
         let contiguous = (arr) => arr.every((id, i) => i === 0 || ids.indexOf(id) === ids.indexOf(arr[i - 1]) + 1)
-        assert.strict.deepEqual([codex, contiguous(codex)], [[LUNA, SOL62, TERRA, SOL61], true])
+        assert.strict.deepEqual([codex, contiguous(codex)], [['codex:gpt-6-luna', LUNA, SOL62, TERRA, SOL61], true])
         assert.strict.deepEqual([agy, contiguous(agy)], [[
             'agy:gemini-3.8-flash-high',
             HY,
@@ -235,7 +235,7 @@ describe('providers: 新增codex:gpt-6.2-sol與agy:gemini-4-neon-high／gemini-4
         let ids = providers.map((p) => p.id)
         let byKind = (k) => providers.filter((p) => p.kind === k).length
         let t = readmeTotals()
-        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [t.total, t.total, 4, 7])
+        assert.strict.deepEqual([ids.length, new Set(ids).size, byKind('codex'), byKind('antigravity')], [t.total, t.total, 5, 7])
     })
 
     it('文件: README行為變更紀錄載明三條新增(位置、欄位、強度覆寫為max、群組Gemini Models、38 → 41)、codex舊條目保留之依據、gpt-6.2-astra不收; 已驗證版本表codex／agy列不再寫「未收」', function() {

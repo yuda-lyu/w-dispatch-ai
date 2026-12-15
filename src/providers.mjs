@@ -1240,9 +1240,11 @@ let providers = [
         readOnly: true, //真防寫(帳本R-AGY-5): 同claude-sonnet條目(未於1.5.12實測)
         //實測: 簡答9.8~77.4s、推理題53.5s答對且照格式、讀檔61.9s正確(首次遇503, 重試成功)
     },
-    //claude兩條、codex四條: claude在前者(sonnet)與codex之luna為預設(全取遞補時先試), 其後為較強之新模型(2026-09-23使用者指示);
+    //claude三條、codex五條: claude在前者(sonnet)與codex之luna為預設(全取遞補時先試), 其後為較強之新模型(2026-09-23使用者指示);
     //codex內terra排在sol之前(2026-10-28使用者指示: 2026-10-27起以terra為首選, 外審由sol改terra), luna維持最前、與其餘群組之相對順序不動;
     //2026-11-30 da762b: 新首選gpt-6.2-sol(B類外審遞補鏈之首位)依同一規則(帳本R-CODEX-1②)排在luna之後、terra之前(luna → 6.2-sol → terra → 6.1-sol)
+    //2026-12-15 lh1252(使用者指示補上luna新版與haiku訂閱版): claude:haiku-5.5置claude群最末(較弱者在後, 同claude-api:之opus → sonnet → haiku);
+    //  codex:gpt-6-luna置codex群最前、gpt-5.6-luna之前(R-CODEX-1②: luna維持群組最前、新版在舊版前); 既有各條之內容與相對次序不動
     {
         id: 'claude:sonnet', //當前為5.5
         model: 'sonnet',
@@ -1260,6 +1262,27 @@ let providers = [
         //以--output-format json之modelUsage確認實際服務模型為claude-opus-5-5。
         //刻意寫全名而非別名'opus': 別名當下雖同樣指向5.5(同日實測), 但日後新版Opus發布時會無聲切換,
         //全名可令條目行為固定。註: 走訂閱登入態, Opus之單次耗用額度高於Sonnet, 故排在sonnet之後
+    },
+    {
+        id: 'claude:haiku-5.5',
+        model: 'claude-haiku-5-5',
+        kind: 'claude',
+        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        //2026-12-15新增Haiku 5.5之訂閱登入態版(使用者指示; 原只有API計費之claude-api:haiku-5.5、anthropic:haiku-5.5): 欄位比照claude:opus-5.5, 寫全名之理由同該條。
+        //〔本機 lh1252〕(Claude Code 2.1.347, 經dispatchAiFallback、本條目設定、quotaGate:false, 工作夾為自成git之空夾): 簡答4.4s回OK、推理題2.6s答對、讀中文檔3.2s正確、
+        //要求寫檔7.6s未落地(Write未開放); 另加--output-format json以modelUsage確認實際服務模型為claude-haiku-5-5
+    },
+    {
+        id: 'codex:gpt-6-luna',
+        model: 'gpt-6-luna',
+        kind: 'codex',
+        sandbox: 'read-only',
+        extraArgs: CODEX_EFFORT,
+        //2026-12-15新增GPT-6 Luna(使用者指示): 欄位、唯讀沙箱與強度比照既有codex條目。
+        //型錄(codex-cli 0.174.0之`codex debug models`, 2026-12-15): priority 9、visibility list、脈絡272K、支援low/medium/high/xhigh/max(無ultra)、default_reasoning_level為medium, 說明「Fast and affordable model for easier tasks」;
+        //同日型錄之gpt-5.6-luna(priority 12)說明改為「Legacy fast model for simpler tasks」而仍列, 故該條保留; 最新之terra仍為gpt-6.1-terra(已收)。
+        //〔本機 lh1252〕(codex-cli 0.174.0, 經dispatchAiFallback、本條目設定、quotaGate:false, 工作夾為自成git之空夾): 簡答5.4s回OK、推理題5.3s答對、讀中文檔16.6s正確、
+        //寫檔金絲雀14.5s被唯讀沙箱擋下未落地(stderr標頭model: gpt-6-luna、sandbox: read-only、reasoning effort: high)
     },
     {
         id: 'codex:gpt-5.6-luna',
