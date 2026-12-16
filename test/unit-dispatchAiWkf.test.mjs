@@ -4,11 +4,14 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import { NO_SIDE_EFFECT } from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('dispatchAiWkf', function() {
+
+    cliGuard()
 
     let fake = null
     let providers = null

@@ -7,6 +7,7 @@ import * as subQuotaGateNs from '../src/subQuotaGate.mjs'
 import { judgeGoUsage, createQuotaGateState, stateOf } from '../src/goQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -25,6 +26,8 @@ let agyGroupsOf = (m) => subQuotaGateNs.agyGroupsOf(m) //2026-11-30新增之具�
 
 
 describe('claudeLimitUntilOf: Claude Code官方額度訊息之重置時刻', function() {
+
+    cliGuard()
 
     let TEXT = 'You\'ve hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)'
 
@@ -111,6 +114,8 @@ describe('claudeLimitUntilOf: Claude Code官方額度訊息之重置時刻', fun
 
 describe('judgeWindowItems: 視窗判定(Go與訂閱類共用)', function() {
 
+    cliGuard()
+
     let it1 = (percent, max = 95, extra = {}) => ({ name: 'w', percent, max, limited: false, resetsAt: iso(T + D), ...extra })
 
     it('達門檻(≥)才擋、未達不擋; 回報被擋視窗name／percent／resetsAt／limited與until(最晚者)', function() {
@@ -154,6 +159,8 @@ describe('judgeWindowItems: 視窗判定(Go與訂閱類共用)', function() {
 
 describe('cachedQuery: 快取與並行共用(Go與訂閱類共用)', function() {
 
+    cliGuard()
+
     let mk = (cacheMs = 1000) => {
         let clock = { t: 0 }
         return { st: createQuotaGateState(), cfg: { now: () => clock.t, cacheMs }, clock, calls: [] }
@@ -193,6 +200,8 @@ describe('cachedQuery: 快取與並行共用(Go與訂閱類共用)', function() 
 
 
 describe('resolveSubQuotaGate: 適用範圍與選項', function() {
+
+    cliGuard()
 
     let r = (raw, opt, nk = 0, id = 'e', idExplicit = true) => resolveSubQuotaGate(raw, opt, nk, id, idExplicit)
 
@@ -345,6 +354,8 @@ describe('resolveSubQuotaGate: 適用範圍與選項', function() {
 
 describe('agyGroupOf／itemsOf: 群組對應與視窗挑選', function() {
 
+    cliGuard()
+
     it('agyGroupOf: gemini-4-argon*→Gemini 4 Argon、gemini-*→Gemini Models、claude-*／gpt-oss-*→Claude and GPT models(忽略大小寫)、其餘與非字串→null', function() {
         let g = agyGroupOf
         assert.strict.deepEqual([g('gemini-4-argon-high'), g('Gemini-4-Argon'), g('gemini-3.8-flash-high'), g('gemini-3.1-pro'), g('claude-opus-5-5-high'), g('gpt-oss-120b'), g('GPT-OSS-20B')], ['Gemini 4 Argon', 'Gemini 4 Argon', 'Gemini Models', 'Gemini Models', 'Claude and GPT models', 'Claude and GPT models', 'Claude and GPT models'])
@@ -405,6 +416,8 @@ describe('agyGroupOf／itemsOf: 群組對應與視窗挑選', function() {
 
 describe('toSnapshot: 讀者回應正規化(永不拋錯; 不可用者ok false)', function() {
 
+    cliGuard()
+
     it('成功: 取label(無label退key)、scope、usedPercent原值、resetAt(非字串為null); 略過非物件視窗', function() {
         let s = toSnapshot({ ok: true, windows: [{ label: 'A', scope: 'S', usedPercent: 5, resetAt: '2026-01-01T00:00:00.000Z' }, { key: 'k', usedPercent: 'x', resetAt: 5 }, null, 'x', 3] })
         assert.strict.deepEqual(s, { ok: true, errorType: '', windows: [{ label: 'A', scope: 'S', usedPercent: 5, resetAt: '2026-01-01T00:00:00.000Z' }, { label: 'k', scope: '', usedPercent: 'x', resetAt: null }] })
@@ -430,6 +443,8 @@ describe('toSnapshot: 讀者回應正規化(永不拋錯; 不可用者ok false)'
 
 
 describe('quotaLedger: 額度帳讀寫', function() {
+
+    cliGuard()
 
     let rec = (untilMs, extra = {}) => ({ until: iso(untilMs), at: iso(T), source: 'usage-api', ...extra })
 
@@ -487,6 +502,8 @@ describe('quotaLedger: 額度帳讀寫', function() {
 
 
 describe('subGateDecide／learnQuotaFromFailure: 直呼(假讀者)', function() {
+
+    cliGuard()
 
     let mkSq = (readerFn, extra = {}, opt = {}) => resolveSubQuotaGate({ readers: { claude: readerFn }, state: createQuotaGateState(), now: () => T, ...extra }, { kind: 'claude', model: 'sonnet', ...opt }, 0, 'claude:sonnet', true)
     let ok = (windows) => ({ ok: true, windows })
@@ -596,6 +613,8 @@ describe('subGateDecide／learnQuotaFromFailure: 直呼(假讀者)', function() 
 
 
 describe('createAiEventLogger: 額度帳命中行(R-SPAWNGATE-6 C)', function() {
+
+    cliGuard()
 
     let mkLog = () => {
         let lines = []

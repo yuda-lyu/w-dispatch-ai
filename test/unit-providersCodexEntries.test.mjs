@@ -4,6 +4,7 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -14,6 +15,8 @@ netGuard()
 //  ②codex群組內terra排在sol之前, 其他條目之相對順序不動;
 //  ③不得實際呼叫任何AI服務: 以下全程只用假codex執行檔(test/tools/fakeCliForTest.mjs), 回聲收到之argv。
 describe('providers: codex條目(terra／sol／luna)', function() {
+
+    cliGuard()
 
     let TERRA = 'codex:gpt-6.1-terra'
     let SOL = 'codex:gpt-6.1-sol'

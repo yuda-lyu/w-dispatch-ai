@@ -17,7 +17,7 @@ import delay from 'wsemi/src/delay.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
 import genID from 'wsemi/src/genID.mjs'
-import { awaitUserFn, callHookSync, readCallerObj, errMsg } from './callUserFn.mjs'
+import { awaitUserFn, callHookSync, readCallerObj, REASON_UNEXPECTED } from './callUserFn.mjs'
 import { snapOwn, mergeOwn, ownGet } from './ownObj.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 
@@ -987,7 +987,7 @@ async function run(opt, logArg) {
  * @param {Number} [opt.deadlineAt] 輸入呼叫層提示之整體時限(epoch ms，遞補層由budgetMs換算)，等待不超過deadlineAt減minAttemptMs；與spawnGate物件之同名鍵皆有效時取較早者
  * @param {Number} [opt.minAttemptMs] 輸入呼叫層提示之單次嘗試最低預算毫秒，預設20000
  * @param {Function} [log=null] 輸入日誌函數(level, msg)=>{}，優先於spawnGate.log
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含outcome('off'未守門、'pass'直接放行、'waited'等待後放行、'fail-open'等待逾時而放行、'aborted'被shouldStop中止)、gated(是否曾被擋)、waitedMs(等待毫秒)、snapshot({ cli, cpu, ram }最後一次檢查所見，未取者為null)、failOpen(是否fail-open放行)、aborted(是否中止)；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含outcome('off'未守門、'pass'直接放行、'waited'等待後放行、'fail-open'等待逾時而放行、'aborted'被shouldStop中止)、gated(是否曾被擋)、waitedMs(等待毫秒)、snapshot({ cli, cpu, ram }最後一次檢查所見，未取者為null)、failOpen(是否fail-open放行)、aborted(是否中止)，守門本身發生未預期例外者另含error(固定詞彙，不含例外文字)；本函數不會reject
  * @example
  * //need test in nodejs
  *
@@ -1009,9 +1009,9 @@ async function cliSpawnGate(opt = {}, log = null) {
     try {
         return await run(opt, log)
     }
-    catch (err) {
-        //守門本身之未預期例外: 放行(不得成為新的失敗來源)
-        return { outcome: 'fail-open', gated: false, waitedMs: 0, snapshot: { cli: null, cpu: null, ram: null }, failOpen: true, aborted: false, error: errMsg(err) }
+    catch {
+        //守門本身之未預期例外: 放行(不得成為新的失敗來源); 例外可能出自注入之now、sleep、state.mutex, 不轉述其文字(2026-12-16 da1221b)
+        return { outcome: 'fail-open', gated: false, waitedMs: 0, snapshot: { cli: null, cpu: null, ram: null }, failOpen: true, aborted: false, error: REASON_UNEXPECTED }
     }
 }
 

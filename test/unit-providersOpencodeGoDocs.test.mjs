@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -42,13 +43,13 @@ let entrySrc = (id) => {
 //anchor: 本機實測之「證據句」(標記須緊接實測結果, 不只是條目內任一處出現〔本機實測〕字樣)
 let LOCAL = {
     //(2026-12-02 dai807: ocgo:opencode-go/beam-free已因上游下架移除, 不再列於此; 「已移除」之守門見unit-providersBeamFreeRemoved)
-    'ocgo:opencode-go/iceman-contributor-free': { local: true, proposer: true, anchor: '〔本機實測〕(opencode 1.19.5、OC_READONLY): 簡答6.5s、推理題8.0s答對(54)' }, //proposer: 隱私開關未開之錯誤字樣為提出端自述
-    'ocgo:opencode-go/glm-5.3-flash': { local: true, proposer: true, anchor: '〔本機實測〕本條為本輪唯一一次付費簡答(variant high、OC_READONLY): 36.7s成功' },
+    'ocgo:opencode-go/iceman-contributor-free': { local: true, proposer: true, catalog: '〔CLI型錄〕', anchor: '〔本機實測〕(opencode 1.19.5、OC_READONLY): 簡答6.5s、推理題8.0s答對(54)' }, //proposer: 隱私開關未開之錯誤字樣為提出端自述
+    'ocgo:opencode-go/glm-5.3-flash': { local: true, proposer: true, catalog: '〔CLI型錄〕', anchor: '〔本機實測〕本條為本輪唯一一次付費簡答(variant high、OC_READONLY): 36.7s成功' },
     //2026-11-30 da762c: 主控提供已訂閱之金鑰, 8條全數重驗; 原「本機未實測」之5條改為〔本機實測〕(deepseek成交、其餘4條失敗而標「能否成功未證」), 另新增hungerg-free、hy4-flash-free
-    'ocgo:opencode-go/deepseek-v4.1-flash': { local: true, proposer: true, anchor: '〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕; 皆於離峰): 簡答6.1s(回OK)、' },
+    'ocgo:opencode-go/deepseek-v4.1-flash': { local: true, proposer: true, catalog: '〔CLI型錄〕', anchor: '〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕; 皆於離峰): 簡答6.1s(回OK)、' },
     //(2026-12-13 dai1139c: 原列於此之minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條〔2026-11-30實測失敗而「條目保留待裁示」〕依使用者裁定移除, 不再列於此; 「已移除」之守門見下方『已移除之4條』案與unit-providersFreeStandingRule A5)
     //(2026-12-13 dai1139c新增: ocgo:opencode-go/muse-ember-1.1-free, 依主控裁示以key#1四項實測通過後收錄; 無提出端自述, 故proposer為false)
-    'ocgo:opencode-go/muse-ember-1.1-free': { local: true, proposer: false, anchor: '〔本機實測〕(2026-12-13 dai1139c, key#1, 條目原樣、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、每項各1次): 簡答4.0s(回OK)' },
+    'ocgo:opencode-go/muse-ember-1.1-free': { local: true, proposer: false, catalog: '〔CLI型錄〕', anchor: '〔本機實測〕(2026-12-13 dai1139c, key#1, 條目原樣、經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、每項各1次): 簡答4.0s(回OK)' },
     //(2026-11-30 da762c另新增之hungerg-free、hy4-flash-free已於2026-12-01 dai799因上游下架移除, 不再列於此; 「已移除」之守門見unit-providersOpencodeGoNewFree)
     //(2026-12-14 dai1148c新增: ocgo:opencode-go/beam-contributor, 依主控任務以key#1實測通過後收錄; 無提出端自述, 故proposer為false; 型錄欄位取自匿名公開Go型錄〔本輪網路範圍不含需金鑰之CLI型錄呼叫〕, 故catalog為〔公開Go型錄〕)
     'ocgo:opencode-go/beam-contributor': { local: true, proposer: false, catalog: '〔公開Go型錄〕', anchor: '〔本機實測〕(2026-12-14 dai1148c, opencode 1.19.6, key#1; 條目原樣〔OC_READONLY、--variant high、detectTruncation〕經dispatchOpencode、OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、合成無害內容; key#2未用): 簡答5.6s(回OK)' },
@@ -59,6 +60,8 @@ let REMOVED_4 = ['ocgo:opencode-go/minimax-m3.1-flash', 'ocgo:opencode-go/qwen3.
 
 
 describe('providers.mjs檔頭【OpenCode Go】段', function() {
+
+    cliGuard()
 
     it('標題在、官方權威來源為Go頁與其佐證頁(含當日日期)、並標明models.dev之opencode-go', function() {
         let r = [
@@ -169,13 +172,15 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
 
 describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function() {
 
+    cliGuard()
+
     for (let id of Object.keys(LOCAL)) {
         it(`${id}: 載明〔CLI型錄〕欄位與官方隱私／單價; 實測狀態標示與事實相符`, function() {
             let s = entrySrc(id)
             let want = LOCAL[id]
             let r = [
                 s !== '',
-                s.includes(want.catalog || '〔CLI型錄〕'),
+                s.includes(want.catalog), //catalog為必填(2026-12-15 da1221: 原預設〔CLI型錄〕已取消, 見下方型錄來源標示之統一檢查)
                 s.includes('〔本機實測〕') === want.local,
                 s.includes('〔提出端〕') === want.proposer,
                 want.local ? !s.includes('本機未實測') : s.includes('本機未實測'),
@@ -185,6 +190,69 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
             assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
         })
     }
+
+    //型錄來源標示之統一要求(帳本R-OCFREE-2⑧; 2026-12-15 da1221, 緣起2026-12-14 dai1148c之回饋): 條目註解以〔CLI型錄〕或〔公開Go型錄〕標明型錄欄位取自何種查詢, 須與實際查詢相符。
+    //〔CLI型錄〕＝opencode CLI之型錄(`opencode models opencode-go --refresh --verbose`, 須注入已訂閱金鑰); 〔公開Go型錄〕＝匿名GET /inference/go/v1/models(未經CLI), 此時須明載「CLI型錄(…)本輪未查」。
+    let LABELS = ['〔CLI型錄〕', '〔公開Go型錄〕']
+    let NOT_CHECKED = /CLI型錄[^。]{0,80}未查/ //「CLI型錄(`opencode models opencode-go --refresh --verbose`)本輪未查」一類之句
+
+    //checkCatalogLabel, 判一個條目區塊文字對宣告之型錄來源標示是否相符(回傳各項布林)
+    let checkCatalogLabel = (s, label) => {
+        let other = LABELS.find((x) => x !== label)
+        return [
+            s.includes(label), //載明所宣告之標示
+            !s.includes(other), //不同時載明另一種標示
+            label === '〔公開Go型錄〕' ? (NOT_CHECKED.test(s) && s.includes('GET /inference/go/v1/models')) : !NOT_CHECKED.test(s), //公開Go型錄須載明查詢方式與「CLI型錄…未查」; CLI型錄不得載「CLI型錄…未查」
+        ]
+    }
+
+    //各ocgo:條目所宣告之型錄來源: LOCAL表之catalog欄(必填)＋表外之ocgo:條目(subq-savant, 其實測錨點另見unit-providersMuseSubqFlintFree)
+    let CATALOG = {}
+    for (let id of Object.keys(LOCAL)) {
+        CATALOG[id] = LOCAL[id].catalog
+    }
+    CATALOG['ocgo:opencode-go/subq-savant-1.4-free'] = '〔CLI型錄〕'
+
+    it('型錄來源標示(R-OCFREE-2⑧統一要求): LOCAL表每列明確帶catalog欄且為兩種標示之一; 宣告表涵蓋目錄全部ocgo:條目(新增條目須先登錄型錄來源)', function() {
+        let ids = providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id).sort()
+        let r = [
+            Object.entries(LOCAL).every(([, v]) => Object.hasOwn(v, 'catalog') && LABELS.includes(v.catalog)),
+            Object.keys(CATALOG).sort(),
+        ]
+        assert.strict.deepEqual(r, [true, ids])
+    })
+
+    it('型錄來源標示(R-OCFREE-2⑧統一要求): 各ocgo:條目區塊載明其宣告之標示、不混載另一種標示; 〔公開Go型錄〕者載明查詢方式與「CLI型錄…未查」, 〔CLI型錄〕者不載「CLI型錄…未查」', function() {
+        let r = Object.keys(CATALOG).map((id) => [id, checkCatalogLabel(entrySrc(id), CATALOG[id])])
+        assert.strict.deepEqual(r, Object.keys(CATALOG).map((id) => [id, [true, true, true]]))
+        //前提: 兩種標示於目錄中皆有條目(任一種為空則上列比對失去鑑別力)
+        assert.strict.deepEqual(LABELS.map((l) => Object.values(CATALOG).includes(l)), [true, true])
+    })
+
+    it('型錄來源標示之檢查本身有鑑別力(以合成區塊驗): 標示與宣告不符、混載兩種標示、公開Go型錄缺「CLI型錄…未查」或缺查詢方式、CLI型錄誤載「CLI型錄…未查」皆被判不符', function() {
+        let pub = '//〔公開Go型錄〕(匿名GET /inference/go/v1/models) release 2026-12-01; CLI型錄(`opencode models opencode-go --refresh --verbose`)本輪未查(需金鑰)'
+        let cli = '//〔CLI型錄〕(opencode models opencode-go --refresh --verbose) release 2026-10-24'
+        let r = [
+            checkCatalogLabel(pub, '〔公開Go型錄〕'),
+            checkCatalogLabel(cli, '〔CLI型錄〕'),
+            checkCatalogLabel(cli, '〔公開Go型錄〕'), //宣告為公開Go型錄而區塊只有CLI型錄標示
+            checkCatalogLabel(pub, '〔CLI型錄〕'), //宣告為CLI型錄而區塊只有公開Go型錄標示
+            checkCatalogLabel(pub + cli, '〔公開Go型錄〕'), //混載
+            checkCatalogLabel(pub.replace('; CLI型錄(`opencode models opencode-go --refresh --verbose`)本輪未查(需金鑰)', ''), '〔公開Go型錄〕'), //缺「CLI型錄…未查」
+            checkCatalogLabel(pub.replace('GET /inference/go/v1/models', 'GET /somewhere'), '〔公開Go型錄〕'), //缺查詢方式
+            checkCatalogLabel(cli + ' CLI型錄本輪未查', '〔CLI型錄〕'), //CLI型錄誤載未查
+        ]
+        assert.strict.deepEqual(r, [
+            [true, true, true],
+            [true, true, true],
+            [false, false, false],
+            [false, false, false],
+            [true, false, true],
+            [true, true, false],
+            [true, true, false],
+            [true, true, false],
+        ])
+    })
 
     it('已移除之4條(2026-12-13 dai1139c; 原2026-11-30實測失敗而「條目保留待裁示」者, 使用者裁定移除): 不在目錄、原始碼無其id行與條目區塊; 原位置各以一行註記交代移除依據; 原錯誤字樣之條目註解隨條目刪除', function() {
         let r = REMOVED_4.map((id) => [providers.some((p) => p.id === id), providersSrc.includes(`id: '${id}'`), entrySrc(id)])
@@ -241,6 +309,8 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
 
 describe('dispatchOpencode.mjs檔頭【OpenCode Go】段', function() {
 
+    cliGuard()
+
     let src = readSrc('../src/dispatchOpencode.mjs')
     let i = src.indexOf('【OpenCode Go(月費訂閱)——provider opencode-go')
     let j = src.indexOf('【第三方provider須另給config', i + 1)
@@ -284,6 +354,8 @@ describe('dispatchOpencode.mjs檔頭【OpenCode Go】段', function() {
 
 describe('opencodeGoUsage.mjs檔頭與README', function() {
 
+    cliGuard()
+
     it('檔頭標明端點已載於官方Go頁〈Usage〉節(附網址)、官方頁未載者仍為本機實測非官方承諾, 並記上游PR與形狀曾變(舊句「不在官方文件內」「端點為實測所得, 非官方承諾」不得再出現)', function() {
         //2026-12-14(dai1158 第767項): 官方Go頁(https://opencode.ai/docs/console/go/)已載用量端點; 檔頭改依頁面原文, 只寫頁面文字所證者, 其餘仍標本機實測
         let src = readSrc('../src/opencodeGoUsage.mjs')
@@ -323,6 +395,8 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
 // 2026-11-07 Gitea #92(主控任務20261107120446之ke339)文字守門: 型錄漂移紀錄、未收清單、官方月額表、用量端點限制、免費額度逐模型計
 // 規格來源(任務書〈主控已定〉1、3、4、5): 斷言一律錨定在「目標句」本身。
 describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制、免費額度逐模型計', function() {
+
+    cliGuard()
 
     //未收清單那一句(2026-11-30 da762c起: 自「未收之其餘27個Go模型(」起至「依R-OCFREE-2」止; 原2026-11-10之22個清單改列為其後之括號歷史句;
     //  2026-12-01 dai799: 改為當日型錄之27個〔去kimi-k2.7-code、step-5-preview, 加hy4-flash、step-5〕, 2026-11-30之差異另列括號歷史句;
@@ -456,6 +530,8 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
 //   補Claude Haiku 5.5之使用端實測與清單新見id(hy4-flash／hy4／glm-5.4, 不收)、補多把金鑰換鑰之副作用警示。只改註解與README, 不改src執行碼。
 // 規格來源(任務書〈要做〉1～6): 斷言一律錨定在「目標句」本身(帳本R-CONSOLE-1教訓: 只查同區段別處也會出現的字樣, 刪掉目標句仍綠)。
 describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、haiku使用端實測、換鑰副作用警示', function() {
+
+    cliGuard()
 
     let gate = readSrc('../src/goQuotaGate.mjs')
     let usage = readSrc('../src/opencodeGoUsage.mjs')
@@ -669,6 +745,8 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
 //   該段改為寫明實證之條件與範圍(只該次、該模型、該視窗), 未實證之條件仍標未實證; 同類之概括句(providers.mjs、README之「到頂金鑰上仍可用」)一併加限定。純註解與README, 零行為變更。
 // 規格來源(任務書〈要做〉1): 斷言錨定在目標句本身(帳本R-CONSOLE-1教訓), 並以負向斷言守舊句不再出現。
 describe('da1209c(第1044項收尾): goQuotaGate.mjs〔Unlimited免費期條目之連坐〕段與2026-11-30實證對齊', function() {
+
+    cliGuard()
 
     let gate = readSrc('../src/goQuotaGate.mjs')
     let readme = readSrc('../README.md')

@@ -5,6 +5,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -35,6 +36,8 @@ process.stdin.on('end', () => {
 `
 
 describe('內建Anthropic條目整合(resolveProviders → dispatchAiFallback)', function() {
+
+    cliGuard()
 
     let srv = null
     let fake = null

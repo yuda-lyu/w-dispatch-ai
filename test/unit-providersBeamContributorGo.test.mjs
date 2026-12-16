@@ -9,6 +9,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, readmeTotals } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -82,6 +83,8 @@ let rowOf = (name) => {
 
 
 describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請求資料訓練, 由專案方／使用方自行決定)', function() {
+
+    cliGuard()
 
     describe('B1 欄位', function() {
 

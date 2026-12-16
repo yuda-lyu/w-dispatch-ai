@@ -7,6 +7,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -169,6 +170,8 @@ let OVERRIDE_VARS = [
 
 
 describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
+
+    cliGuard()
 
     let fake = null
     let fd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'dispatchClaudeKey')

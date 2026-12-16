@@ -3,11 +3,14 @@ import keys from 'lodash-es/keys.js'
 import providers from '../src/providers.mjs'
 import adapters from '../src/adapters.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('providers', function() {
+
+    cliGuard()
 
     it('預設匯出為非空條目陣列', function() {
         let r = [Array.isArray(providers), providers.length > 0]

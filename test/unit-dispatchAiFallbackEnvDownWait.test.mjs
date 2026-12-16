@@ -3,6 +3,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -58,6 +59,8 @@ function delayedEnvDown(d, value = true) {
 
 
 describe('dispatchAiFallback 環境歸因envDown之等待與工作流回傳(di402b)', function() {
+
+    cliGuard()
 
     let srv = null
     before(async function() {

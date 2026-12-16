@@ -1,7 +1,7 @@
-import crypto from 'crypto'
 import get from 'lodash-es/get.js'
 import omit from 'lodash-es/omit.js'
 import { omitOwn, mergeOwn } from './ownObj.mjs'
+import shaTag from './shaTag.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -19,11 +19,12 @@ import castTimerMs from './castTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { BODY_NOT_JSON } from './describeNonJsonBody.mjs'
-import { callHookSync, awaitUserFn, readCallerObj, probeReadable, errMsg, asText } from './callUserFn.mjs'
+import { callHookSync, awaitUserFn, readCallerObj, probeReadable, asText, REASON_UNREADABLE } from './callUserFn.mjs'
 import { readKey, readKeys, KEY_KINDS } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { checkSafeOpts } from './readSafeOpt.mjs'
 import { baseErrorOf } from './failureDiag.mjs'
+import { failReasonOf, isTimeoutFail } from './failReason.mjs'
 import { coolCfgOf, normRec, isCoolingRec, sweepCooling, applyCool, incStreak, resetStreak } from './cooling.mjs'
 import { isTimeoutLike } from './attemptDeadline.mjs'
 
@@ -419,7 +420,7 @@ function fkOf(r) {
  * @returns {String} 回傳16碼十六進位字串
  */
 function keyFingerprint(key) {
-    return crypto.createHash('sha256').update(key).digest('hex').slice(0, 16) //key恆為原始字串(入口readKeys只收原始字串, 含String包裝物件被濾除); 呼叫處以try包住, 畸形值不參與金鑰層級處置
+    return shaTag(key, 256, 16) //key恆為非空原始字串(入口readKeys只收原始字串, 含String包裝物件被濾除); 呼叫處以try包住, 畸形值不參與金鑰層級處置
 }
 
 
@@ -566,7 +567,8 @@ function isKeyIndependentFail(r) {
     let errorType = get(r, 'errorType', '')
 
     //逾時, 該服務卡住, 同服務其他金鑰只會再空耗一次完整timeout
-    if (error.indexOf('TIMEOUT') === 0) {
+    //(CLI類結果依failReason結構化欄位, api類依error以TIMEOUT開頭; 見failReason.mjs, 2026-12-15 da1221第2項)
+    if (isTimeoutFail(r)) {
         return true
     }
 
@@ -577,8 +579,10 @@ function isKeyIndependentFail(r) {
     }
 
     //error含ENOENT(既有判準, 保留): 除CLI之執行檔不存在(已含於spawn)外, 亦涵蓋REST之FETCH_ERROR: ENOENT
-    //(名稱解析器故障等, 屬條目層之連線失敗), 移除會令其由整組跳過退為逐把換金鑰
-    if (error.includes('ENOENT')) {
+    //(名稱解析器故障等, 屬條目層之連線失敗), 移除會令其由整組跳過退為逐把換金鑰;
+    //CLI類結果(帶failReason)只認failReason為'error'(子進程未能啟動)者, 其餘失敗之error文字恰含ENOENT不當作啟動失敗(2026-12-15 da1221第2項); api類與合成結果(無failReason)照舊依error文字
+    let frNow = failReasonOf(r)
+    if ((frNow === null || frNow === 'error') && error.includes('ENOENT')) {
         return true
     }
 
@@ -767,8 +771,8 @@ async function dispatchAiFallback(prompt, opt = {}) {
     try {
         providers = isarr(providersRaw) ? providersRaw.map((p, i) => [p, i]).filter(([p]) => keepEntry(p)) : []
     }
-    catch (err) {
-        return { ...getErrorResult(`providers is not readable: ${errMsg(err)}`), tried: [] }
+    catch {
+        return { ...getErrorResult(`providers is not readable: ${REASON_UNREADABLE}`), tried: [] } //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
 
     //條目為呼叫端物件: 於冷卻重排與逐組迴圈之前一次物化(只讀一次, 重排與嘗試共用同一副本), 不可讀者記下訊息(以原陣列索引標示),
@@ -1340,7 +1344,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
                 //先於逾時判定——終止失敗而等到逾時者(error以TIMEOUT開頭但errorType為quota)仍以額度之固定視窗冷卻, 不降格為可加長之timeout(外審agy-hydrogen #9)
                 //金鑰層級之額度用盡(isKeyQuota)不在此冷卻條目(原因見上), 亦不降格為timeout
                 let isRateLimit = (fk !== '') ? (fk === 'rate-limit') : (r.code === 429)
-                let isTimeout = isestr(r.error) && r.error.indexOf('TIMEOUT') === 0
+                let isTimeout = isTimeoutFail(r)
                 let coolReason = isRateLimit ? 'rate-limit' : (isKeyQuota ? '' : (isAdapterQuota ? 'quota' : (isTimeout ? 'timeout' : '')))
                 if (coolReason === '' && coolDetect !== null && !isKeyQuota) {
                     let h = callHookSync(() => coolDetect(r)) //同步契約: 拋錯或回傳Promise(承接其rejection)皆視同false
@@ -1514,4 +1518,4 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
 
 export default dispatchAiFallback
-export { judgeBudgetCut, keysAreActualAuth, isOfficialAnthropicEntry, initState } //後三者為內部函數, 匯出供單元測試直測敵意輸入(不列入套件匯出, 見WDispatchAi.mjs)
+export { judgeBudgetCut, keysAreActualAuth, isOfficialAnthropicEntry, initState, isKeyIndependentFail, keyFingerprint } //後五者為內部函數, 匯出供單元測試直測敵意輸入與分類判準(不列入套件匯出, 見WDispatchAi.mjs)

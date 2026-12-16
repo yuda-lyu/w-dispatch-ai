@@ -16,6 +16,7 @@ import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import delayProxyForTest from './tools/delayProxyForTest.mjs'
 import { CASES, PAIRS, DF, TIMER_MAX } from './tools/timeoutCasesForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -52,6 +53,8 @@ function runProbe() {
 
 
 describe('timeoutMs各入口之判定一致(子行程探針: execCli記錄替身)', function() {
+
+    cliGuard()
 
     let o = null
 
@@ -157,6 +160,8 @@ describe('timeoutMs各入口之判定一致(子行程探針: execCli記錄替身
 
 describe('REST四家之timeoutMs: 非預期值採用預設, 不因計時器溢位而立即逾時(真實setTimeout與fetch, 伺服器端延遲300毫秒)', function() {
 
+    cliGuard()
+
     let svrApi = null
     let svrAnt = null
     let proxyApi = null
@@ -213,6 +218,8 @@ describe('REST四家之timeoutMs: 非預期值採用預設, 不因計時器溢�
 
 describe('額度與探測之fetch類讀者(fetchQuotaJson、probeAnthropicKey)之timeoutMs: 非預期值採用預設, 不因計時器溢位而立即逾時', function() {
 
+    cliGuard()
+
     let target = null
     let proxy = null
 
@@ -265,6 +272,8 @@ describe('額度與探測之fetch類讀者(fetchQuotaJson、probeAnthropicKey)�
 
 
 describe('budgetFor與timeoutPatch之timeoutMs判定與實際採用值一致', function() {
+
+    cliGuard()
 
     it('budgetFor: 條目timeoutMs無效(超過上限、Infinity、\'0x10\'、小數、包裝物件)者以300000計(與轉接器實際採用值相同), 有效者原值', function() {
         //規格: budgetFor＝遞補鏈走滿所需預算＝各條目「實際採用之timeoutMs」之總和; 若判定與轉接器不一致, 預算會與實際最壞耗時不符

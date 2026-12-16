@@ -30,6 +30,7 @@ import { tailOf } from '../src/failureDiag.mjs'
 import { readOpencodeUpstream } from '../src/opencodeUpstream.mjs'
 import { upstreamFromLines } from '../src/opencodeLimit.mjs'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -58,6 +59,8 @@ class Opts {
 
 
 describe('自寫寫法改用wsemi後之行為(排程第896項)', function() {
+
+    cliGuard()
 
     before(function() {
         fs.rmSync(FD, { recursive: true, force: true })

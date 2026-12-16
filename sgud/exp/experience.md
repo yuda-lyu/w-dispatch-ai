@@ -86,7 +86,7 @@
 
 ## 2026-12-14 dai1158:巢狀物件與內部交接物件只讀自有屬性、合併 `undefined` 視為未給、`debug` 提示、非 JSON 診斷之 hex、`readEnvFile` `missing`、Go 端點敘述改寫(第 1158、1159、989、649、767 項;帳本 `rulebook_ownoptnested.md`、`rulebook_redact.md` R-REDACT-6)
 
-- **「只讀自有屬性」要管到交接物件,不只最外層 opt**:最外層 `opt` 快照後,下游仍以 lodash `get`／`omit`／展開處理「一般物件」——這些會讀繼承鍵(`omit` 還會複製繼承之可列舉鍵)。污染 `Object.prototype` 後,`validate`、`timeoutMs`、`onTrace`、`label` 等「呼叫端未給之鍵」即被讀到。寫法一律是:邊界處取**無原型**快照(`snapOwn`),其後所有讀取讀快照;交給外部函式庫(wsemi `execCli`)而它自己以 lodash `get` 逐鍵讀者,把它讀取之鍵未給者宣告為自有 `null`(`execCliOpt`),並以對拍測試守住「讀取之鍵清單」。盤點先於修:以「讀取站點 × 鍵 × 接收者」列表(89 列),分「處置／維持(結果資料)」,逐列有測試。
+- **「只讀自有屬性」要管到交接物件,不只最外層 opt**:最外層 `opt` 快照後,下游仍以 lodash `get`／`omit`／展開處理「一般物件」——這些會讀繼承鍵(`omit` 還會複製繼承之可列舉鍵)。污染 `Object.prototype` 後,`validate`、`timeoutMs`、`onTrace`、`label` 等「呼叫端未給之鍵」即被讀到。寫法一律是:邊界處取**無原型**快照(`snapOwn`),其後所有讀取讀快照;交給外部函式庫(wsemi `execCli`)而它自己以 lodash `get` 逐鍵讀者,把它讀取之鍵未給者宣告為自有 `null`(`execCliOpt`,〔2026-12-15 da1221 退場:wsemi 1.9.114 起 `execCli` 只讀自有屬性,此遮蔽不再需要;以後遇外部函式庫改為只讀自有屬性,先升版重跑污染案,綠即拆除遮蔽〕),並以對拍測試守住「讀取之鍵清單」。盤點先於修:以「讀取站點 × 鍵 × 接收者」列表(89 列),分「處置／維持(結果資料)」,逐列有測試。
 - **站點層級變異首跑被殺率 7／66 是正常的,不是測試太弱**:全域污染案(一次污染多鍵、斷言結果不變)只觸及入口層;下游站點因前一層已快照或被後段正規化吸收,改回舊寫法不現形。補**逐站測試**(每案只動一個站點之輸入)才殺得到;補完後仍存活者以探針比對原版與變異,確證等價才收(14 個等價中 11 個附 `probe-equiv` 探針;另 3 個〔`runExecCli` 之 `base` 兩案、交 `cliSpawnGate` 之字面值〕以讀碼為證:`base` 為入口私有快照、其後只讀未被改動之鍵,字面值之被呼叫端入口自行快照,無獨立探針)。**做法**:規則套到 N 站點時,變異一律逐站植入,先量被殺比例,低就補逐站案。另兩個真缺口(`subQuotaGate` 視窗標籤名為 `__proto__`、`runExecCli` 之 `minAttemptMs`)是重跑後才補的,各別以新案殺死。
 - **等價判定要看上游行為,不要只看運算子**:`Object.assign` 取代 `mergeOwn` 於 `dispatchAiWkf`／`getQuotaCodex` 存活,因 `readOwnOpt` 之快照本就丟棄 `undefined` 值(`if (v !== undefined) o[k] = v`);去掉 `rd.debug === true` 存活,因 wsemi `rd.warn` 於 `debug` 非真時本就不輸出。初判「wsemi `getOptReader` 會讀繼承之 `debug`」為誤,探針顯示它只讀自有屬性(一般物件)——**先探針、後下結論**。
 - **遮罩器(比對文字)看不見「同一內容之另一種編碼」**:HTTP 200 非 JSON 診斷附「前 16 位元組 hex」,伺服器回顯之金鑰前綴因而以 hex 外顯而繞過遮罩。判定須與遮罩**同源**(`prefixOverlapsSecret` 用 `secretList` 之變體:原值、去空白、去 `Bearer`、JSON 跳脫形,不分大小寫),且須涵蓋「機密值起於前綴內而延伸其後」與「前綴整段為機密值中段」兩形;不另寫第二套遮罩(D1)。
@@ -94,3 +94,33 @@
 - **mutcheck 之作業限制**:`--rerun` 不能與 `--custom` 併用(重跑存活者須另寫小 spec);同一 repo 一次只跑一個;執行期間 `src` 與選定之測試檔不得變動;原生模式依改動行取樣(本輪 1188 個候選取 200),每個變異需跑相關測試檔集(53 檔約 100 秒),故宜依站點分組、各給最小相關測試子集,並於報告寫明取樣與分組。
 - **原生 mutcheck 取樣＋縮小測試子集後之存活者分兩類處置**(2026-12-14):(a)專屬測試不在子集內者(本輪 80 樣本中 6 個:`filterOpencodeFree`、`quotaLedgerAccount`、`retryDeadline`)先以 `--rerun --ids` 並擴大 `--test-files` 重跑,多半即被殺——不是缺測試;(b)擴大後仍存活才讀碼判補案或等價。逾時列以 `--bail --test-timeout 10000` 重跑,可由逾時換成明確之被殺。判讀變異點**先看 `result.json` 之 `col`**,不憑 log 摘要之 `` `1` → `2` ``:`prefixOverlapsSecret` 之 `slice(1, -1)` 被變異者是 `-1` 而非 `1`,首次補之案殺不到(多花一輪)。**補案揭出真缺陷**:`describeNonJsonBody` 解碼視窗取 4 倍機密值長度,含大量控制字元之機密值其 JSON 跳脫形每字元 6 位元組而被截斷(漏判、外顯 hex),補案「含控制字元機密值」於補案時對現碼為紅,改 6 倍後轉綠——存活者不只指出缺測試,也可能指出實作之界線假設不成立。改碼後該行行文已變、`--rerun` 對不上者,以 `--custom` 小規格驗證(6→5、6→4 殺、餘裕 16→17 預期存活)。
 - **公開庫之紀律**:測試與 sgud 不寫本機路徑、使用端專案名;污染測試用 `test/tools/pollutedProtoForTest.mjs`(污染鍵不可列舉、`finally` 還原),避免一個失敗案污染後續案;連網守門一律 `netGuard()`,本輪唯一之連網為任務書允許之 767 官方頁讀取與 `WDA_ONLINE_TESTS=1` 守門三檔。
+
+## 2026-12-15 da1221:隨 wsemi 1.9.115 收斂——失敗分類改依 `failReason`、opencode `doom_loop`、wsemi 函數改用、殘留站點固定詞彙、回饋檔整理(帳本 `rulebook_da1221.md`)
+
+- **外部函式庫新增結構化失敗欄位後,改讀欄位前先列全部以錯誤文字分類之站點**(`git grep -nE "TIMEOUT|ENOENT|/timeout/i" -- src`),分「CLI 類結果」(改讀 `failReason`)與「api 類、合成結果」(無欄位,照舊依文字);以「錯誤文字恰含 `timeout`／`ENOENT` 而實際非該類」之案證明改後較準,並以既有 `errorType` 斷言原封不動證明對外值未變.
+- **以 wsemi 函數替換自寫版前,先比兩者於空輸入與畸形輸入之差異**:`str2sha` 對空字串與孤立代理碼元(畸形 UTF-16)皆回 `''`,舊 `createHash` 則回雜湊或取代後之雜湊;故包一層 `shaTag`(先 `toWellFormed()`、要求非空),輸入可能為空者(`cliSpawnGate` 之 key)不換.純替換之證明:新增測試於改前鏡像為綠、改後為綠.
+- **Windows 環境變數大小寫變體並存時,偵測值要與子行程實得值同源**:Node 傳給子行程者為字典序第一個(wsemi `getEnvValue` 同),不是物件插入序第一個;注入或刪除時須對全部變體,否則留下之變體仍被子行程讀到.以真子行程對照(`unit-envCaseVariants`);非 win32 之案 pending.
+- **opencode `doom_loop`**:同一工具以相同輸入連續 3 次即詢問,非互動時自動拒絕並以離開碼 1 結束,stderr 簽章 `permission requested: doom_loop`,`continueLoopOnDeny` 管不到.其他類別於離開碼非 0 之簽章,無證據可分「被拒而結束」與「過程中一次被拒」,不擴大判 `denied`;遞補層對 `denied` 整組跳過、不冷卻,對此情形合宜.
+- Node v24.22.1 實測:`new Headers(obj)` 會收不可列舉之自有鍵,`spawnSync` 之 `env` 不收;「只取可列舉自有鍵」之規則於 fetch 標頭站點之測試只能驗本函數之判定,不能以 `Headers` 當 oracle.
+- **搬移或改標籤會破壞釘住它之測試**:回饋檔抽出舊列後 `unit-providersFreeStandingRule` F3 紅(釘住 `feedback.md` 之內容);README 19 個標題由「未發布(預計 N」改為版號後 `unit-providersMuseSubqFlintFree` 紅(釘住標題字面).二者皆於全套首跑才現形;動 `sgud/feedback`、README 標題前先 Grep 測試目錄(skill role-coder-for-validate Step 2 第 6 點).
+- **迴圈內之提前 `return` 使其後之退路不可達**:`loggerMember` 沿原型鏈查成員,原寫 `if (p === Object.prototype) { return undefined }` 使「`Proxy` 記錄器退回 `log[n]`」永不執行,由 E8 之 Proxy 案走到退路才發現;止於 `Object.prototype` 之前之迴圈用 `break`,退路置於迴圈之後.
+- **回饋檔整理之「處置列」有兩種**:對提案之結果列(已通報、已修、不採納、撤回),與同一請求隨本套件後續發布而改寫之更新列(「承上列」串成之同步請求鏈);技能以「有處置列」為抽出條件而未區分.本輪只抽含明確結果字樣者,鏈留主檔(提案列見回饋 2026-12-15);整理前先 Grep 測試是否釘住該檔內容.
+- **機械變異(`mutcheck`)之用法**:①先以子集測試檔分批跑(每批 60～80 項,各 10～30 分),存活者再以 `--rerun <輸出夾> --ids … --test-files <擴大之檔>` 重跑——首批大半存活只因子集缺了釘住該行之測試檔(同批二十餘項於擴大後即殺);②`timeout-sync` 之逾時列以 `--bail --test-timeout` 重跑常轉為被殺(第一個紅案即停,不等懸置之案);③同批之 `--ids` 以各批自己之 `result.json` 編號,不同批之 `M036` 為不同變異;④跑期間不得改 `src/` 與所選測試檔,補案寫在期間一律不動所選檔之他檔,或等該批結束再改.
+- **「等價」不可只憑「結果相同」**:把交給 `execCli` 之 `maxRetries` 由 `0` 改 `-1`(無效值,視同未給)結果逐位相同,但 `debug: true` 時 `execCli` 會多印一則「無效值」警告——可觀察,不等價;`retryDelayMs` 於接縫路徑之顯式傳遞亦同(經 `snapChain` 展平後 `base` 已含該值,只有「無效值＋debug」才現形).`execCli` 之此類警告同一參數每個行程只一次,測試須每情境一個子行程(`test/tools/probeRetryDelayWarnForTest.mjs`);子行程以 `process.execPath` 跑固定腳本,不連網.
+
+## 2026-12-16 da1221b:外審後修正(最後防線固定詞彙、走訪上限、單一描述子、不 reject、文件逐字對照)
+
+- **改「回顯固定詞彙」時,最後防線(catch-all)要另列一遍**:逐站改 getter／`toJSON` 之 `catch` 後,`return fail('other', errMsg(err))`、`cliSpawnGate` 之 fail-open `error` 仍回原文,因被當成「內部錯誤」而非呼叫端例外;實際上呼叫端之查詢結果物件 getter、注入之 `now`／`sleep`／`state.mutex` 都走得到.盤點:`git grep -nE "errMsg\(|get\(err, 'message'" -- src` 逐處判可否由呼叫端觸發.
+- **沿原型鏈走訪呼叫端物件之迴圈一律設上限**:`Proxy` 之 `getPrototypeOf` 可回循環或每次回新物件,迴圈永不結束且**同步**——mocha 之 `this.timeout` 攔不住,行程只會掛著.紅燈要用子行程＋`spawnSync` 之 `timeout`(看 `signal=SIGTERM`)才看得到(`test/tools/probeSnapChainForTest.mjs`).
+- **同一值之判定與取值只做一次存取**:`propertyIsEnumerable` 再 `v[k]` 走兩個陷阱,結果可不一致;取描述子一次即可(wsemi `getOptReader` 同).
+- **文件載明不 reject 之函數,`String(x)` 與樣板字串套在 `JSON.parse` 之值上會拋**:JSON 可造出自有 `toString: 1`、`valueOf: 1` 之物件(`String` 即 `TypeError`);型別守衛或整體 `try` 二擇一.同類掃描用假 `fetch` 回敵意 JSON 打一遍,比讀碼快(本輪揭出 `dispatchApiOpenaiResponses` 一處,未改).
+- **README 引用之固定訊息要逐字對照常數**:`is a directory` 與 `path is a directory` 差一字,兩輪撰寫皆未發現;寫文件時從程式常數複製.
+- **事故:對「依名稱起外部 CLI」之函數跑機械變異,啟動了真的 `agy`**(本輪明令不得呼叫外部 CLI).變異把傳給內部函數之 `opt` 換成 `undefined` → 退回預設執行檔 `agy` → 真 CLI 完成認證並送出額度查詢(非模型呼叫).`netGuard` 只管本行程、管不到子行程;`unit-getQuotaAntigravity` 各案自帶假 `exe`,平時不會走到預設值,故無人察覺沒有守門.**缺的步驟是我自己的**:技能 `role-coder-for-test` §5.2 早已寫明「修前版與變異退回預設執行檔,真的起外部呼叫」,我跑變異前未讀該參考檔、未查測試檔有無守門.**規則**:跑變異或修前版之前,凡被測物含預設執行檔(`claude`／`codex`／`opencode`／`agy`)或預設端點者,測試檔須自帶守門(PATH 移除真 CLI 並斷言解析不到、`fetch` 替身);逾時之變異先查它實際起了什麼.
+
+## 2026-12-16 da1221c:續作(CLI 守門、變異收尾、回應值限型別)
+
+- **守門要用對照實驗證明,且假 CLI 只寫記號**:移除守門時假 `agy` 被起用 19 次、掛上守門 0 次,原碼 11 passing.沙箱內子行程之 `PATH` 只含假 CLI、node 與系統資料夾,移除守門也碰不到真 CLI.
+- **批次插入程式碼到多個測試檔,不可用「最後一個 `import` 行」定位**:假 CLI 之樣板字串內含 `import` 行,插入點會落在字串裡而語法檢查照過.只認檔頭之連續匯入區,插入後逐檔核對「除插入行外無任何差異」.
+- **`quiet-run --timeout` 之單位是秒**:傳毫秒等於沒有時限.外層工具中止 mutcheck 後,`src` 可能停在變異狀態——先 `mutcheck --restore <輸出夾>` 並讀該行確認,再放鎖.
+- **mutcheck 回報 `lingered` 先找測試夾具**:`fakeServerForApiTest` 之 `slow` 模型以 10 秒計時器回應而 `close()` 不清它,串行執行時行程晚退出約 10 秒(`--parallel` 下無影響;非產品計時器).
+- **盤點結果要落成測試,不留在暫存腳本**:守門之站點清單改由 `test/unit-cliGuard.test.mjs` 每次掃描.

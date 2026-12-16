@@ -161,6 +161,40 @@ describe('readOwnOpt: opt.debug之一般鍵無效提示', function() {
         assert.strict.deepEqual(logs, [])
     })
 
+    it('keys與general之差異(JSDoc〈只列keys者為嚴格鍵、不走debug提示〉): 同一鍵給了無效值, 列於general者提示一則、只列於keys者不提示且不拒絕; 讀取拋錯時前者視為未給、後者回錯誤; 只列於general而不在keys者, 非all模式不讀取、all模式下為opt之自有鍵則照一般鍵讀取(da1221第8項①)', function() {
+        let bad = SECRET //timeoutMs之無效樣本(同GENERAL表第一列)
+        let run = (keys, general, options) => {
+            getOptReader.resetWarned()
+            let logs = []
+            let opt = { debug: true, timeoutMs: bad, funLog: (m, i) => logs.push([m, i]) }
+            let r = readOwnOpt(TAG, opt, keys, general, options)
+            return { r, n: logs.length, hasKey: Object.hasOwn(r.o, 'timeoutMs') }
+        }
+        let a = run(['timeoutMs'], ['timeoutMs']) //一般鍵: 提示一則, 值原樣留在快照
+        let b = run(['timeoutMs'], []) //只列於keys: 嚴格鍵, 不提示、不拒絕(值層由下游判)
+        let c = run([], ['timeoutMs']) //只列於general: 非all模式不讀取
+        let d = run([], ['timeoutMs'], { all: true }) //all模式: 自有鍵照一般鍵讀取並提示
+        let e = run([], [], { all: true }) //all模式且未列於general: 嚴格鍵, 讀得到、不提示
+        assert.strict.deepEqual([a.n, a.hasKey, a.r.err], [1, true, ''])
+        assert.strict.deepEqual([b.n, b.hasKey, b.r.err], [0, true, ''])
+        assert.strict.deepEqual([c.n, c.hasKey, c.r.err], [0, false, ''])
+        assert.strict.deepEqual([d.n, d.hasKey, d.r.err], [1, true, ''])
+        assert.strict.deepEqual([e.n, e.hasKey, e.r.err], [0, true, ''])
+
+        //讀取拋錯: 一般鍵視為未給(err空字串、鍵不在快照), 只列於keys者回錯誤
+        let thrower = () => {
+            let opt = { debug: true, funLog: () => {} } //funLog收走提示, 不污染測試輸出
+            Object.defineProperty(opt, 'timeoutMs', { enumerable: true, get: () => { throw new Error(`leak ${SECRET}`) } })
+            return opt
+        }
+        getOptReader.resetWarned()
+        let g = readOwnOpt(TAG, thrower(), ['timeoutMs'], ['timeoutMs'])
+        let s = readOwnOpt(TAG, thrower(), ['timeoutMs'], [])
+        assert.strict.deepEqual([g.err, g.bad, Object.hasOwn(g.o, 'timeoutMs')], ['', '', false])
+        assert.strict.deepEqual([s.err, s.bad, Object.hasOwn(s.o, 'timeoutMs')], ['invalid opt.timeoutMs: must be readable', 'unreadable', false])
+        assert.ok(!JSON.stringify([g, s]).includes(SECRET), '訊息不得含例外文字')
+    })
+
     it('出口: 未給funLog時走console.warn(一則); 給了funLog時不走console.warn', function() {
         let warns = []
         console.warn = (...a) => warns.push(a.join(' '))

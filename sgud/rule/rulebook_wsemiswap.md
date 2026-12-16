@@ -9,6 +9,7 @@
    - **刻意不套**:`dispatchOpencode` 之 `limitUntil`(`resetsInMs` 由日誌字樣之 `\d{1,6}[dhms]` 組出,上限約 4.3e14 毫秒,不可能越界);`quotaLedger`／`subQuotaGate` 之帳時刻(皆經 `clampUntilMs` 或 `until <= now + 上限` 之檢查).
 3. **盤點**:`Grep "new Date\(|toISOString\(\)" src`——新增站點須判定輸入是否出自供應商／檔案/使用端值;是則經 `isoOfMs` 或有界檢查.
 4. **對應測試**:`test/unit-quotaTimeBounds.test.mjs`(修前紅 7)、`unit-toQuotaWindow`、`unit-toQuotaLabel`.變異:H1～H6(見 `state_da896.md`).
+5. **整體最後防線**(2026-12-16 da1221b;③之落實):`quota/getQuotaAntigravity` 之匯出函數只做 `try { return await runQuery(...) } catch`,catch 回 `errorType: 'parse'` 與固定詞彙(`REASON_UNEXPECTED`);暫存檔名產生(`genTmpFilePath`)在查詢本體內另以 `try` 降級為不帶 `--log-file`.修前兩處可 reject:取亂數失敗之同步拋錯、agy 回應之值為 `toString` 非函數之物件(`String(x)`／樣板字串拋 `TypeError`).測試:`unit-getQuotaAntigravity` 二案.同類之 REST 轉接器(`dispatchApiOpenaiResponses`)見 `rulebook_da1221.md` R-RESTTEXT-1(2026-12-16 da1221c 已改).
 
 ## R-OWNOPT-1 對外入口之 opt 只讀一般物件之自有屬性
 

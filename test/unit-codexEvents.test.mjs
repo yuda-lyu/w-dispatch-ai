@@ -4,6 +4,7 @@ import path from 'path'
 import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -90,6 +91,8 @@ process.stdin.on('end', () => {
 
 
 describe('codex --json 時結果保留命令事件(排程第448項③)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

@@ -1,3 +1,4 @@
+import util from 'util'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
@@ -20,6 +21,7 @@ import { maskApiKeys } from '../redactText.mjs'
 //
 // 【一律以成員呼叫形式觸發記錄器】log.log(msg)、log.warn(msg), 不可寫成`(lg.log || lg.info)(msg)`——
 //   後者取出方法後脫離物件, class-based logger之this會失(內部欄位取不到而拋錯)。
+//   成員查找(2026-12-15 da1221第7項): 沿原型鏈至Object.prototype之前(loggerMember), 成員只讀一次; Object.prototype上被污染之同名成員不是記錄器之成員, 不採用。
 //
 // 【記錄器介面】接受兩種, 逐等級擇一: INFO＝log／info, WARN＝logWarn／warn, ERROR＝logError／error(依列出順序取第一個函數);
 //   WARN／ERROR無專屬方法時退用INFO之方法(寧可等級不準也不讓「providerPick 有無效 id」這類設定錯誤消失)。
@@ -119,6 +121,33 @@ function chkLog(log, who) {
 
 
 /**
+ * 取記錄器之成員(2026-12-15 da1221第7項): 沿原型鏈查找，止於Object.prototype之前——記錄器之方法在自身或其類別之原型上(class-based logger、console)，
+ * 而Object.prototype上之同名成員(被污染時如info、warn、log)不是記錄器之成員，不採用(修前log[n]會讀到，令記錄被轉給污染者之函數)
+ *
+ * 資料屬性取其值，存取器以log為this呼叫getter一次；找不到回undefined；鏈上之描述子或getter拋錯照拋，由呼叫端之try接。
+ * 以Proxy包成之記錄器(只設get陷阱、無自有鍵者)沿鏈查不到，退回log[n]讀取(Proxy之成員由其陷阱決定，無「原型上被污染」之問題)
+ *
+ * @param {Object} log 輸入記錄器(物件或函數)
+ * @param {String} n 輸入成員名
+ * @returns {*} 回傳成員之值，無則undefined
+ */
+function loggerMember(log, n) {
+    let p = log
+    for (let i = 0; i < 1000 && p !== null && p !== undefined; i++) {
+        if (p === Object.prototype) {
+            break
+        }
+        let d = Object.getOwnPropertyDescriptor(p, n)
+        if (d !== undefined) {
+            return Object.hasOwn(d, 'value') ? d.value : (typeof d.get === 'function' ? Reflect.apply(d.get, log, []) : undefined)
+        }
+        p = Object.getPrototypeOf(p)
+    }
+    return util.types.isProxy(log) ? log[n] : undefined
+}
+
+
+/**
  * 以成員呼叫形式寫一行日誌(逐等級擇一成員、WARN與ERROR無專屬方法時退用INFO之方法；整行套Anthropic金鑰樣式遮蔽；記錄器自身之失敗吞掉)
  *
  * @param {Object} log 輸入記錄器
@@ -127,23 +156,23 @@ function chkLog(log, who) {
  * @returns {undefined} 無回傳值
  */
 function emitLine(log, level, msg) {
-    let name = null
+    let fn = null
     for (let n of [...METHODS[level], ...(level === 'info' ? [] : METHODS.info)]) {
         let f = null
         try {
-            f = log[n]
+            f = loggerMember(log, n)
         }
         catch {}
         if (isfun(f)) {
-            name = n
+            fn = f
             break
         }
     }
-    if (name === null) {
+    if (fn === null) {
         return
     }
     let line = maskApiKeys(msg)
-    callHookSync(() => log[name](line)) //成員呼叫, this維持為log
+    callHookSync(() => Reflect.apply(fn, log, [line])) //成員呼叫之等價形式(this維持為log); 成員只讀一次(修前偵測與呼叫各讀一次, 有狀態之getter會看到兩次)
 }
 
 

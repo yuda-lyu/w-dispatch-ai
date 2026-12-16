@@ -19,6 +19,7 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import { revoked, captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_HTTP } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -64,6 +65,8 @@ function badGetter(key = 'X', msg = 'getter boom') {
 
 
 describe('呼叫端注入之函數與物件(外審補格)', function() {
+
+    cliGuard()
 
     let fake = null
     let svr = null

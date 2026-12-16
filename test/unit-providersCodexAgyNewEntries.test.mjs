@@ -10,6 +10,7 @@ import * as subQuotaGate from '../src/subQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { readmeTotals } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -75,6 +76,8 @@ let getEntries = (id) => providers.filter((p) => p.id === id)
 
 
 describe('providers: 新增codex:gpt-6.2-sol與agy:gemini-4-neon-high／gemini-4-carbon-high(da762b)', function() {
+
+    cliGuard()
 
     let fake = null
     before(function() {

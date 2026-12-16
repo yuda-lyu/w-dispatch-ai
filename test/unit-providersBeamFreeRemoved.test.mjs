@@ -6,6 +6,7 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -62,6 +63,8 @@ let GO_IDS = [
 
 
 describe('beam-free之兩條目(oc:opencode/beam-free、ocgo:opencode-go/beam-free)因上游下架移除(2026-12-02 dai807)', function() {
+
+    cliGuard()
 
     describe('已移除(R1)', function() {
 

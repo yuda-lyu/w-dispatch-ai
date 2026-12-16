@@ -6,6 +6,7 @@ import { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure } from '../sr
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -55,6 +56,8 @@ let mkReader = (resp) => {
 
 
 describe('額度帳記帳號識別並於帳號改變時作廢(Gitea #116)', function() {
+
+    cliGuard()
 
     describe('R1 入帳記account', function() {
 
@@ -453,6 +456,8 @@ describe('額度帳記帳號識別並於帳號改變時作廢(Gitea #116)', func
 
 describe('遞補層整合: 帳號改變作廢事件(假CLI＋注入讀者)', function() {
 
+    cliGuard()
+
     let fake = null
     before(function() {
         fake = createFakeCli('fake-acct116')
@@ -539,6 +544,8 @@ describe('遞補層整合: 帳號改變作廢事件(假CLI＋注入讀者)', fun
 
 
 describe('createAiEventLogger: 額度帳作廢行(Gitea #116)', function() {
+
+    cliGuard()
 
     let mkLog = () => {
         let lines = []

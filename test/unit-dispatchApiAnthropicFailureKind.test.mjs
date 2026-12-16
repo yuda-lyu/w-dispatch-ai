@@ -3,6 +3,7 @@ import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -19,6 +20,8 @@ let KEY = 'sk-ant-api03-TESTKEY-AAAA1111BBBB2222cccc3333'
 
 
 describe('dispatchApiAnthropic failureKind', function() {
+
+    cliGuard()
 
     let srv = null
 

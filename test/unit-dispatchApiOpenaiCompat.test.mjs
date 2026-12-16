@@ -7,11 +7,14 @@ import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('dispatchApiOpenaiCompat', function() {
+
+    cliGuard()
 
     let svr = null
 

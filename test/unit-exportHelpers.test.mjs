@@ -5,6 +5,7 @@ import * as gate from '../src/goQuotaGate.mjs'
 import * as sub from '../src/subQuotaGate.mjs'
 import splitKeysRaw from '../src/splitKeys.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -47,6 +48,8 @@ let revokedObj = () => {
 
 
 describe('主入口匯出之純函數(Gitea #320)', function() {
+
+    cliGuard()
 
     it('主入口之orderGoKeys、agyGroupsOf、splitKeys即遞補層所用之同一函數', function() {
         assert.strict.deepEqual([typeof wi.orderGoKeys, typeof wi.agyGroupsOf, typeof wi.splitKeys], ['function', 'function', 'function'])

@@ -22,7 +22,8 @@ netGuard()
 //      Object.prototype上之同名鍵(validate、env、cwd、input、timeoutMs、onTrace、tag、log、reason、now……)被污染時, 呼叫結果與未污染時相同。
 //   P2 鑑別力(前提): 同樣之鍵若為「自有」鍵則結果不同——污染案才證明了「被讀到」會改變行為。
 //   P3 getter型之自有鍵只被讀一次(每鍵一次快照)。
-//   P4 wsemi execCli(1.9.114起)以getOptReader只讀opt之自有屬性: 未給之鍵不讀到被污染之Object.prototype(行為案), 且EXEC_CLI_READ_KEYS皆仍為execCli讀取之鍵(原始碼核對; wsemi改回逐鍵get讀取或移除鍵時紅燈)。
+//   P4 wsemi execCli(1.9.114起)以getOptReader只讀opt之自有屬性: 未給之鍵不讀到被污染之Object.prototype(行為案), 並以原始碼核對其讀法(wsemi改回逐鍵get讀取時紅燈)。
+//      各呼叫處(原經ownObj.execCliOpt, da1221第1項起經mergeOwn)之逐處污染案見unit-execCliOptRetired.test.mjs。
 //   P5 污染於finally還原並回驗(afterEach再補一道), 污染期間只呼叫單一入口。
 //
 // 安全: 不呼叫外部AI服務、不連網——CLI一律假執行檔(echo args、stdin、env、cwd), 守門內含netGuard; PATH換為移除真CLI者。
@@ -380,33 +381,21 @@ process.stdin.on('end', () => {
     })
 
     //---------- P4: wsemi execCli讀鍵之盤點 ----------
-    describe('wsemi execCli逐鍵讀取之鍵與本層宣告之清單一致(P4)', function() {
+    describe('wsemi execCli只讀opt之自有屬性(P4; da1221第1項起不再有本層之宣告清單)', function() {
 
-        //ownObj以動態匯入取得(修前樹無此模組時, 失敗只落在本組各案而非整檔載入失敗)
-        let ownObj = null
-        before(async function() {
-            ownObj = await import('../src/ownObj.mjs')
-        })
-
-        it('execCli以getOptReader只讀opt之自有屬性, 其業務鍵清單涵蓋EXEC_CLI_READ_KEYS(wsemi改回逐鍵get讀取或移除鍵時此案紅燈)', function() {
+        it('execCli以getOptReader只讀opt之自有屬性, 其業務鍵清單含本套件交付之各鍵(wsemi改回逐鍵get讀取或移除鍵時此案紅燈)', function() {
             let fp = path.join(path.dirname(require.resolve('wsemi/package.json')), 'src', 'execCli.mjs')
             let src = fs.readFileSync(fp, 'utf8')
             let m0 = src.match(/getOptReader\('wsemi execCli', opt, \{ keys: \[([^\]]+)\] \}\)/) //2026-12-15 lh1252: wsemi 1.9.114起之讀法(原為get(onceOpt, 鍵))
             let got = new Set(m0 === null ? [] : [...m0[1].matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]))
             assert.ok(got.size >= 9, `掃描範圍壞了(只掃到${got.size}個鍵): ${[...got].join(',')}`) //已知正例: cwd、input、env、validate、onStdout、onStderr、timeoutMs、maxBuffer、exitGraceMs、stopRetryIf、beforeRetry
             assert.ok(!/\bget\(\w*[oO]pt\b/.test(src), 'execCli不得再以get逐鍵讀opt(會沿原型鏈)')
-            for (let k of ['cwd', 'input', 'env', 'validate', 'onStdout', 'onStderr', 'timeoutMs', 'maxBuffer', 'exitGraceMs', 'stopRetryIf', 'beforeRetry']) {
+            for (let k of ['cwd', 'input', 'env', 'validate', 'onStdout', 'onStderr', 'timeoutMs', 'maxBuffer', 'exitGraceMs', 'stopRetryIf', 'beforeRetry', 'onTrace']) {
                 assert.ok(got.has(k), `掃描漏掉已知鍵${k}`)
-            }
-            for (let k of ownObj.EXEC_CLI_READ_KEYS) {
-                assert.ok(got.has(k), `EXEC_CLI_READ_KEYS之${k}已非execCli讀取之鍵`)
-            }
-            for (let k of ['cwd', 'input', 'env', 'validate', 'onStdout', 'onStderr', 'maxBuffer', 'exitGraceMs', 'stopRetryIf', 'beforeRetry', 'onTrace']) {
-                assert.ok(ownObj.EXEC_CLI_READ_KEYS.includes(k), `清單缺${k}`)
             }
         })
 
-        it('execCli未給之鍵不讀到被污染之Object.prototype(不經execCliOpt之一般物件亦然); 前提: 同樣之鍵為自有鍵時結果為失敗', async function() {
+        it('execCli未給之鍵不讀到被污染之Object.prototype(一般物件亦然, 不需任何宣告); 前提: 同樣之鍵為自有鍵時結果為失敗', async function() {
             let args = ['-e', 'process.stdout.write(`a`); setTimeout(() => process.stdout.write(`b`), 60)']
             let bad = { validate: () => false, maxBuffer: 1, failOnTruncated: true }
             let own = await execCli(process.execPath, args, { timeoutMs: 30000, ...bad })
@@ -415,18 +404,6 @@ process.stdin.on('end', () => {
             assert.strict.deepEqual([own2.ok, own2.error], [false, 'OUTPUT_VALIDATION_FAILED'])
             let r = await withPolluted(bad, () => execCli(process.execPath, args, { timeoutMs: 30000 }))
             assert.strict.deepEqual([r.ok, r.stdout], [true, 'ab'])
-        })
-
-        it('execCliOpt: 無原型、未給(含undefined)之讀取鍵為自有null、呼叫端給了者原樣、undefined不蓋前者', function() {
-            let o = ownObj.execCliOpt({ timeoutMs: 1000, cwd: '/x' }, { cwd: undefined, env: { A: '1' } })
-            assert.strict.equal(Object.getPrototypeOf(o), null)
-            assert.strict.equal(o.cwd, '/x')
-            assert.strict.deepEqual({ ...o.env }, { A: '1' })
-            for (let k of ownObj.EXEC_CLI_READ_KEYS) {
-                assert.ok(Object.prototype.hasOwnProperty.call(o, k), `${k}非自有鍵`)
-            }
-            assert.strict.equal(o.validate, null)
-            assert.strict.equal(o.input, null)
         })
 
     })

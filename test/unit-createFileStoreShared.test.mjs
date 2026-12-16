@@ -6,6 +6,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFileStore from '../src/wkf/createFileStore.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -18,6 +19,8 @@ let MIN = 60000
 
 
 describe('createFileStore 同一行程同一檔案共用狀態物件(da402 DA-10)', function() {
+
+    cliGuard()
 
     let srv = null
     let fdTmp = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'di402-filestore')

@@ -17,6 +17,7 @@ import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -316,6 +317,7 @@ describe('env、exes給了而非物件 → 拒絕(排程第553項裁示②)', fu
 
 
 describe('resolveProviders／resolveCatalogue／createAiCaller: env、exes給了而非物件 → 同步throw(排程第553項裁示②)', function() {
+    cliGuard()
 
     let providers = () => [{ id: 'a', kind: 'claude' }, { id: 'b', kind: 'claude', envVar: 'ENV_EXES_REJECT_KEYS' }]
 

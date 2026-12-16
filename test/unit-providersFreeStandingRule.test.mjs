@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -170,6 +171,8 @@ let byWrongOnly = (a, b) => STAB[a].wrong - STAB[b].wrong
 
 
 describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由使用端自行決定(2026-12-13 dai1139b)', function() {
+
+    cliGuard()
 
     describe('A 順序與位置(③)', function() {
 
@@ -470,7 +473,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
         it('F3 experience.md與feedback.md: 經驗節記排序依據可執行、伺服器以輸入加completion上限驗脈絡、雜湊表釘零改動; 回饋記dispatch-opencode之同步清單(含各行號)並撤回dataPolicy提案', function() {
             let ex = read('sgud/exp/experience.md')
-            let fb = read('sgud/feedback/feedback.md')
+            let fb = read('sgud/feedback/feedback.md') + read('sgud/feedback/feedback_20261215.md') //回饋檔過長整理(2026-12-15 da1221)已把有處置列者逐字抽出至feedback_20261215.md, 故回饋之紀錄含該檔
             let r = [
                 ex.includes('## 2026-12-13 dai1139b:使用者常設規則'),
                 ex.includes('同批新條目之排序依據寫成可執行之資料') && ex.includes('伺服器以「輸入 token ＋ completion 上限」驗脈絡') && ex.includes('「原 N 條零改動」以逐條 canonical JSON 雜湊表釘住'),

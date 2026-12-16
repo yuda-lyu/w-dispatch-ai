@@ -2,6 +2,7 @@ import assert from 'assert'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -42,6 +43,8 @@ let oneBucket = (rf, window = 'weekly') => ({ groups: [{ name: 'G', buckets: [{ 
 
 
 describe('getQuotaAntigravity(群組與桶結構隨agy型錄變動)', function() {
+
+    cliGuard()
 
     let fakes = []
     let n = 0

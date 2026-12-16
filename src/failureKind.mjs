@@ -6,6 +6,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import { errField, errMsg } from './callUserFn.mjs'
+import { isTimeoutFail } from './failReason.mjs'
 
 
 // failureKind.mjs — Anthropic失敗結果之細分類(failureKind)單一來源
@@ -355,7 +356,7 @@ function classifyCliFailure(r, opt = {}) {
     }
 
     //逾時: 網路類(同REST之逾時)
-    if (errorType === 'timeout' || error.indexOf('TIMEOUT') === 0) {
+    if (errorType === 'timeout' || isTimeoutFail(r)) { //isTimeoutFail: execCli之失敗結果依failReason, 無者依error以TIMEOUT開頭(failReason.mjs)
         return { kind: 'network', detail: error, source: 'timeout' }
     }
 

@@ -8,7 +8,7 @@ import strTruncate from 'wsemi/src/strTruncate.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import splitKeys from './splitKeys.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { errField, errMsg, probeReadable } from './callUserFn.mjs'
+import { errField, errMsg, probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
 import { readStrOpt } from './readSafeOpt.mjs'
 import { redactApiKeyText } from './redactText.mjs'
 import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
@@ -287,8 +287,8 @@ async function probeAnthropicKeys(keys, opt = {}) {
         rbase = readStrOpt(get(opt, 'baseURL', null), 'baseURL')
         rmodel = get(opt, 'model', null)
     }
-    catch (err) {
-        return paramsFail(`opt is not readable: ${errMsg(err)}`)
+    catch {
+        return paramsFail(`opt is not readable: ${REASON_UNREADABLE}`) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
     if (rbase.err !== '') {
         return paramsFail(rbase.err)
@@ -308,8 +308,8 @@ async function probeAnthropicKeys(keys, opt = {}) {
             }
             list = Array.from({ length: n }, (_, i) => keys[i]) //物化(只讀一次; 元素或length之讀取拋錯以params回報, 不reject)
         }
-        catch (err) {
-            return paramsFail(`keys is not readable: ${errMsg(err)}`)
+        catch {
+            return paramsFail(`keys is not readable: ${REASON_UNREADABLE}`) //同上: 元素之getter拋出之訊息可能夾帶金鑰
         }
     }
     let model = rmodel

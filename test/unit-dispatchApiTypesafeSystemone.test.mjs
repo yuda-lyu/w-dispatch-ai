@@ -6,6 +6,7 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import NO_SIDE_EFFECT from '../src/wkf/noSideEffectPrefix.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -18,6 +19,8 @@ let Q = {
 
 
 describe('dispatchApiTypesafeSystemone', function() {
+
+    cliGuard()
 
     let svr = null
 

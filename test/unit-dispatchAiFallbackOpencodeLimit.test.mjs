@@ -5,6 +5,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -34,6 +35,8 @@ function memStore() {
 
 
 describe('dispatchAiFallback 遇opencode免費池用盡／免費層429', function() {
+
+    cliGuard()
 
     let fake = null
 

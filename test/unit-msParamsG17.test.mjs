@@ -6,6 +6,7 @@ import { resolveQuotaGate } from '../src/goQuotaGate.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -19,6 +20,8 @@ netGuard()
 
 
 describe('冷卻設定(cooldownMs／cooldownMaxMs)之判定', function() {
+
+    cliGuard()
 
     it('coolCfgOf: Infinity、\'Infinity\'、\'0x10\'、小數、0、負數之cooldownMs視為未給(0=未啟用); cooldownMaxMs無效者取預設24小時; 有效者原值(數字字串轉數字)', function() {
         let bad = [Infinity, 'Infinity', '0x10', 1.5, 0, -1, null, undefined, {}]
@@ -46,6 +49,8 @@ describe('冷卻設定(cooldownMs／cooldownMaxMs)之判定', function() {
 
 describe('期限提示與封頂之逾時', function() {
 
+    cliGuard()
+
     it('readAttemptHints: minAttemptMs／entryTimeoutMs以可計算之正整數判定(Infinity、\'0x10\'、小數 → 預設20000／null)', function() {
         let h = (m, e) => readAttemptHints({ attemptHints: { deadlineAt: Date.now() + 100000, minAttemptMs: m, entryTimeoutMs: e } })
         let r = [h(Infinity, Infinity), h('0x10', '0x10'), h(1.5, 1.5), h(3000, 4000), h('3000', '4000')].map((x) => [x.minAttemptMs, x.entryTimeoutMs])
@@ -66,6 +71,8 @@ describe('期限提示與封頂之逾時', function() {
 
 
 describe('額度閘「讀者逾時」與讀者同判定(整數, 1～2147483647), 快取間隔仍允許小數', function() {
+
+    cliGuard()
 
     it('resolveSubQuotaGate: timeoutMs／antigravityTimeoutMs為小數、超過上限、Infinity、\'0x10\'者取預設(claude／codex 15000、antigravity 60000), 整數與其數字字串原值; cacheMs允許小數', function() {
         let r = (raw, kind) => resolveSubQuotaGate(raw, { kind }, 0, 'e', true)
@@ -88,6 +95,8 @@ describe('額度閘「讀者逾時」與讀者同判定(整數, 1～2147483647),
 
 
 describe('遞補層之minAttemptMs與逾時逐層回退', function() {
+
+    cliGuard()
 
     let fake = null
     before(function() {

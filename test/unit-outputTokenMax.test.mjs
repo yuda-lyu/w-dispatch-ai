@@ -93,6 +93,15 @@ describe('outputTokenMax', function() {
         assert.strict.deepEqual(r, rr)
     })
 
+    it('S3: opt.env有該鍵而值為undefined(execCli併入時代表自子進程環境移除)時以它為準, 不退看process.env之有效值 → 以預設覆蓋(mutcheck補案: 去掉keepUndefined之變異存活)', function() {
+        let t = applyOutputTokenMax({ [KEY]: undefined }, undefined, { [KEY]: '48000' })
+        let r = [t.value, t.source, t.env[KEY]]
+        assert.strict.deepEqual(r, [DEFAULT_OUTPUT_TOKEN_MAX, 'default', String(DEFAULT_OUTPUT_TOKEN_MAX)])
+        //對照: 鍵不在opt.env時才看process.env之值
+        let u = applyOutputTokenMax({}, undefined, { [KEY]: '48000' })
+        assert.strict.deepEqual([u.value, u.source], [48000, 'env'])
+    })
+
     it('S4: 呼叫端環境內之無效值(CLI本就忽略) → 以預設覆蓋, 不回顯', function() {
         let r = []
         for (let bad of ['abc', '0', '-5', '', ' ', '64000.5', 'Infinity', '0x10', '1,000', '1e400']) {

@@ -13,6 +13,7 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_NO_TIMEOUT, T_CHILD, mapForms, brief } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -25,6 +26,8 @@ let capOf = (f) => (f.kind === 'timeout' ? T_CHILD : T_NO_TIMEOUT)
 
 
 describe('工作流層與遞補層之注入函數(回傳形態)', function() {
+
+    cliGuard()
 
     let fake = null
     let svr = null

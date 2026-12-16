@@ -1,20 +1,32 @@
 import assert from 'assert'
-import snapOwn, { snapChain, mergeOwn, omitOwn, ownGet, ownRead, execCliOpt, EXEC_CLI_READ_KEYS } from '../src/ownObj.mjs'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { spawnSync } from 'child_process'
+import snapOwn, * as ownObjNs from '../src/ownObj.mjs'
+import { snapChain, mergeOwn, omitOwn, ownGet, ownRead } from '../src/ownObj.mjs'
+import resolveProviders from '../src/resolveProviders.mjs'
+import fetchQuotaJson from '../src/quota/fetchQuotaJson.mjs'
+import runExecCli from '../src/runExecCli.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
 
 
-// unit-ownObj.test.mjs — src/ownObj.mjs 七個函數與常數之直接單元測試(排程第1158、1159項; 帳本R-OWNOPT-1)
+// unit-ownObj.test.mjs — src/ownObj.mjs 六個函數之直接單元測試(排程第1158、1159項; 帳本R-OWNOPT-1)
 //
-// 對應規格(ownObj.mjs 檔頭〈七個函數與常數〉):
+// 對應規格(ownObj.mjs 檔頭〈六個函數〉):
 //   O1 snapOwn: 自有可列舉字串鍵之快照, 無原型, 每鍵只讀一次, 值原樣(含undefined); null、undefined、原始值回空快照
 //   O2 mergeOwn: 由左而右合併自有可列舉字串鍵, 無原型; 值為undefined者視為未給、不蓋掉前者; 非物件之來源略過
 //   O3 omitOwn: 自有可列舉字串鍵剔除指定鍵, 無原型; 不複製繼承之可列舉鍵(lodash omit會複製)
 //   O4 ownGet: 單鍵自有讀取, undefined、null視為未給回dflt; 存取器以v為this呼叫一次
 //   O5 ownRead: 單鍵自有讀取、原值交回(null原樣); 無此自有屬性回dflt
 //   O6 snapChain: 沿原型鏈至Object.prototype之前之可列舉鍵快照, 同名以最近者為準, 每鍵一次, 存取器之this為v
-//   O7 execCliOpt: 同mergeOwn, 並把EXEC_CLI_READ_KEYS中未給者宣告為自有null
+//   O9 (2026-12-16 da1221b) snapChain走訪上限(1000個物件, 逾者拋錯); runExecCli遇原型陷阱異常之Proxy回params而非懸置或reject
+//   O8 (2026-12-15 da1221第6項) ownGet、ownRead不取不可列舉之自有鍵, 與snapOwn等其餘函數一致(修前會讀到; 與Node之spawn之env只傳可列舉鍵亦不一致)
+//   O7 匯出面(2026-12-15 da1221第1項): 原execCliOpt與EXEC_CLI_READ_KEYS(為wsemi 1.9.113以前之execCli會沿原型鏈逐鍵讀取而設)已刪除; 匯出僅此六個函數(加預設匯出snapOwn),
+//      src內無對該二名之引用(交wsemi execCli之設定物件一律以mergeOwn組成)
 // 全部以「繼承之可列舉鍵」(Object.create之自訂原型、同步暫時加在Object.prototype上之可列舉鍵)為敵意輸入; 另一般測試用之污染工具(pollutedProtoForTest)之污染鍵不可列舉,
 // 故for-in類之回歸(改以for...in遍歷)需此檔之可列舉案才抓得到。
 
@@ -268,6 +280,169 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
         })
     })
 
+    describe('不可列舉之自有鍵視為未給(O8, 2026-12-15 da1221第6項)', function() {
+
+        //規格(ownObj.mjs檔頭〈不處理〉): Symbol鍵與不可列舉鍵不取, 六個函數一致; 修前ownGet(getOwnPropertyDescriptor)、ownRead(hasOwnProperty)會讀到不可列舉之自有鍵,
+        //與snapOwn、mergeOwn、omitOwn(只取可列舉鍵)、readOwnOpt不一致; 另Node之spawn之env亦只傳可列舉鍵(Node v24.22.1實測: 不可列舉之env鍵子行程看不到),
+        //站點若讀到不可列舉之env鍵, 其「讀到」之值與子行程「實際得到」之值即不同。(同版實測Headers初始化會收不可列舉鍵, 故fetch標頭之案不以fetch之行為為據, 只驗本函數之判定)
+
+        //hide, 建立只含不可列舉自有鍵之物件
+        let hide = (props) => {
+            let o = {}
+            for (let [k, d] of Object.entries(props)) {
+                Object.defineProperty(o, k, { configurable: true, enumerable: false, ...d })
+            }
+            return o
+        }
+
+        it('不可列舉之自有資料屬性: ownGet、ownRead皆回dflt(含值為null、undefined者, ownRead不原樣交回); 同一鍵為可列舉者照取', function() {
+            let o = hide({ a: { value: 'A' }, n: { value: null }, u: { value: undefined } })
+            assert.strict.deepEqual([ownGet(o, 'a', 'D'), ownGet(o, 'n', 'D'), ownGet(o, 'u', 'D')], ['D', 'D', 'D'])
+            assert.strict.deepEqual([ownRead(o, 'a', 'D'), ownRead(o, 'n', 'D'), ownRead(o, 'u', 'D')], ['D', 'D', 'D'])
+            let v = {}
+            Object.defineProperty(v, 'a', { value: 'A', enumerable: true })
+            Object.defineProperty(v, 'n', { value: null, enumerable: true })
+            assert.strict.deepEqual([ownGet(v, 'a', 'D'), ownRead(v, 'a', 'D'), ownRead(v, 'n', 'D')], ['A', 'A', null])
+        })
+
+        it('不可列舉之自有存取器: getter一次都不呼叫(不執行不取用之鍵之程式碼); 可列舉者呼叫一次', function() {
+            let n = 0
+            let o = hide({ g: { get() { n++; return 'G' } } })
+            assert.strict.deepEqual([ownGet(o, 'g', 'D'), ownRead(o, 'g', 'D'), n], ['D', 'D', 0])
+            let v = {}
+            Object.defineProperty(v, 'g', { get() { n++; return 'G' }, enumerable: true })
+            assert.strict.deepEqual([ownGet(v, 'g', 'D'), ownRead(v, 'g', 'D'), n], ['G', 'G', 2])
+        })
+
+        it('與snapOwn一致: 各種屬性形狀下, ownGet與ownRead取得與否＝該鍵是否在snapOwn之結果內(前提: 表內取得與不取得之形狀皆有)', function() {
+            let shapes = {
+                '可列舉資料': (o) => Object.defineProperty(o, 'k', { value: 'V', enumerable: true }),
+                '不可列舉資料': (o) => Object.defineProperty(o, 'k', { value: 'V', enumerable: false }),
+                '可列舉getter': (o) => Object.defineProperty(o, 'k', { get: () => 'V', enumerable: true }),
+                '不可列舉getter': (o) => Object.defineProperty(o, 'k', { get: () => 'V', enumerable: false }),
+                '唯讀可列舉': (o) => Object.defineProperty(o, 'k', { value: 'V', writable: false, enumerable: true }),
+                '不可設定不可列舉': (o) => Object.defineProperty(o, 'k', { value: 'V', configurable: false, enumerable: false }),
+                '繼承之可列舉': (o) => Object.setPrototypeOf(o, { k: 'V' }),
+            }
+            let present = []
+            let absent = []
+            for (let [name, mk] of Object.entries(shapes)) {
+                let o = {}
+                mk(o)
+                let inSnap = Object.hasOwn(snapOwn(o), 'k')
+                let want = inSnap ? 'V' : 'D'
+                assert.strict.deepEqual([name, ownGet(o, 'k', 'D')], [name, want])
+                assert.strict.deepEqual([name, ownRead(o, 'k', 'D')], [name, want])
+                ;(inSnap ? present : absent).push(name)
+            }
+            assert.ok(present.length >= 3 && absent.length >= 3, `前提: 取得與不取得之形狀須皆有(取得${present.length}、不取得${absent.length})`)
+        })
+
+        it('內建之不可列舉自有屬性不取(陣列length、函式name、Error之message); 可列舉者(陣列索引、Error掛上之code)照取', function() {
+            assert.strict.deepEqual([ownRead([1, 2], 'length', 'D'), ownRead([5], '0', 'D')], ['D', 5])
+            assert.strict.deepEqual([ownGet([1, 2], 'length', 'D'), ownGet([5], '0', 'D')], ['D', 5])
+            assert.strict.deepEqual([ownGet(function f() {}, 'name', 'D'), ownRead(function f() {}, 'name', 'D')], ['D', 'D'])
+            let e = Object.assign(new Error('m'), { code: 'E1' })
+            assert.strict.deepEqual([ownGet(e, 'message', 'D'), ownRead(e, 'message', 'D'), ownGet(e, 'code', 'D'), ownRead(e, 'code', 'D')], ['D', 'D', 'E1', 'E1'])
+        })
+
+        it('ownRead: 取值與ownGet同為描述子之value(單一次讀取)——只觸發getOwnPropertyDescriptor一次、不觸發get陷阱; get陷阱回別值或拋錯者不影響(修前判可列舉與取值各讀一次, 兩次可不一致)', function() {
+            //規格(ownObj.mjs ownRead之JSDoc; 2026-12-16 da1221b): 同一次描述子之enumerable與value為準, 檢查之值即交回之值
+            let mk = (onGet) => {
+                let n = { gopd: 0, get: 0 }
+                let p = new Proxy({ a: 'desc' }, {
+                    getOwnPropertyDescriptor(t, k) {
+                        n.gopd++
+                        return Reflect.getOwnPropertyDescriptor(t, k)
+                    },
+                    get(t, k, rc) {
+                        n.get++
+                        return onGet === null ? Reflect.get(t, k, rc) : onGet()
+                    },
+                })
+                return { p, n }
+            }
+            let diff = mk(() => 'trap')
+            assert.strict.deepEqual([ownRead(diff.p, 'a', 'D'), diff.n.gopd, diff.n.get], ['desc', 1, 0])
+            let diffG = mk(() => 'trap')
+            assert.strict.deepEqual([ownGet(diffG.p, 'a', 'D'), diffG.n.gopd, diffG.n.get], ['desc', 1, 0])
+            let boom = mk(() => {
+                throw new Error('get-trap boom')
+            })
+            assert.strict.deepEqual([ownRead(boom.p, 'a', 'D'), boom.n.gopd, boom.n.get], ['desc', 1, 0])
+        })
+
+        it('ownRead: 無getter之存取器(只有setter)原值交回undefined(非dflt); 存取器以v(Proxy)為this呼叫getter一次; null值原樣交回', function() {
+            let setOnly = {}
+            Object.defineProperty(setOnly, 'a', { set() {}, enumerable: true })
+            assert.strict.equal(ownRead(setOnly, 'a', 'D'), undefined)
+            let seen = []
+            let target = {}
+            Object.defineProperty(target, 'g', {
+                get() {
+                    seen.push(this)
+                    return 'G'
+                },
+                enumerable: true,
+            })
+            let p = new Proxy(target, {})
+            assert.strict.deepEqual([ownRead(p, 'g', 'D'), seen.length, seen[0] === p], ['G', 1, true])
+            let nul = new Proxy({ n: null }, { get: () => 'trap' })
+            assert.strict.equal(ownRead(nul, 'n', 'D'), null)
+        })
+
+        it('Proxy: 以getOwnPropertyDescriptor陷阱回報之enumerable為準, 每次單鍵讀取只觸發該陷阱一次', function() {
+            let mk = (enumerable) => {
+                let n = { gopd: 0 }
+                let p = new Proxy({ a: 1 }, {
+                    getOwnPropertyDescriptor(t, k) {
+                        n.gopd++
+                        let d = Reflect.getOwnPropertyDescriptor(t, k)
+                        return d === undefined ? d : { ...d, enumerable }
+                    },
+                })
+                return { p, n }
+            }
+            let hid = mk(false)
+            assert.strict.deepEqual([ownGet(hid.p, 'a', 'D'), hid.n.gopd], ['D', 1])
+            let hid2 = mk(false)
+            assert.strict.deepEqual([ownRead(hid2.p, 'a', 'D'), hid2.n.gopd], ['D', 1])
+            let vis = mk(true)
+            assert.strict.deepEqual([ownGet(vis.p, 'a', 'D'), vis.n.gopd], [1, 1])
+            let vis2 = mk(true)
+            assert.strict.deepEqual([ownRead(vis2.p, 'a', 'D'), vis2.n.gopd], [1, 1])
+        })
+
+        it('站點(resolveProviders之env變數): env以不可列舉鍵給之金鑰變數視為未設(缺環境變數而停用條目), 與Node之spawn不傳不可列舉之env鍵一致; 可列舉者照展開', function() {
+            let defs = [{ id: 'api:m1', kind: 'api-openai-compat', baseURL: 'https://x/v1', model: 'm1', envVar: 'T_K1' }]
+            let hiddenEnv = hide({ T_K1: { value: 'sk-a, sk-b' } })
+            let r1 = resolveProviders(defs, { env: hiddenEnv })
+            assert.strict.deepEqual([r1.providers.length, r1.skipped], [0, [{ id: 'api:m1', envVar: 'T_K1' }]])
+            let r2 = resolveProviders(defs, { env: { T_K1: 'sk-a, sk-b' } })
+            assert.strict.deepEqual(r2.providers.map((p) => p.keys), [['sk-a', 'sk-b']])
+        })
+
+        it('站點(fetchQuotaJson之Content-Type): 不可列舉之Content-Type標頭視為未給, 物件body仍補預設application/json(可列舉者照用呼叫端之值)', async function() {
+            let seen = []
+            let saved = globalThis.fetch
+            globalThis.fetch = async (url, init) => {
+                seen.push(new Headers(init.headers).get('content-type'))
+                return new Response('{}', { status: 200 })
+            }
+            try {
+                let headers = { Authorization: 'Bearer x' }
+                Object.defineProperty(headers, 'Content-Type', { value: 'text/plain', enumerable: false })
+                await fetchQuotaJson('http://quota.invalid/usage', { method: 'POST', headers, body: { a: 1 } })
+                await fetchQuotaJson('http://quota.invalid/usage', { method: 'POST', headers: { Authorization: 'Bearer x', 'Content-Type': 'text/plain' }, body: { a: 1 } })
+            }
+            finally {
+                globalThis.fetch = saved
+            }
+            assert.strict.deepEqual(seen, ['application/json', 'text/plain'])
+        })
+
+    })
+
     describe('snapChain(O6)', function() {
 
         it('沿原型鏈展平、同名以最近者為準; 無原型; 值原樣', function() {
@@ -320,25 +495,98 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
         })
     })
 
-    describe('execCliOpt(O7)', function() {
+    describe('snapChain之走訪上限與runExecCli之敵意opt(O9; 2026-12-16 da1221b)', function() {
 
-        it('無原型; 同mergeOwn之合併(undefined不蓋); EXEC_CLI_READ_KEYS中未給者為自有null、給了者原樣', function() {
-            let o = execCliOpt({ timeoutMs: 1000, env: { A: '1' }, cwd: undefined }, { input: 'in', validate: undefined })
-            assert.ok(isNullProto(o))
-            assert.strict.equal(o.timeoutMs, 1000)
-            assert.strict.deepEqual({ ...o.env }, { A: '1' })
-            assert.strict.equal(o.input, 'in')
-            for (let k of EXEC_CLI_READ_KEYS) {
-                assert.ok(Object.hasOwn(o, k), `${k}須為自有鍵`)
-                if (!['env', 'input'].includes(k)) {
-                    assert.strict.equal(o[k], null, `${k}未給須為null`)
-                }
+        //規格(ownObj.mjs snapChain之JSDoc): 原型鏈之走訪上限1000個物件(同wsemi chkReadable之PROTO_MAX), 逾者(含Proxy之getPrototypeOf陷阱回循環或每次回新物件)拋錯, 不無限走訪
+        let chainOf = (depth) => {
+            let o = Object.create(null) //最內層
+            o.leaf = 'L'
+            for (let i = 0; i < depth; i++) {
+                o = Object.create(o)
             }
-            assert.ok(!Object.hasOwn(o, 'maxRetries'), '清單外之鍵不宣告')
+            return o
+        }
+
+        it('深度上限1000個物件: 999層(連最內層共1000個)照取; 1000層(1001個)拋固定訊息', function() {
+            assert.strict.deepEqual({ ...snapChain(chainOf(999)) }, { leaf: 'L' })
+            assert.throws(() => snapChain(chainOf(1000)), /^Error: prototype chain is too deep or cyclic$/)
         })
 
-        it('清單為wsemi execCli逐鍵讀取之11鍵(增減須同步unit-ownOptPollution之盤點案)', function() {
-            assert.strict.deepEqual([...EXEC_CLI_READ_KEYS].sort(), ['beforeRetry', 'cwd', 'env', 'exitGraceMs', 'input', 'maxBuffer', 'onStderr', 'onStdout', 'onTrace', 'stopRetryIf', 'validate'])
+        //以子行程跑: 修正前為同步無窮迴圈, mocha之逾時攔不住, 由spawnSync之timeout終止子行程而轉紅
+        let probe = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tools', 'probeSnapChainForTest.mjs')
+        let run = (shape, target) => {
+            let r = spawnSync(process.execPath, [probe, shape, target], { encoding: 'utf8', timeout: T_CHILD, windowsHide: true })
+            assert.strict.deepEqual([r.signal, r.status], [null, 0], `探針未正常結束(${shape}/${target}): signal=${r.signal} status=${r.status} stderr=${String(r.stderr).slice(0, 300)}`)
+            return JSON.parse(r.stdout)
+        }
+
+        for (let shape of ['self', 'pair', 'fresh']) {
+            it(`${shape}形狀之Proxy原型鏈: snapChain於上限後拋錯、runExecCli回params固定訊息(不懸置、不起子行程)`, function() {
+                this.timeout(T_CHILD * 3)
+                assert.strict.deepEqual(run(shape, 'snapChain'), { threw: true, message: 'prototype chain is too deep or cyclic' })
+                assert.strict.deepEqual(run(shape, 'runExecCli'), { ok: false, errorType: 'params', error: 'opt is not readable: a property is unreadable' })
+            })
+        }
+
+        it('runExecCli: opt未給(null)照常執行; 陣列、字串、數值、布林 → 回params且不起子行程(原型鏈展平只作用於物件; da1221c變異補案)', async function() {
+            //規格(readOwnOpt全鍵模式: undefined、null為未給, 非一般物件即回錯誤): 取原型之分支不得把非物件展平成可收之快照
+            let ok = await runExecCli(process.execPath, ['-e', 'process.stdout.write("ran")'], null)
+            assert.strict.deepEqual([ok.ok, ok.stdout], [true, 'ran'])
+            for (let opt of [[], ['a'], 'abc', 5, true]) {
+                let r = await runExecCli('no-such-exe-da1221c', [], opt)
+                assert.strict.deepEqual([opt, r.ok, r.errorType, r.error], [opt, false, 'params', 'invalid opt: must be a readable object'])
+            }
+        })
+
+        it('runExecCli: opt為已撤銷之Proxy、getPrototypeOf陷阱拋錯之Proxy → 回params固定訊息而非reject(修前取原型之位置在try外)', async function() {
+            let revoked = Proxy.revocable({}, {})
+            revoked.revoke()
+            let thrower = new Proxy({}, {
+                getPrototypeOf() {
+                    throw new Error('LEAK-trap')
+                },
+            })
+            for (let opt of [revoked.proxy, thrower]) {
+                let r = await runExecCli('no-such-exe-da1221b', [], opt)
+                assert.strict.deepEqual([r.ok, r.errorType, r.error], [false, 'params', 'opt is not readable: a property is unreadable'])
+            }
+        })
+    })
+
+    describe('匯出面(O7; da1221第1項: execCliOpt與EXEC_CLI_READ_KEYS退場)', function() {
+
+        it('匯出名單恰為default與六個函數; 不再匯出execCliOpt、EXEC_CLI_READ_KEYS', function() {
+            assert.strict.deepEqual(Object.keys(ownObjNs).sort(), ['default', 'mergeOwn', 'omitOwn', 'ownGet', 'ownRead', 'snapChain', 'snapOwn'])
+            assert.ok(!('execCliOpt' in ownObjNs), 'execCliOpt須已刪除')
+            assert.ok(!('EXEC_CLI_READ_KEYS' in ownObjNs), 'EXEC_CLI_READ_KEYS須已刪除')
+        })
+
+        it('src內(含子夾)無對execCliOpt、EXEC_CLI_READ_KEYS之程式引用(註解之歷史敘述除外); 掃描範圍非空', function() {
+            let root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src')
+            let files = []
+            let walk = (d) => {
+                for (let e of fs.readdirSync(d, { withFileTypes: true })) {
+                    let fp = path.join(d, e.name)
+                    if (e.isDirectory()) {
+                        walk(fp)
+                    }
+                    else if (e.name.endsWith('.mjs')) {
+                        files.push(fp)
+                    }
+                }
+            }
+            walk(root)
+            assert.ok(files.length >= 50, `掃描範圍壞了(只掃到${files.length}檔)`)
+            let hits = []
+            for (let fp of files) {
+                for (let [i, ln] of fs.readFileSync(fp, 'utf8').split(/\r?\n/).entries()) {
+                    let code = ln.replace(/\/\/.*$/, '') //去行尾註解(本套件註解風格); 行內之字串字面值不含此二名
+                    if (/\bexecCliOpt\b|\bEXEC_CLI_READ_KEYS\b/.test(code)) {
+                        hits.push(`${path.relative(root, fp)}:${i + 1}`)
+                    }
+                }
+            }
+            assert.strict.deepEqual(hits, [], `仍有引用: ${hits.join(', ')}`)
         })
     })
 })

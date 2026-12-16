@@ -10,7 +10,7 @@ import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import getErrorResult from './getErrorResult.mjs'
-import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
+import { readCallerObj, errMsg, errField, asText, REASON_NOT_SERIALIZABLE, REASON_HEADERS } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readEnumOpt, readFunOpt, checkReadObj, ANTHROPIC_EFFORTS } from './readSafeOpt.mjs'
@@ -550,8 +550,8 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
     try {
         bodyText = JSON.stringify(body)
     }
-    catch (err) {
-        return paramsErr(redEarly(`body is not JSON-serializable: ${errMsg(err)}`))
+    catch {
+        return paramsErr(redEarly(`body is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`)) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
 
     //headers之值, 物化為字串(同fetch之轉換)且只讀一次; 轉換拋錯以params回報
@@ -560,8 +560,8 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
             headers[k] = String(headers[k])
         }
     }
-    catch (err) {
-        return paramsErr(redEarly(`headers is not readable: ${errMsg(err)}`))
+    catch {
+        return paramsErr(redEarly(`headers is not readable: ${REASON_HEADERS}`)) //同上
     }
 
     //secrets, 錯誤路徑須遮蔽之機密值: 全部機密標頭值(x-api-key、Authorization、呼叫端自給者; 版本與beta旗標除外)與key本身

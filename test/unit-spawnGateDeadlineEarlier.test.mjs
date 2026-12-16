@@ -4,6 +4,7 @@ import runExecCli from '../src/runExecCli.mjs'
 import cliSpawnGate, { resolveSpawnGate, createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -89,6 +90,8 @@ function memStore(init = { cursors: {}, cooling: {} }) {
 
 
 describe('呼叫端 spawnGate.deadlineAt 與遞補層期限取較早者(第417項)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

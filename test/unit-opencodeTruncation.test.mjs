@@ -9,6 +9,7 @@ import { baseErrorOf } from '../src/failureDiag.mjs'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -30,6 +31,8 @@ let FD_TMP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 
 
 
 describe('dispatchOpencode之輸出上限注入與截斷偵測', function() {
+
+    cliGuard()
 
     let fake = null
     let savedEnv

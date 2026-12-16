@@ -6,6 +6,7 @@ import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -82,6 +83,8 @@ let mkCodexHome = (name, auth) => {
 
 
 describe('getQuotaCodex', function() {
+
+    cliGuard()
 
     let svr = null
     let fakes = []

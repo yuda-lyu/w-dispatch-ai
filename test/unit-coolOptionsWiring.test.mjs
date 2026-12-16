@@ -4,6 +4,7 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -30,6 +31,8 @@ function storeWith(id) {
 
 
 describe('新選項之三入口接線(da402 DA-8)', function() {
+
+    cliGuard()
 
     let srv = null
     before(async function() {

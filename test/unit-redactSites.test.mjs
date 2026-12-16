@@ -14,7 +14,7 @@ netGuard()
 // 規格: 全庫之遮罩字樣統一為'***', 單一實作(dspec〈診斷輸出與遮罩〉D1)——
 //   S1 src內不得殘留自行以[REDACTED]或自訂遮罩字取代機密值之站點(split/join、REDACT_MASK等常數);
 //   S2 只有src/redactText.mjs(單一入口)與src/failureDiag.mjs(宣告本套件樣式交maskDiagText)可直接引用wsemi之遮罩函數;
-//   S3 全庫經單一入口遮蔽之站點全集(13檔含入口; tdai4b起含dispatchOpencode.mjs; 2026-12-14排程第649項起含describeNonJsonBody.mjs: 判本體前綴與機密值重疊沿用redactText.mjs之prefixOverlapsSecret, 不另寫第二份)固定, 新增或移除站點須同步改本表(防止新站點自寫遮罩、或舊站點被改回自寫);
+//   S3 全庫經單一入口遮蔽之站點全集(14檔含入口; tdai4b起含dispatchOpencode.mjs; 2026-12-14排程第649項起含describeNonJsonBody.mjs: 判本體前綴與機密值重疊沿用redactText.mjs之prefixOverlapsSecret, 不另寫第二份; 2026-12-16 da1221b起含filterOpencodeFree.mjs: 注入之query拋錯訊息經redactApiKeyText)固定, 新增或移除站點須同步改本表(防止新站點自寫遮罩、或舊站點被改回自寫);
 //   S4 金鑰樣式集只有一份定義(redactText.mjs之DIAG_PATTERNS, 首項為sk-ant-之API_KEY_PATTERN), failureDiag.mjs與診斷家族共用同一個陣列; 其餘檔不另寫金鑰樣式;
 //   S5 (2026-11-25 t628; 帳本R-REDACT-3(成功路徑)) REST四家(api-anthropic、api-openai-compat、api-openai-responses、api-typesafe-systemone)之成功路徑盤點:
 //     每個ok:true之結果, stdout經精確遮蔽(redOk／redactText／遮蔽後之answers序列化), typesafe之answers亦然; 取自伺服器回應之usage與finishReason先遮蔽。
@@ -34,6 +34,7 @@ let SITES = [
     'dispatchClaude.mjs',
     'dispatchOpencode.mjs',
     'failureDiag.mjs',
+    'filterOpencodeFree.mjs',
     'opencodeGoUsage.mjs',
     'probeAnthropicKeys.mjs',
     'quota/fetchQuotaJson.mjs',
@@ -75,7 +76,7 @@ describe('redactSites(全庫遮罩站點盤點)', function() {
     it('防空集合: 掃描範圍涵蓋src全部.mjs(檔數、關鍵檔皆在), 否則下列盤點之空結果不算數', function() {
         assert.strict.deepEqual(
             [files.length >= 60, SITES.every((s) => rels.includes(s)), rels.includes('redactText.mjs'), SITES.length],
-            [true, true, true, 12],
+            [true, true, true, 13],
         )
     })
 
@@ -115,7 +116,7 @@ describe('redactSites(全庫遮罩站點盤點)', function() {
         assert.strict.deepEqual(users, WSEMI_MASK_USERS)
     })
 
-    it('S3 引用單一入口(redactText.mjs)之站點全集固定(12檔), 且各站點皆實際呼叫其匯出之函數(非僅匯入)', function() {
+    it('S3 引用單一入口(redactText.mjs)之站點全集固定(13檔), 且各站點皆實際呼叫其匯出之函數(非僅匯入)', function() {
         let users = files.filter((f) => f.rel !== 'redactText.mjs' && /from\s+['"](?:\.\/|\.\.\/)redactText\.mjs['"]/.test(f.code))
         let rel = users.map((f) => f.rel).sort()
         let notCalled = users

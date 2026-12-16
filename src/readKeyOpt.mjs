@@ -1,5 +1,5 @@
 import isestr from 'wsemi/src/isestr.mjs'
-import { probeReadable, errMsg } from './callUserFn.mjs'
+import { probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
 
 
 // readKeyOpt.mjs — 金鑰型opt(key、keys)之判定單一來源(內部模組; 帳本R-KEYOPT-1)
@@ -81,8 +81,8 @@ function readKeys(v, name = 'keys') {
             }
         }
     }
-    catch (err) {
-        return { keys: [], err: `${name} is not readable: ${errMsg(err)}` }
+    catch {
+        return { keys: [], err: `${name} is not readable: ${REASON_UNREADABLE}` } //固定詞彙: 元素之getter拋出之訊息可能夾帶金鑰, 不轉述(V20/K9; 2026-12-15 da1221第7項)
     }
     if (out.length === 0 && bad > 0) {
         return { keys: [], err: `${name} has no valid key: ${bad} element(s) are not non-empty strings; an invalid ${name} is rejected instead of silently falling back to the default authentication` }

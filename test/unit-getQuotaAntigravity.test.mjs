@@ -1,10 +1,13 @@
 import assert from 'assert'
+import crypto from 'crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -35,6 +38,16 @@ if (iLog >= 0) {
     fs.writeFileSync(args[iLog + 1], '[info] boot\\n[info] applyAuthResult: email=agy-user@example.com, authMethod=consumer\\n', 'utf8')
 }
 let cmd = args[args.indexOf('-p') + 1]
+if (mode === 'weirdnum' || mode === 'weirdresp') {
+    if (process.env.AGY_LOG_SEEN) {
+        fs.appendFileSync(process.env.AGY_LOG_SEEN, args[iLog + 1] + '\\n', 'utf8') //記下本次之--log-file路徑, 供測試驗其事後已刪
+    }
+    //num_turns或response為「無法轉成字串之物件」(toString、valueOf皆非函數之JSON物件)
+    say(mode === 'weirdnum'
+        ? '{"status":"SUCCESS","num_turns":{"toString":1,"valueOf":1}}'
+        : '{"status":"ERROR","num_turns":0,"command":{"name":"usage"},"response":{"toString":1,"valueOf":1}}')
+    process.exit(0)
+}
 if (mode === 'prompt') {
     say({ status: 'SUCCESS', num_turns: 1, response: 'I treated it as a prompt' })
     process.exit(0)
@@ -69,6 +82,8 @@ process.exit(0)
 
 describe('getQuotaAntigravity', function() {
 
+    cliGuard()
+
     let fakes = []
     let mkFake = (mode) => {
         let f = createFakeCli(`fake-agy-${mode}`, codeAgy(mode))
@@ -99,6 +114,8 @@ describe('getQuotaAntigravity', function() {
             ],
             null,
         ])
+        //規格(本函數JSDoc: 回傳含durationMs): 耗時毫秒; 本案實際起子行程, 故為正整數
+        assert.strict.deepEqual([Number.isInteger(r.durationMs), r.durationMs > 0], [true, true])
     })
 
     it('opt.cwd: 版本把關與/usage、/credits三種子行程皆於所給之工作目錄執行(未給為系統暫存目錄; dai1158 交execCli之選項物件須逐鍵帶到)', async function() {
@@ -195,6 +212,74 @@ describe('getQuotaAntigravity', function() {
         let r = [[t1.ok, t1.errorType, t1.error.indexOf('agy --version failed') === 0], [t2.ok, t2.errorType, /antigravity\.google\/docs\/cli/.test(t2.error)]]
         let rr = [[false, 'timeout', true], [false, 'exit', true]]
         assert.strict.deepEqual(r, rr)
+    })
+
+    it('暫存log檔名產生失敗(genTmpFilePath拋錯): 不reject, 照查(不帶--log-file, 取不到登入帳號故email為空、matched為null)', async function() {
+        //規格(本函數JSDoc: 不會reject; README第134條): 暫存檔名產生失敗只影響帳號email之擷取
+        let exe = mkFake('ok4')
+        let saved = crypto.randomBytes
+        let r
+        crypto.randomBytes = () => {
+            throw new Error('no entropy')
+        }
+        try {
+            assert.throws(() => genTmpFilePath('log'), /no entropy/, '前提: 暫存檔名產生確實拋錯')
+            r = await getQuotaAntigravity('', { exe, checkVersion: false, timeoutMs: 20000 })
+        }
+        finally {
+            crypto.randomBytes = saved
+        }
+        assert.strict.deepEqual([r.ok, r.errorType, r.error, r.email, r.matched, r.raw.authMethod, r.windows.length], [true, '', '', '', null, '', 4])
+    })
+
+    it('agy回應含無法轉字串之值(num_turns、response為toString非函數之物件): 不reject, errorType parse、訊息為固定詞彙, 暫存log已刪', async function() {
+        //規格(本函數JSDoc: 不會reject, 一律以結果物件回報; README第134條)
+        let fd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'getQuotaAntigravityWeird')
+        fs.rmSync(fd, { recursive: true, force: true })
+        fs.mkdirSync(fd, { recursive: true })
+        let seen = path.join(fd, 'log.txt')
+        let old = process.env.AGY_LOG_SEEN
+        process.env.AGY_LOG_SEEN = seen
+        try {
+            //未給email者matched為null; 有給者因取不到登入帳號而matched為false(本函數JSDoc: matched帳號是否相符, 未指定email時為null)
+            for (let [mode, email, matched] of [['weirdnum', '', null], ['weirdresp', '', null], ['weirdresp', 'AGY-User@example.com', false]]) {
+                fs.rmSync(seen, { force: true })
+                let r = await getQuotaAntigravity(email, { exe: mkFake(mode), checkVersion: false, timeoutMs: 20000 })
+                let { durationMs, ...rest } = r
+                assert.strict.deepEqual([mode, rest], [mode, {
+                    ok: false,
+                    provider: 'antigravity',
+                    email: '',
+                    matched,
+                    plan: '',
+                    planTier: '',
+                    source: 'agy-print-usage',
+                    windows: [],
+                    credits: null,
+                    raw: null,
+                    error: 'agy quota query failed: unexpected error (exception text withheld)',
+                    errorType: 'parse',
+                }])
+                assert.strict.deepEqual([mode, Number.isInteger(durationMs), durationMs > 0], [mode, true, true])
+                let logs = fs.readFileSync(seen, 'utf8').trim().split('\n')
+                //規格(src註解: 檔名w-dispatch-ai-agy-<pid>.<8碼英數亂數>.log): 恰一個暫存log, 用畢刪除
+                assert.strict.deepEqual([logs.length, logs.every((f) => /^w-dispatch-ai-agy-\d+\.[0-9A-Za-z]{8}\.log$/.test(path.basename(f)))], [1, true])
+                assert.strict.deepEqual(logs.map((f) => fs.existsSync(f)), [false], '暫存log須已刪除')
+            }
+        }
+        finally {
+            if (old === undefined) {
+                delete process.env.AGY_LOG_SEEN
+            }
+            else {
+                process.env.AGY_LOG_SEEN = old
+            }
+            fs.rmSync(fd, { recursive: true, force: true })
+            try {
+                fs.rmdirSync(path.dirname(fd)) //test/_tmp已空才移除(並行之他測試仍在用時失敗即忽略)
+            }
+            catch {}
+        }
     })
 
 })

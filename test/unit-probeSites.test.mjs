@@ -10,6 +10,7 @@ import callAiWithFallback, { buildChain } from '../src/wkf/callAiWithFallback.mj
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -53,6 +54,8 @@ let trapBoom = () => new Proxy({}, {
 
 describe('keysAreActualAuth: 條目keys[]是否即實際認證身分(api-anthropic之headers); 不可讀之headers保守視為不可信', function() {
 
+    cliGuard()
+
     it('headers為已撤銷之Proxy、標籤拋錯、陷阱拋錯者回false(不可信); 可讀且無認證標頭者回true; 帶x-api-key或authorization(不分大小寫)者回false; 非api-anthropic一律true', function() {
         //規格: keysAreActualAuth之JSDoc「任何讀取失敗一律保守視為不可信」; 修前(取掉探針): 不可讀之headers經isobj回false而被當成「無認證標頭」→ 回true(誤信)
         let rows = [
@@ -73,6 +76,8 @@ describe('keysAreActualAuth: 條目keys[]是否即實際認證身分(api-anthrop
 
 
 describe('isOfficialAnthropicEntry: 條目是否打向Anthropic官方端點; 不可讀之baseURL、crossCheckBaseURL、env、env.ANTHROPIC_BASE_URL值保守視為不屬範圍', function() {
+
+    cliGuard()
 
     it('api-anthropic: baseURL已撤銷之Proxy／標籤拋錯者回false; 未給與官方網址回true; 自訂網址回false', function() {
         //規格: isOfficialAnthropicEntry之JSDoc「任何讀取失敗(不可讀之物件)一律保守視為不屬範圍」; 修前(取掉探針): isestr對不可讀值回false → 當成「非自訂端點」→ 回true(誤入共享沒額度紀錄之範圍)
@@ -119,6 +124,8 @@ describe('isOfficialAnthropicEntry: 條目是否打向Anthropic官方端點; 不
 
 describe('initState: store.get回傳值與其成員不可讀時本次以全新狀態執行且不回寫', function() {
 
+    cliGuard()
+
     it('store.get回傳之cursors、cooling、keyCooling、failStreak任一為不可讀之物件: 不回寫(set 0次)、狀態為全新; 可讀者照舊回寫', function() {
         //規格: 帳本R-USERFN-1「store.get拋錯或回傳不可讀之物件 → 本次以全新狀態執行且不回寫(不覆寫既有cursors與cooling)」; 修前(取掉成員探針): isobj對已撤銷成員回false → 就地換成{}並於saveState寫回, 抹除store內該成員
         let rows = []
@@ -160,6 +167,8 @@ describe('initState: store.get回傳值與其成員不可讀時本次以全新�
 
 
 describe('dispatchAiFallback之providers: 可讀之非物件條目濾除, 不可讀之條目與陣列本身以params回報(不悄悄消失)', function() {
+
+    cliGuard()
 
     let fake = null
 
@@ -225,6 +234,8 @@ describe('dispatchAiFallback之providers: 可讀之非物件條目濾除, 不可
 
 describe('dispatchOpencode之config不可讀: params、不起子進程、不靜默沿用使用者既有設定檔', function() {
 
+    cliGuard()
+
     it('config為已撤銷之Proxy(含函數Proxy)、標籤拋錯、陷阱拋錯: ok為false、errorType為params、attempts為0(exe為不存在之檔, 若誤起子進程則為spawn)', async function() {
         //規格: 帳本R-USERFN-1「opencode之config判型與序列化同一try, 不可判型以params回報」; 修前(取掉探針): isobj對不可讀config回false → 當成未給而沿用使用者既有設定檔(ok為true或進入spawn)
         let fp = Proxy.revocable(function() {}, {})
@@ -241,6 +252,8 @@ describe('dispatchOpencode之config不可讀: params、不起子進程、不靜�
 
 
 describe('callAi之定義表條目與spec.fallback不可讀: 以params回報並標明原因, 不誤報為「查無定義」或靜默略過fallback', function() {
+
+    cliGuard()
 
     let fake = null
 
@@ -301,6 +314,8 @@ describe('callAi之定義表條目與spec.fallback不可讀: 以params回報並�
 
 
 describe('resolveProviders／resolveCatalogue／createAiCaller: 呼叫端物件不可讀時同步throw, 不靜默改用process.env、全取、內建目錄或略過patch', function() {
+
+    cliGuard()
 
     let providers = () => [{ id: 'a', kind: 'claude' }, { id: 'b', kind: 'claude', envVar: 'PROBE_SITES_KEYS' }]
 
@@ -407,6 +422,8 @@ describe('resolveProviders／resolveCatalogue／createAiCaller: 呼叫端物件�
 
 
 describe('filterOpencodeFree: opt.env不可讀 → params且不起子進程(不靜默以繼承之環境執行)', function() {
+
+    cliGuard()
 
     it('env為已撤銷之Proxy、標籤拋錯、陷阱拋錯: ok為false、errorType為params、訊息為「env is not readable」(exe為不存在之檔, 若起子進程則errorType非params); 可讀之env照舊(走到spawn失敗)', async function() {
         //規格: 帳本R-USERFN-4; 修前(1.9.69下)isobj(env)回false → env被靜默丟棄, `opencode models`改以繼承之環境執行

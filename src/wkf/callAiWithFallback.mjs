@@ -10,7 +10,7 @@ import readOwnOpt from '../readOwnOpt.mjs'
 import { mergeOwn, omitOwn } from '../ownObj.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import castTimerMs from '../castTimerMs.mjs'
-import { awaitUserFn, settleUserValue, readCallerObj, probeReadable, errMsg, asText } from '../callUserFn.mjs'
+import { awaitUserFn, settleUserValue, readCallerObj, probeReadable, asText, REASON_UNREADABLE } from '../callUserFn.mjs'
 import extractJsonLoose from './extractJsonLoose.mjs'
 import NO_SIDE_EFFECT from './noSideEffectPrefix.mjs'
 
@@ -214,8 +214,8 @@ async function callAiWithFallback(prompt, opt = {}) {
         }
         spec = { use: get(spec, 'use', ''), fallback: isearr(fb) ? [...fb] : null }
     }
-    catch (err) {
-        return { ok: false, json: null, error: `spec is not readable: ${errMsg(err)}`, errorType: 'params', ms: 0, tried: [] }
+    catch {
+        return { ok: false, json: null, error: `spec is not readable: ${REASON_UNREADABLE}`, errorType: 'params', ms: 0, tried: [] } //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
 
     //buildChain, 名稱查無定義即回報(fail fast), 不讓打錯字的fallback靜默消失; 定義表之條目不可讀亦以params回報(不reject)
@@ -223,8 +223,8 @@ async function callAiWithFallback(prompt, opt = {}) {
     try {
         bc = buildChain(providers, spec)
     }
-    catch (err) {
-        return { ok: false, json: null, error: `provider entry is not readable: ${errMsg(err)}`, errorType: 'params', ms: 0, tried: [] }
+    catch {
+        return { ok: false, json: null, error: `provider entry is not readable: ${REASON_UNREADABLE}`, errorType: 'params', ms: 0, tried: [] } //同上
     }
     let { missing } = bc
     let chain = bc.chain

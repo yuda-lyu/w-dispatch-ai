@@ -4,6 +4,7 @@ import { coolEntry, coolingOf, streakOf } from '../src/cooling.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -39,6 +40,8 @@ function preOf(row, now) {
 
 
 describe('coolEntry／coolingOf／streakOf(da402 DA-9)', function() {
+
+    cliGuard()
 
     describe('coolEntry: 同一組表格', function() {
         for (let row of TABLE) {

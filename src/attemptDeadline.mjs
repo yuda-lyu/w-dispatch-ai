@@ -2,6 +2,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import castPintOr from './castPintOr.mjs'
 import { ownGet } from './ownObj.mjs'
+import { isTimeoutFail } from './failReason.mjs'
 
 
 // attemptDeadline.mjs — 遞補層期限於轉接器內之執行(重試受期限約束、封頂之標記; 2026-11-11 da402／di402; 帳本 R-COOL-1、R-COOL-4)
@@ -103,10 +104,10 @@ function isTimeoutLike(r) {
     if (!isobj(r) || r.ok === true) {
         return false
     }
-    let e = isstr(r.error) ? r.error : ''
-    if (e.indexOf('TIMEOUT') === 0) {
+    if (isTimeoutFail(r)) { //execCli之失敗結果依failReason('timeout'、'stuck'), 無者(api類、合成結果)依error以TIMEOUT開頭; 見failReason.mjs
         return true
     }
+    let e = isstr(r.error) ? r.error : ''
     let se = isstr(r.stderr) ? r.stderr : ''
     return e === 'OUTPUT_VALIDATION_FAILED' && se.indexOf('validate timed out') === 0
 }

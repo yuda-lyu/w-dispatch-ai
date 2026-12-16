@@ -1,4 +1,3 @@
-import crypto from 'node:crypto'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -8,6 +7,7 @@ import opencodeGoUsage from './opencodeGoUsage.mjs'
 import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
 import { awaitUserFn, readCallerObj } from './callUserFn.mjs'
 import { ownRead } from './ownObj.mjs'
+import shaTag from './shaTag.mjs'
 import castTimerMs from './castTimerMs.mjs'
 
 
@@ -281,7 +281,7 @@ function orderWaitMsOf(remainingMs, minAttemptMs) {
  * @returns {String} 回傳指紋字串
  */
 function fingerprint(key) {
-    return crypto.createHash('sha256').update(String(key)).digest('hex').slice(0, 16)
+    return shaTag(String(key), 256, 16) //key為readKeys收下之非空字串(同值於舊createHash寫法; 見shaTag.mjs)
 }
 
 
@@ -322,4 +322,4 @@ function stateOf(cfg) {
 }
 
 
-export { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota, stateOf, resolveGoKeyOrder, monthlyResetMsOf, orderGoKeys, orderWaitMsOf }
+export { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota, stateOf, resolveGoKeyOrder, monthlyResetMsOf, orderGoKeys, orderWaitMsOf, fingerprint } //fingerprint為內部函數, 匯出供單元測試直測(不列入套件匯出)

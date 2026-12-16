@@ -4,6 +4,7 @@ import * as gate from '../src/goQuotaGate.mjs' //命名空間匯入: 修前版�
 import createAiCaller from '../src/createAiCaller.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -101,6 +102,8 @@ let refPick = (usages, mx = 95) => {
 
 
 describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排程第977項; 帳本R-GOKEYORDER-1)', function() {
+
+    cliGuard()
 
     describe('resolveGoKeyOrder: 值域、預設與條目層優先(r5)', function() {
 

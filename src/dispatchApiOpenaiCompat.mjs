@@ -9,7 +9,7 @@ import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import getErrorResult from './getErrorResult.mjs'
-import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
+import { readCallerObj, errMsg, errField, asText, REASON_NOT_SERIALIZABLE, REASON_HEADERS } from './callUserFn.mjs'
 import { checkReadObj } from './readSafeOpt.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
@@ -475,8 +475,8 @@ async function dispatchApiOpenaiCompat(prompt, opt = {}) {
     try {
         bodyText = JSON.stringify(body)
     }
-    catch (err) {
-        return getErrorResult(redEarly(`body is not JSON-serializable: ${errMsg(err)}`))
+    catch {
+        return getErrorResult(redEarly(`body is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`)) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
     if (isestr(key)) {
         headers['Authorization'] = `Bearer ${key}`
@@ -489,8 +489,8 @@ async function dispatchApiOpenaiCompat(prompt, opt = {}) {
             headers[k] = String(headers[k])
         }
     }
-    catch (err) {
-        return getErrorResult(redEarly(`headers is not readable: ${errMsg(err)}`))
+    catch {
+        return getErrorResult(redEarly(`headers is not readable: ${REASON_HEADERS}`)) //同上
     }
 
     //secrets, 錯誤路徑須遮蔽之機密值: 全部機密標頭值(Authorization、呼叫端自給之x-api-key等; Content-Type與Accept-Encoding除外)與key本身(伺服器常回顯去掉Bearer前綴之本體)

@@ -10,8 +10,18 @@ globalThis.__recordExecCli = state
 
 
 async function execCli(exe, args, opt) {
-    let has = opt !== null && opt !== undefined && Object.prototype.hasOwnProperty.call(opt, 'timeoutMs')
-    state.calls.push({ exe, args: Array.isArray(args) ? args : null, has, timeoutMs: has ? opt.timeoutMs : null })
+    let isobj = opt !== null && opt !== undefined && typeof opt === 'object'
+    let has = isobj && Object.prototype.hasOwnProperty.call(opt, 'timeoutMs')
+    let own = (k) => (isobj && Object.prototype.hasOwnProperty.call(opt, k) ? opt[k] : null)
+    //maxBuffer、failOnTruncated、input為cleanCodexRefs之git清理探針(probeCleanCodexRefsForTest.mjs)用; 既有探針只讀exe、args、has、timeoutMs
+    state.calls.push({ exe, args: Array.isArray(args) ? args : null, has, timeoutMs: has ? opt.timeoutMs : null, maxBuffer: own('maxBuffer'), failOnTruncated: own('failOnTruncated'), input: own('input') })
+    //state.reply(測試用, 可省略): (exe, args, opt)回傳{ ok, stdout }以取代預設回覆
+    if (typeof state.reply === 'function') {
+        let r = state.reply(exe, args, opt)
+        if (r) {
+            return { ok: r.ok, stdout: r.stdout ?? '', stderr: '', code: r.ok ? 0 : 1, durationMs: 1, pid: 1 }
+        }
+    }
     //--version回合法版本字串(令版本把關通過, 流程走到實際呼叫處), 其餘回'x'
     let isVer = Array.isArray(args) && args.includes('--version')
     return { ok: true, stdout: isVer ? '1.5.7' : 'x', stderr: '', code: 0, durationMs: 1, pid: 1 }

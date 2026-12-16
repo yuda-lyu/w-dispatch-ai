@@ -7,6 +7,7 @@ import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -84,6 +85,8 @@ process.stdin.on('end', () => {
 
 
 describe('opencode暫時性錯誤(database is locked)重試一次(R-SPAWNGATE-5)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

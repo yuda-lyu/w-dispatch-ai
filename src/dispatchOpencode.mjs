@@ -8,7 +8,7 @@ import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
-import { errMsg, asText } from './callUserFn.mjs'
+import { asText, REASON_NOT_SERIALIZABLE } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, checkConfigOpt } from './readSafeOpt.mjs'
@@ -24,7 +24,7 @@ import execProcessKillPid from 'wsemi/src/execProcessKillPid.mjs'
 import pmTimeout from 'wsemi/src/pmTimeout.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
-import { createDenyWatch } from './opencodeDeny.mjs'
+import { createDenyWatch, DOOM_LOOP } from './opencodeDeny.mjs'
 import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 
 
@@ -483,8 +483,8 @@ async function dispatchOpencode(prompt, opt = {}) {
             config = JSON.stringify(config)
         }
     }
-    catch (err) {
-        return getErrorResult(`config is not JSON-serializable: ${errMsg(err)}`) //errMsg對拋出null、已撤銷之Proxy等不再拋錯
+    catch {
+        return getErrorResult(`config is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項; JSON.parse之錯誤訊息亦會夾帶片段)
     }
     if (isestr(config)) {
         env = {
@@ -744,7 +744,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     }
 
     //ask被自動拒絕而結束(離開碼0; 排程第454項, 見opencodeDeny.mjs檔頭): 事件流可讀者只信事件流(最後一步被拒且無收尾之stop步驟); 否則(預設輸出格式)stderr見簽章行且stdout為空才判定。
-    //只處理「成功」與「僅驗證失敗(OUTPUT_VALIDATION_FAILED)」之結果——其餘失敗(離開碼非0、逾時、額度等)原因已明, 不改標。改標為errorType 'denied'(失敗; 去掉成功專屬欄位), 遞補層整組跳過
+    //只處理「成功」與「僅驗證失敗(OUTPUT_VALIDATION_FAILED)」之結果——其餘失敗(離開碼非0、逾時、額度等)原因已明, 不改標; 唯一特例為doom_loop(見下)。改標為errorType 'denied'(失敗; 去掉成功專屬欄位), 遞補層整組跳過
     let denied = null
     if (hit === null && (r.ok === true || (r.ok !== true && r.errorType === 'validation'))) {
         if (evSeen) {
@@ -759,15 +759,30 @@ async function dispatchOpencode(prompt, opt = {}) {
             }
         }
     }
+
+    //doom_loop(2026-12-15 da1221第3項, 見opencodeDeny.mjs檔頭【doom_loop】): 同一工具以相同輸入連續3次時opencode詢問doom_loop, 非互動自動拒絕並使工作階段以非0離開碼(實測1)結束,
+    //修前此情形回errorType 'exec'而看不出成因。判定: 尚未判明其他原因(hit為null、非逾時非額度)之離開碼非0失敗(errorType 'exec'), 且stderr任一行為doom_loop之簽章行; 其他類別於離開碼非0時不判denied(理由見該檔頭)
+    if (denied === null && hit === null && r.ok !== true && r.errorType === 'exec' && isnbr(r.code) && r.code !== 0) {
+        let dm = denyWatch.doom()
+        if (dm !== null) {
+            denied = { tool: '', category: DOOM_LOOP, pattern: dm.pattern }
+        }
+    }
     if (denied !== null) {
         let rule = denied.category !== '' ? `permission requested: ${denied.category} (${denied.pattern}); auto-rejecting` : `tool ${denied.tool} rejected permission`
         let d = maskDiag(rule, secrets).replace(/\s+/g, ' ').trim()
         let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
+        let errDenied = 'PERMISSION_DENIED: opencode auto-rejected a permission request (ask) and ended the session (exit code 0); the reply is empty or incomplete. Set opt.continueLoopOnDeny, widen cwd to cover every path the task needs, or relax the permission rule'
+        if (denied.category === DOOM_LOOP) {
+
+            //doom_loop之處置不同於一般ask: continue_loop_on_deny管不到(opt.continueLoopOnDeny無效), 須放行該規則; 放行後真迴圈只能靠逾時收住
+            errDenied = `PERMISSION_DENIED: opencode asked permission doom_loop (the same tool call with identical input three times in a row) and auto-rejected it in non-interactive mode, ending the session (exit code ${isnbr(r.code) ? r.code : 'unknown'}); opt.continueLoopOnDeny does not cover it. If the repetition is intended, set config.permission.doom_loop to "allow" (opt.config), and stop a genuinely stuck loop with opt.timeoutMs`
+        }
         let rf = {
             ...r,
             ok: false,
             stdout: strTruncate(String(get(r, 'stdout', '') || ''), 500, optTruncate),
-            error: 'PERMISSION_DENIED: opencode auto-rejected a permission request (ask) and ended the session (exit code 0); the reply is empty or incomplete. Set opt.continueLoopOnDeny, widen cwd to cover every path the task needs, or relax the permission rule',
+            error: errDenied,
             errorType: 'denied',
             failureDetail,
             deniedTool: denied.tool,

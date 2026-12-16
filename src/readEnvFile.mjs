@@ -1,5 +1,5 @@
-import fs from 'fs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
+import fsReadText from 'wsemi/src/fsReadText.mjs'
 
 
 // readEnvFile.mjs — 讀.env為金鑰來源物件(不污染process.env)
@@ -71,18 +71,19 @@ function readEnvFile(file, opt) {
     let rd = getOptReader('w-dispatch-ai readEnvFile', opt)
     let missing = rd.strictEnum('missing', 'empty', ['empty', 'throw'], '\'empty\' or \'throw\'') //嚴格鍵: 給了而無效即拋(訊息不含傳入之值); 先於讀檔(無效之opt不產生任何I/O)
     let out = {}
-    let text = ''
-    try {
-        text = fs.readFileSync(file, 'utf8')
-    }
-    catch (e) {
+
+    //讀檔交wsemi fsReadText(2026-12-15 da1221 DA7): 失敗以{ error }回報而不拋錯(Error帶原錯誤碼code, 無效路徑為說明字串而無code); file須為非空字串且不含NUL, 其餘(數字fd、URL、Buffer、空字串)一律視為讀不到(舊fs.readFileSync會把數字當fd讀取)
+    let rf = fsReadText(file)
+    if (Object.hasOwn(rf, 'error')) {
         if (missing === 'throw') {
+            let e = rf.error
             let code = e !== null && typeof e === 'object' ? e.code : ''
             let why = Object.hasOwn(MISSING_REASON, code) ? MISSING_REASON[code] : 'read failed'
             throw new Error(`readEnvFile: env file is not readable: ${why}`) //固定詞彙, 不轉述系統例外原文(含路徑)
         }
         return out //檔案不存在或不可讀, 回空由skipped機制回報
     }
+    let text = rf.success
     for (let line of text.split(/\r?\n/)) {
         let m = line.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)$/)
         if (!m) {

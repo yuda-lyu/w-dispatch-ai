@@ -3,7 +3,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
-import { probeReadable, errMsg } from './callUserFn.mjs'
+import { probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
 import { snapOwn, ownRead } from './ownObj.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import { castOutputTokenMax } from './outputTokenMax.mjs'
@@ -138,8 +138,8 @@ function readDirsOpt(v, name) {
             }
         }
     }
-    catch (err) {
-        return { dirs: null, err: `${name} is not readable: ${errMsg(err)}` }
+    catch {
+        return { dirs: null, err: `${name} is not readable: ${REASON_UNREADABLE}` } //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
     if (out.length === 0 && nbad > 0) {
         return { dirs: null, err: `${name} has no valid directory: ${nbad} element(s) are not non-empty strings; an invalid ${name} is rejected instead of silently falling back to the default` }
@@ -360,8 +360,8 @@ function checkArrOpt(v, name) {
     try {
         isArr = Array.isArray(v)
     }
-    catch (err) {
-        return `${name} is not readable: ${errMsg(err)}`
+    catch {
+        return `${name} is not readable: ${REASON_UNREADABLE}` //同上
     }
     if (!isArr) {
         return bad(name, 'an array', v)
@@ -624,8 +624,8 @@ function checkSafeOpts(kind, opt, ctx = {}) {
             }
         }
     }
-    catch (err) {
-        return `safe opt is not readable: ${errMsg(err)}`
+    catch {
+        return `safe opt is not readable: ${REASON_UNREADABLE}` //同上
     }
     return ''
 }

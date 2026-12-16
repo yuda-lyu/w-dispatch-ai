@@ -14,6 +14,7 @@ import { readKey, readKeys } from '../src/readKeyOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -116,6 +117,8 @@ async function countServer() {
 
 describe('readKey／readKeys(金鑰型opt之判定單一來源; 帳本R-KEYOPT-1)', function() {
 
+    cliGuard()
+
     it('readKey: 未給(undefined、null、\'\')回空金鑰無錯; 非空原始字串回原字串; 其餘(給了而無效)回錯誤訊息且訊息不回顯值', function() {
         //規格: R2——key為undefined、null、''視為未給; 給了非字串之值即拒絕; 訊息只寫型別不寫值
         let rows = []
@@ -211,7 +214,7 @@ describe('readKey／readKeys(金鑰型opt之判定單一來源; 帳本R-KEYOPT-1
             ['revoked-array', revokedArr.proxy, /^keys is not readable: /],
             ['ownKeys-trap-boom', ownKeysBoom, /^keys is not readable: keys are unreadable$/], //探針之固定詞彙(2026-12-04排程第896項D1), 不帶原例外訊息
             ['toStringTag-boom', tagBoom, /^keys is not readable: tag is unreadable$/],
-            ['length-getter-boom', lengthBoom, /^keys is not readable: length-boom/],
+            ['length-getter-boom', lengthBoom, /^keys is not readable: a property is unreadable$/], //2026-12-15 da1221第7項: 固定詞彙, 不轉述原例外文字(修前為/^keys is not readable: length-boom/)
         ]
         let rows = cases.map(([label, v, re]) => {
             let r = readKeys(v)
@@ -225,6 +228,8 @@ describe('readKey／readKeys(金鑰型opt之判定單一來源; 帳本R-KEYOPT-1
 
 
 describe('單一金鑰key給了而無效: 六個轉接器皆以params拒絕, 不起子進程、不送請求(帳本R-KEYOPT-1)', function() {
+
+    cliGuard()
 
     let fake = null
     let svr = null
@@ -303,6 +308,8 @@ describe('單一金鑰key給了而無效: 六個轉接器皆以params拒絕, 不
 
 
 describe('dispatchAiFallback條目之keys／key給了而無效: 該條目params失敗(整組跳過)、不起子進程、不送請求、不起用量查詢; 其後條目照常(帳本R-KEYOPT-1)', function() {
+
+    cliGuard()
 
     let fake = null
     let svr = null

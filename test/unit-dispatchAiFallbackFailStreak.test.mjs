@@ -3,6 +3,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -29,6 +30,8 @@ function memStore(init = { cursors: {}, cooling: {} }) {
 
 
 describe('dispatchAiFallback 持久連敗與環境歸因(da402 DA-5)', function() {
+
+    cliGuard()
 
     let srv = null
     let fake = null

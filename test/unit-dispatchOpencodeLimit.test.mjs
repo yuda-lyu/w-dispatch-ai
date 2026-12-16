@@ -5,6 +5,7 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -56,6 +57,8 @@ function gcPidOf(r) {
 
 
 describe('dispatchOpencode 免費池用盡／免費層429即終止', function() {
+
+    cliGuard()
 
     let fake = null
     let echo = null

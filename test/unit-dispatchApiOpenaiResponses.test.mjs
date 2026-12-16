@@ -6,11 +6,14 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('dispatchApiOpenaiResponses', function() {
+
+    cliGuard()
 
     let svr = null
 
@@ -274,6 +277,61 @@ describe('dispatchApiOpenaiResponses', function() {
         let r = [t.ok, t.errorType, t.error.includes('LEAKTEST'), t.error.includes('***')]
         let rr = [false, 'fetch', false, true]
         assert.strict.deepEqual(r, rr)
+    })
+
+    it('回應之status、incomplete_details.reason、error.message／code為無法轉字串之值(toString非函數之物件或含之陣列)時不reject, 視為未給而回incomplete失敗結果(2026-12-16 da1221c)', async function() {
+        //規格(本函數JSDoc: 回傳Promise, resolve回傳結果物件; README第134條): 伺服器任何回應值皆不得使本函數reject; 非字串、數值、布林者視為未給(同api-anthropic之category、finishReason之正規化)
+        let H = { toString: 1, valueOf: 1 } //JSON可表達之值; 樣板字串轉型時拋TypeError
+        let NV = '; no visible output (reasoning may have used up the output token limit)'
+        let msg = (text) => ({ type: 'message', content: [{ type: 'output_text', text }] })
+        //[案名, 回應本體, 期望之error, finishReason, truncated, stdout]
+        let cases = [
+            ['reason', { status: 'incomplete', incomplete_details: { reason: H }, output: [] }, `INCOMPLETE_RESPONSE: status=incomplete (incomplete)${NV}`, 'incomplete', true, ''],
+            ['reason陣列', { status: 'incomplete', incomplete_details: { reason: [H] }, output: [] }, `INCOMPLETE_RESPONSE: status=incomplete (incomplete)${NV}`, 'incomplete', true, ''],
+            ['reason有部分文字', { status: 'incomplete', incomplete_details: { reason: H }, output: [msg('半截')] }, 'INCOMPLETE_RESPONSE: status=incomplete (incomplete)', 'incomplete', true, '半截'],
+            ['status', { status: H, output: [] }, 'INCOMPLETE_RESPONSE: status=missing (unknown)', '', false, ''],
+            ['error.message', { status: 'failed', error: { message: H }, output: [] }, 'INCOMPLETE_RESPONSE: status=failed (failed)', 'failed', false, ''],
+            ['message不可轉而code可', { status: 'failed', error: { message: H, code: 'server_error' }, output: [] }, 'INCOMPLETE_RESPONSE: status=failed (server_error)', 'failed', false, ''],
+            ['error.code', { status: 'failed', error: { code: H }, output: [] }, 'INCOMPLETE_RESPONSE: status=failed (failed)', 'failed', false, ''],
+            ['未截斷而reason', { status: 'failed', incomplete_details: { reason: H }, output: [] }, 'INCOMPLETE_RESPONSE: status=failed (failed)', 'failed', false, ''],
+        ]
+        let realFetch = globalThis.fetch
+        let body = ''
+        globalThis.fetch = async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
+        try {
+            for (let [name, j, error, finishReason, truncated, stdout] of cases) {
+                body = JSON.stringify(j)
+                let t = await dispatchApiOpenaiResponses('abc', { baseURL: 'http://127.0.0.1:9/v1', model: 'm', maxRetries: 0 })
+                assert.strict.deepEqual(
+                    [name, t.ok, t.errorType, t.error, t.finishReason, t.truncated, t.stdout, t.code],
+                    [name, false, 'incomplete', error, finishReason, truncated, stdout, 200],
+                )
+            }
+        }
+        finally {
+            globalThis.fetch = realFetch
+        }
+    })
+
+    it('回應之error.code為數值、布林時仍列入訊息; 成功回應(status completed)之incomplete_details.reason為不可轉值者不受影響(2026-12-16 da1221c)', async function() {
+        //規格(同上案): 僅物件與陣列視為未給; 數值與布林照舊呈現, 成功路徑行為不變
+        let realFetch = globalThis.fetch
+        let body = ''
+        globalThis.fetch = async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
+        try {
+            body = JSON.stringify({ status: 'failed', error: { code: 500 }, output: [] })
+            let t1 = await dispatchApiOpenaiResponses('abc', { baseURL: 'http://127.0.0.1:9/v1', model: 'm', maxRetries: 0 })
+            body = JSON.stringify({ status: 'completed', incomplete_details: { reason: { toString: 1 } }, output: [{ type: 'message', content: [{ type: 'output_text', text: 'OK' }] }] })
+            let t2 = await dispatchApiOpenaiResponses('abc', { baseURL: 'http://127.0.0.1:9/v1', model: 'm', maxRetries: 0 })
+            body = JSON.stringify({ status: 'failed', error: { code: true }, output: [] })
+            let t3 = await dispatchApiOpenaiResponses('abc', { baseURL: 'http://127.0.0.1:9/v1', model: 'm', maxRetries: 0 })
+            assert.strict.deepEqual([t1.ok, t1.errorType, t1.error], [false, 'incomplete', 'INCOMPLETE_RESPONSE: status=failed (500)'])
+            assert.strict.deepEqual([t2.ok, t2.stdout, t2.finishReason, t2.truncated], [true, 'OK', 'stop', false])
+            assert.strict.deepEqual([t3.ok, t3.errorType, t3.error], [false, 'incomplete', 'INCOMPLETE_RESPONSE: status=failed (true)'])
+        }
+        finally {
+            globalThis.fetch = realFetch
+        }
     })
 
 })

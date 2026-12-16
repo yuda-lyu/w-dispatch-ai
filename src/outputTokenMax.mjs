@@ -1,6 +1,6 @@
-import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
-import iseint from 'wsemi/src/iseint.mjs'
+import getEnvValue from 'wsemi/src/getEnvValue.mjs'
+import castPintOr from './castPintOr.mjs'
 
 
 // outputTokenMax.mjs — opencode單次回應輸出上限(OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX)之決定與注入(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)
@@ -15,7 +15,8 @@ import iseint from 'wsemi/src/iseint.mjs'
 //
 // 【取值優先序(高→低)】
 //   ① opt.outputTokenMax: 有效正整數(數字或數字字串)即採用, 蓋過下列呼叫端環境;
-//   ② 子進程環境中呼叫端已設之有效值: opt.env內之同名變數(Windows不分大小寫), 無則本行程process.env之同名變數(execCli會把process.env併入子進程環境) → 原樣保留不改;
+//   ② 子進程環境中呼叫端已設之有效值: opt.env內之同名變數(Windows不分大小寫; 大小寫變體並存時取字典序第一個, 即Node傳給子進程者, 查找交wsemi getEnvValue), 無則本行程process.env之同名變數(execCli會把process.env併入子進程環境) → 原樣保留不改;
+//      需注入時(有效值不在子進程所見處), opt.env內同名之全部大小寫變體一併移除(Windows; 其他平台只移除名稱完全相同者), 注入之全大寫名稱於字典序亦居首, 子進程必取注入值;
 //   ③ 套件預設DEFAULT_OUTPUT_TOKEN_MAX。
 //   無效值(非正整數、0、負數、小數、空字串、Infinity、超出安全整數、包裝物件、布林)一律視為未給(依dspec輸入參數之檢測機制 K3), 不報錯、不回顯值;
 //   呼叫端環境內之無效值等同CLI本就忽略之值, 故以第③項覆蓋。
@@ -60,31 +61,34 @@ let DEFAULT_OUTPUT_TOKEN_MAX = 128000
  *
  */
 function castOutputTokenMax(v) {
-    if (!iseint(v, { min: 1 })) {
-        return null
-    }
-    let n = typeof v === 'number' ? v : Number(String(v).trim())
-    return Number.isSafeInteger(n) && n > 0 ? n : null
+
+    //判定即本套件之正整數正規化(castPintOr; iseint以安全整數判定且字串須無精度遺失, 故回傳值必為正之安全整數; 2026-12-15 da1221 DA5, 與舊自寫版對拍無差異)
+    return castPintOr(v, null)
 }
 
 
 /**
- * 在環境物件中找出某變數之實際鍵名(Windows環境變數名不分大小寫, 其他平台區分)
+ * 自環境物件取某變數之鍵名與值(查找規則交wsemi getEnvValue: Windows不分大小寫, 其他平台區分; 大小寫變體並存時取字典序第一個, 同Node傳給子進程者)
+ * 鍵在而值為undefined者仍回{ key, value: undefined }(execCli併入時該鍵之undefined代表自子進程環境移除, 與「無此鍵」不同: 前者不再看本行程之同名變數)
  *
  * @param {Object} env 輸入環境物件
  * @param {String} name 輸入變數名
- * @returns {String|null} 回傳實際鍵名, 無則null
+ * @returns {Object|null} 回傳{ key, value }，無則null
  */
-function findEnvKey(env, name) {
-    if (!isobj(env)) {
-        return null
-    }
-    let ks = Object.keys(env)
-    if (process.platform === 'win32') {
-        let lc = name.toLowerCase()
-        return ks.find((k) => k.toLowerCase() === lc) || null
-    }
-    return ks.includes(name) ? name : null
+function lookupEnv(env, name) {
+    return isobj(env) ? getEnvValue(env, name, { keepUndefined: true }) : null
+}
+
+
+/**
+ * 某鍵是否與變數名為同一環境變數(同樣交getEnvValue判定，不另寫大小寫規則)
+ *
+ * @param {String} k 輸入待判定之鍵名
+ * @param {String} name 輸入變數名
+ * @returns {Boolean} 回傳是否同名布林值
+ */
+function isSameEnvName(k, name) {
+    return getEnvValue({ [k]: 0 }, name, { keepUndefined: true }) !== null
 }
 
 
@@ -108,18 +112,19 @@ function findEnvKey(env, name) {
  */
 function applyOutputTokenMax(env, optValue, procEnv = process.env) {
     let base = isobj(env) ? env : {}
-    let kUser = findEnvKey(base, OUTPUT_TOKEN_MAX_ENV)
+    let hitUser = lookupEnv(base, OUTPUT_TOKEN_MAX_ENV)
 
     //① opt.outputTokenMax
     let nOpt = castOutputTokenMax(optValue)
     //② 呼叫端環境: opt.env有該鍵(不論值)即以它為準(execCli併入時它蓋過process.env), 否則看本行程環境
+    //   大小寫變體並存(Windows)時檢測之值取子進程實際所見者(字典序第一個), 不取插入序第一個(2026-12-15 da1221 DA2)
     let nEnv = null
-    if (kUser !== null) {
-        nEnv = castOutputTokenMax(get(base, kUser, null))
+    if (hitUser !== null) {
+        nEnv = castOutputTokenMax(hitUser.value)
     }
     else {
-        let kProc = findEnvKey(procEnv, OUTPUT_TOKEN_MAX_ENV)
-        nEnv = kProc !== null ? castOutputTokenMax(get(procEnv, kProc, null)) : null
+        let hitProc = lookupEnv(procEnv, OUTPUT_TOKEN_MAX_ENV)
+        nEnv = hitProc !== null ? castOutputTokenMax(hitProc.value) : null
     }
 
     if (nOpt === null && nEnv !== null) {
@@ -127,8 +132,12 @@ function applyOutputTokenMax(env, optValue, procEnv = process.env) {
     }
     let n = nOpt !== null ? nOpt : DEFAULT_OUTPUT_TOKEN_MAX
     let out = { ...base }
-    if (kUser !== null) {
-        delete out[kUser] //大小寫異名之舊鍵移除, 避免子進程環境同名重複
+
+    //同名(依平台之大小寫規則)之全部舊鍵移除, 避免子進程環境同名重複而取到舊值(只刪一個時, 另一個大小寫變體仍可能因字典序在前而勝過注入值; 2026-12-15 da1221 DA2)
+    for (let k of Object.keys(out)) {
+        if (isSameEnvName(k, OUTPUT_TOKEN_MAX_ENV)) {
+            delete out[k]
+        }
     }
     out[OUTPUT_TOKEN_MAX_ENV] = String(n)
     return { env: out, value: n, source: nOpt !== null ? 'opt' : 'default' }

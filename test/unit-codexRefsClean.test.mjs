@@ -6,6 +6,7 @@ import { execFileSync, spawnSync } from 'child_process'
 import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -68,6 +69,8 @@ let refsOf = (cwd) => git(cwd, 'for-each-ref', '--format=%(refname)').split('\n'
 
 
 describe('codex派工結束後清除refs/codex/*(排程第388項②)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 
@@ -185,8 +188,11 @@ describe('codex派工結束後清除refs/codex/*(排程第388項②)', function(
         let d = newRepo()
         let r = await call(d, [], { cleanCodexRefs: true })
         assert.strict.deepEqual(JSON.parse(r.stdout).args.some((a) => /clean/i.test(a)), false)
-        let src = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cleanCodexRefs.mjs'), 'utf8').split(/\r?\n/).map((ln) => ln.replace(/\/\/.*$/, '')).join('\n')
-        assert.strict.deepEqual([/execFile\(/.test(src), /windowsHide:\s*true/.test(src), /execSync|exec\(|spawnSync|\bspawn\(/.test(src)], [true, true, false])
+        let src = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cleanCodexRefs.mjs'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split(/\r?\n/).map((ln) => ln.replace(/\/\/.*$/, '')).join('\n') //先去區塊註解(JSDoc內之說明文字不算程式碼; 2026-12-15 da1221), 再去行註解
+
+        //2026-12-15 da1221 DA4: git子行程改經wsemi execCli(單一擁有者, windowsHide由它設定), 本檔不再自起子行程; 改前斷言為[execFile(在, windowsHide:true在, 其餘起行程API不在]=[true,true,false]
+        let wsemiSrc = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'wsemi', 'src', 'execCli.mjs'), 'utf8')
+        assert.strict.deepEqual([/execCli\(/.test(src), /execFile|windowsHide|execSync|exec\(|spawnSync|\bspawn\(|child_process/.test(src), /windowsHide:\s*true/.test(wsemiSrc)], [true, false, true])
 
         //自用鍵須列入OWN_KEYS(execCli對未知鍵不報錯, 行為上無從觀察, 故以原始碼判: 不列則該鍵隨optCli原樣轉傳execCli; 變異R06)
         let cx = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'dispatchCodex.mjs'), 'utf8').split(/\r?\n/).map((ln) => ln.replace(/\/\/.*$/, '')).join('\n')

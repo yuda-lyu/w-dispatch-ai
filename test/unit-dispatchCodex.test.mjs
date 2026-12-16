@@ -3,11 +3,14 @@ import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import spawnFailCases, { envUnreadableOpt } from './tools/spawnFailCasesForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('dispatchCodex', function() {
+
+    cliGuard()
 
     let fake = null
     let bad = null

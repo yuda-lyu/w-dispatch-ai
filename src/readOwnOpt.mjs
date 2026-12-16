@@ -14,6 +14,8 @@ import { errMsg } from './callUserFn.mjs'
 //   若視為未給, 會改用預設帳號／預設端點而不自知, 故回錯誤訊息由呼叫端以其失敗通道回報(rd.strict之判準; 訊息不回顯該值)。
 //   只有undefined、null為未給(V4); 2026-12-13起原始值(字串、數字、布林)與陣列亦拒收(修前視為{})。唯makeArrayCoverageValidator之鍵不涉安全而留寬鬆(options.lenient, 帳本R-OWNOPT-1之例外)。
 //【鍵層(V4)】嚴格鍵(未列於general者)讀取拋錯即回錯誤; general列名之一般鍵(只影響逾時、識別字串與回呼之類)讀取拋錯視為未給、由呼叫端取預設。新增鍵時預設為嚴格。
+//   keys與general之差異(2026-12-15 da1221第8項①): 只列於keys者為嚴格鍵——讀取拋錯即回錯誤, 且不走opt.debug之除錯提示(嚴格鍵給了而無效由下游入口自行拒收); 同時列於keys與general者為一般鍵——
+//   讀取拋錯視為未給, 且opt.debug恰為true時依GENERAL_FORMATS提示(列於general而未列於GENERAL_FORMATS者仍不提示); 只列於general而不在keys者, 非all模式不會被讀取, all模式下若為opt之自有鍵則照一般鍵讀取。
 //【全部自有鍵模式(options.all)】派工入口會把未列名之鍵原樣轉傳execCli(onStdout、maxBuffer、spawnGate等), 故除keys外另取opt之全部自有可列舉字串鍵(Object.keys), 一律為嚴格鍵(讀取拋錯即回錯誤;
 //   修前該類getter拋錯使async函數reject); 快照為無原型物件, 其後lodash get與omit只見自有鍵。Symbol鍵與不可列舉鍵不取。
 //【一般鍵之除錯提示(dspec K3、V20、K9; 2026-12-14排程第989項)】opt.debug恰為true時, general列名之一般鍵若「給了(非undefined、null)而無效」(格式不符或讀取拋錯; 下游視為未給而取預設),
@@ -49,8 +51,8 @@ let isRealArray = (v) => {
  *
  * @param {String} tag 輸入來源標籤字串
  * @param {*} opt 輸入呼叫端之設定物件(undefined、null為未給; 其餘須為一般物件)
- * @param {Array} keys 輸入本函數會讀取之鍵名字串陣列
- * @param {Array} [general=[]] 輸入keys之中屬一般鍵者之字串陣列(讀取拋錯時視為未給)，其餘為嚴格鍵，預設[]
+ * @param {Array} keys 輸入本函數會讀取之鍵名字串陣列；只列於keys者為嚴格鍵(讀取拋錯即回錯誤，且不走opt.debug之除錯提示)
+ * @param {Array} [general=[]] 輸入keys之中屬一般鍵者之字串陣列(讀取拋錯時視為未給；opt.debug為true且該鍵列於GENERAL_FORMATS者，給了而無效時另提示一則)，其餘為嚴格鍵，預設[]；只列於general而不在keys者，非all模式不讀取、all模式下若為opt之自有鍵則照一般鍵讀取
  * @param {Object} [options={}] 輸入選項物件，預設{}。options.all為true時另取opt之全部自有可列舉字串鍵(皆為嚴格鍵，general列名者除外)，且opt非一般物件即回錯誤(不論keys);options.lenient為true時原始值與陣列視為未給(舊行為，只給鍵不涉安全之入口)
  * @returns {Object} 回傳物件，內含o(無原型物件，只含有值(非undefined)之自有鍵)、err(opt給了而非一般物件、opt讀取拋錯、或任一嚴格鍵讀取拋錯時之訊息；否則空字串)與bad(''、'invalid'為opt非一般物件、'unreadable'為opt或嚴格鍵讀取拋錯)
  * @example

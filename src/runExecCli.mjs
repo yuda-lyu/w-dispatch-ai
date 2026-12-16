@@ -9,6 +9,7 @@ import strTruncate from 'wsemi/src/strTruncate.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
 import { attachErrorType } from './getErrorType.mjs'
+import { isTimeoutFail } from './failReason.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
@@ -25,7 +26,7 @@ import { readEnvOpt } from './readSafeOpt.mjs'
 import { addErrorDetail, withOutputInfo, createTailCapture } from './failureDiag.mjs'
 import { readAttemptHints, retryFits, capByHints, createCutTracker } from './attemptDeadline.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { snapOwn, snapChain, mergeOwn, ownGet, execCliOpt } from './ownObj.mjs'
+import { snapOwn, snapChain, mergeOwn, ownGet } from './ownObj.mjs'
 
 
 // runExecCli.mjs — CLI類轉接器呼叫wsemi之execCli之單一入口(四家轉接器共用, 規則只寫一處)
@@ -171,8 +172,7 @@ function isTransientFailure(r, fastMs = TRANSIENT_RETRY_DEFAULTS.fastMs, skipLog
     if (!isobj(r) || r.ok === true) {
         return false
     }
-    let error = get(r, 'error', '')
-    if (isstr(error) && error.indexOf('TIMEOUT') === 0) {
+    if (isTimeoutFail(r)) { //逾時不算(execCli之失敗結果依failReason, 無者依error以TIMEOUT開頭; 見failReason.mjs)
         return false
     }
     let d = get(r, 'durationMs', null)
@@ -241,14 +241,14 @@ async function runExecCli(exe, args, opt0 = {}) {
     //例外: 呼叫端以Object.create(自訂原型)給者(其原型鏈在Object.prototype之前; 測試unit-runExecCliRetrySeam S1釘住其retryDelayMs亦採用, 外審neon #3)先展平為無原型快照(沿鏈至Object.prototype之前, 每鍵一次),
     //Object.prototype本身之鍵不取, 故污染時結果不變
     let src0 = opt0
-    let pr0 = opt0 !== null && typeof opt0 === 'object' && !Array.isArray(opt0) ? Object.getPrototypeOf(opt0) : null
-    if (pr0 !== null && pr0 !== Object.prototype) {
-        try {
-            src0 = snapChain(opt0)
+    try {
+        let pr0 = opt0 !== null && typeof opt0 === 'object' && !Array.isArray(opt0) ? Object.getPrototypeOf(opt0) : null //已撤銷之Proxy、getPrototypeOf陷阱拋錯者亦在try內
+        if (pr0 !== null && pr0 !== Object.prototype) {
+            src0 = snapChain(opt0) //原型鏈超過上限(含循環)亦拋錯
         }
-        catch {
-            return getErrorResult('opt is not readable: a property is unreadable') //固定訊息(不轉述例外文字)
-        }
+    }
+    catch {
+        return getErrorResult('opt is not readable: a property is unreadable') //固定訊息(不轉述例外文字)
     }
     let rown = readOwnOpt('w-dispatch-ai runExecCli', src0, [], [], { all: true })
     if (rown.err !== '') {
@@ -534,8 +534,8 @@ async function runExecCli(exe, args, opt0 = {}) {
         }
     }
 
-    //交execCli之設定物件一律經execCliOpt組成(mergeOwn不蓋undefined, 上游以undefined表示「未給」之base.validate、base.env等不會留在結果, 而wsemi execCli逐鍵以get讀取其opt副本,
-    //未給之鍵會讀到被污染之Object.prototype同名鍵: 污染validate使成功結果變errorType 'validation', 污染env、cwd、input則改變子行程之環境、工作目錄與stdin; 見ownObj.mjs execCliOpt)
+    //交execCli之設定物件一律經mergeOwn組成(無原型之自有鍵物件; 不蓋undefined, 上游以undefined表示「未給」之base.validate、base.env等不會留在結果;
+    //wsemi 1.9.114起execCli只讀opt之自有屬性, 被污染之Object.prototype上之validate、env、cwd、input不會被讀到: 污染validate曾使成功結果變errorType 'validation', 污染env、cwd、input曾改變子行程之環境、工作目錄與stdin)
     let validator = buildOutputValidator(get(opt, 'validate', null))
     let base = snapOwn(opt) //無原型(其後以mergeOwn組成每次呼叫execCli之設定物件, 亦為無原型)
     base.env = envValue
@@ -603,7 +603,7 @@ async function runExecCli(exe, args, opt0 = {}) {
         //重試不重新守門(同execCli內部重試之已知限制); 無期限時各次重試沿用首次之逾時
         let seam = (hints !== null || stopFn !== null) && maxRetries > 0 ? createSeam(g0.tmo, g0.callerBound, true) : null
         //接縫路徑之間隔以本層判定之retryDelayMs交execCli(同修前接管以此值計間隔; 呼叫端之值經原型鏈或getter取得者, 展開之base不含或與之不同, 外審neon #3; 同有驗證路徑)
-        let rRaw0 = await execCli(exe, args, execCliOpt(base, { timeoutMs: g0.tmo }, seam !== null ? mergeOwn(seam.opt, { retryDelayMs }) : null))
+        let rRaw0 = await execCli(exe, args, mergeOwn(base, { timeoutMs: g0.tmo }, seam !== null ? mergeOwn(seam.opt, { retryDelayMs }) : null))
         let s0 = seam !== null && seam.held() !== null ? seam.held() : await shape(rRaw0)
         let r0 = s0.fail !== null ? s0.fail : s0.r
         if (seam === null) {
@@ -632,7 +632,7 @@ async function runExecCli(exe, args, opt0 = {}) {
                 let m1 = Math.min(g1.tmo, capByDeadline(g1.ed))
                 let capL = capByHints(timeoutMs, hints)
                 let tmo1 = Math.min(m1, capL)
-                let s1 = await shape(await execCli(exe, args, execCliOpt(base, { maxRetries: 0, timeoutMs: tmo1 })))
+                let s1 = await shape(await execCli(exe, args, mergeOwn(base, { maxRetries: 0, timeoutMs: tmo1 })))
                 let r1 = s1.fail !== null ? s1.fail : s1.r
                 cut.note(tmo1, r1, hints !== null && g1.ed.callerBound && !(capL < m1))
                 return withGate(cut.mark(attachErrorType({ ...r1, attempts: a0 + get(r1, 'attempts', 1) })))
@@ -664,7 +664,7 @@ async function runExecCli(exe, args, opt0 = {}) {
         //有期限時本層接管非驗證失敗之重試(execCli之maxRetries 0, 沿用其不重試判準), 令每次重試皆受期限約束(不改用接縫之理由見檔頭【重試接縫】④)
         let seam = !trPending && hints === null && stopFn !== null ? createSeam(tmo, cb, false) : null
         lastDone = null
-        let rRaw = await execCli(exe, args, execCliOpt(base, { timeoutMs: tmo, maxRetries: (trPending || hints !== null) ? 0 : maxRetries - used, retryDelayMs }, seam !== null ? seam.opt : null))
+        let rRaw = await execCli(exe, args, mergeOwn(base, { timeoutMs: tmo, maxRetries: (trPending || hints !== null) ? 0 : maxRetries - used, retryDelayMs }, seam !== null ? seam.opt : null))
         if (trPending) {
             trAtt += get(rRaw, 'attempts', 1)
             trPending = false

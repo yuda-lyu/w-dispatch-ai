@@ -5,6 +5,7 @@ import dispatchApiTypesafeSystemone from '../src/dispatchApiTypesafeSystemone.mj
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -38,6 +39,8 @@ let Q = {
 
 
 describe('三家REST轉接器之錯誤路徑金鑰遮蔽(tdai4b)', function() {
+
+    cliGuard()
 
     let svr = null
 
@@ -105,7 +108,7 @@ describe('三家REST轉接器之錯誤路徑金鑰遮蔽(tdai4b)', function() {
                 )
             })
 
-            it('S5 啟動前params錯誤之外來例外訊息(body之toJSON、標頭值之toString拋出夾帶金鑰)以***遮蔽, 且零次請求', async function() {
+            it('S5 啟動前params錯誤之外來例外訊息(body之toJSON、標頭值之toString拋出夾帶金鑰)不回顯(固定詞彙; 2026-12-15 da1221第7項, 修前為以***遮蔽後之回顯), 且零次請求', async function() {
                 let r1 = await a.call({
                     model: 'echo',
                     body: {
@@ -130,8 +133,8 @@ describe('三家REST轉接器之錯誤路徑金鑰遮蔽(tdai4b)', function() {
                         [r2.ok, r2.errorType, r2.attempts, r2.error, JSON.stringify(r2).includes(KEY)],
                     ],
                     [
-                        [false, 'params', 0, 'body is not JSON-serializable: toJSON saw ***', false],
-                        [false, 'params', 0, 'headers is not readable: header saw ***', false],
+                        [false, 'params', 0, 'body is not JSON-serializable: serialization threw (a toJSON, a getter, a BigInt or a circular reference)', false],
+                        [false, 'params', 0, 'headers is not readable: a header getter or a header value toString threw', false],
                     ],
                 )
             })

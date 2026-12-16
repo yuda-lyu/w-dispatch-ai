@@ -2,6 +2,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import { baseErrorOf } from './failureDiag.mjs'
+import { failReasonOf, isTimeoutFail } from './failReason.mjs'
 
 
 // getErrorType.mjs — 由失敗結果推導機器可讀之errorType
@@ -24,6 +25,11 @@ import { baseErrorOf } from './failureDiag.mjs'
 //   不存在之.cmd/.bat(wsemi>=1.9.16)與入口檔缺失之npm shim形狀.cmd(wsemi>=1.9.17)皆為ENOENT且帶pid鍵而值為undefined, 歸'spawn'且不重試
 //   (2026-10-16改寫, 原載「路徑不存在亦歸exec」與「npm shim入口缺失經cmd.exe退路、離開碼1、歸exec且依maxRetries重試」之已知限制, 已由wsemi解除)。
 //   不帶pid鍵之輸入(非execCli結果)以ENOENT/ENAMETOOLONG字樣判定。
+//
+// 【CLI類改依failReason(2026-12-15 da1221第2項; wsemi 1.9.114起execCli失敗結果帶failReason與errorCode)】CLI類結果(帶自有failReason者)之逾時、啟動失敗、驗證失敗由結構化欄位判別,
+//   不再比對error文字(詞彙與讀法見failReason.mjs): 'timeout'／'stuck'→timeout; 'error'或isSpawnFail→spawn; 'validate'→validation; 其餘→exec。
+//   既有errorType值與判準不變(原文字判準於execCli原生error形狀下恆與failReason一致); 差別在error文字被改寫或恰含該字樣而實際非該類時以failReason為準。
+//   api類結果(REST轉接器, 無failReason)與合成之失敗結果(getErrorResult等)照舊依error文字與結構。
 //
 // 【errorType一覽(僅失敗結果帶此欄, 成功結果無)】
 //   'params'           參數/設定檢核失敗(進入執行前即被擋, getErrorResult預設)
@@ -55,7 +61,9 @@ import { baseErrorOf } from './failureDiag.mjs'
 //                      2026-11-16起(Gitea #158)訂閱(opencode-go)到頂(`OpenCode Go usage limit reached`)時同形(分類詞`[Go usage limit]`, 另帶limitScope 'key'與可解析時之limitWindow／limitResetsInMs／limitUntil)
 //   'denied'           opencode之`ask`權限被自動拒絕而整個工作階段結束(離開碼仍為0; 僅dispatchOpencode; 2026-11-22起, 排程第454項, 判讀見opencodeDeny.mjs檔頭):
 //                      error以'PERMISSION_DENIED:'開頭, 另帶failureDetail(被拒之簽章行或工具)、deniedTool(事件流所見被拒之工具名, 無則空字串)、deniedRule(stderr所見之類別與樣式, 無則空字串);
-//                      屬規則決定(同規則下模型再發同樣之呼叫必被拒), 遞補層整組跳過、改派下一條目; 由dispatchOpencode直接給定, 非本函數推導
+//                      屬規則決定(同規則下模型再發同樣之呼叫必被拒), 遞補層整組跳過、改派下一條目; 由dispatchOpencode直接給定, 非本函數推導;
+//                      2026-12-15起(da1221第3項)另含doom_loop(同一工具以相同輸入連續3次之詢問, 非互動自動拒絕並以離開碼1結束; stderr見其簽章行且離開碼非0時判定, deniedRule為`doom_loop (工具名)`,
+//                      error寫明處置: config.permission加doom_loop: 'allow'並以timeoutMs收住真迴圈; 其他類別於離開碼非0時仍為'exec', 見opencodeDeny.mjs檔頭【doom_loop】)
 //   'budget'           時間預算用盡(僅dispatchAiFallback)
 //
 // 【failureKind: 與errorType並存之另一欄位(2026-10-25 dispatch-run01)】errorType只機械分「http/exec/fetch…」, 同為HTTP 400就分不出「沒額度」與「脈絡過長」,
@@ -98,7 +106,8 @@ function isSpawnFail(r) {
 /**
  * 由失敗結果物件推導機器可讀之errorType(僅機械可判者，其餘歸'exec'，不猜測)
  *
- * error以TIMEOUT開頭為'timeout'；
+ * 帶failReason者(execCli之失敗結果)依結構化欄位：'timeout'、'stuck'為'timeout'，'error'或isSpawnFail為'spawn'，'validate'為'validation'，其餘為'exec'，不比對error文字；
+ * 無failReason者(api類、合成結果)：error以TIMEOUT開頭為'timeout'；
  * 帶自有pid鍵且其值為undefined、code為null(execCli之子進程未能啟動，不論錯誤碼，見isSpawnFail)，或error含ENOENT或ENAMETOOLONG(不帶pid鍵之輸入)為'spawn'；
  * 恰為OUTPUT_VALIDATION_FAILED為'validation'；
  * 其餘失敗一律'exec'(各家CLI字樣不同且隨版本漂移，不維護簽章表)。
@@ -124,6 +133,25 @@ function isSpawnFail(r) {
  *
  */
 function getErrorType(r) {
+
+    //CLI類(wsemi execCli之失敗結果, 1.9.114起帶failReason)以結構化欄位判別, 不比對error文字(2026-12-15 da1221第2項; 詞彙見failReason.mjs):
+    //'timeout'／'stuck'為逾時; 'error'或結構上之未能啟動(isSpawnFail, 涵蓋failReason為'params'而於spawn時即被node擋下者, 如參數或環境變數含空字元)為spawn;
+    //'validate'為validation; 其餘('exit'、'signal'、'truncated'、未啟動前之'params')一律exec——錯誤文字恰含TIMEOUT或ENOENT字樣者不因文字改判
+    let fr = failReasonOf(r)
+    if (fr !== null) {
+        if (isTimeoutFail(r)) {
+            return 'timeout'
+        }
+        if (fr === 'error' || isSpawnFail(r)) {
+            return 'spawn'
+        }
+        if (fr === 'validate') {
+            return 'validation'
+        }
+        return 'exec'
+    }
+
+    //無failReason者(api類結果、合成之失敗結果)照舊以error文字判定
     let error = get(r, 'error', '')
     if (!isestr(error)) {
         return 'exec'
@@ -140,7 +168,7 @@ function getErrorType(r) {
         return 'spawn'
     }
 
-    //其餘輸入沿用字樣判定(實為不帶pid鍵之非execCli結果; execCli已啟動者之error為離開碼、訊號、逾時或驗證字樣, 不含此二字)
+    //其餘輸入沿用字樣判定(不帶pid鍵、不帶failReason之非execCli結果, 如REST之FETCH_ERROR: ENOENT)
     if (error.includes('ENOENT') || error.includes('ENAMETOOLONG')) {
         return 'spawn'
     }

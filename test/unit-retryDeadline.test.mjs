@@ -8,6 +8,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD, T_HTTP } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -28,6 +29,8 @@ let CLI_BUDGET = T_CHILD + 1000
 
 
 describe('[真時間] 期限約束重試(da402 DA-6)', function() {
+
+    cliGuard()
 
     let srv = null
     let fdTmp = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'di402-retrydeadline')

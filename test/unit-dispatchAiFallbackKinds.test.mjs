@@ -8,6 +8,7 @@ import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -71,6 +72,8 @@ process.stdin.on('end', () => {
 
 
 describe('dispatchAiFallback failureKind處置', function() {
+
+    cliGuard()
 
     let srv = null
     let fake = null

@@ -11,8 +11,9 @@ import runExecCli from './runExecCli.mjs'
 import getErrorType from './getErrorType.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { readStrOpt, readEnvOpt } from './readSafeOpt.mjs'
-import { awaitUserFn, readCallerObj, errMsg } from './callUserFn.mjs'
+import { awaitUserFn, readCallerObj, REASON_UNEXPECTED } from './callUserFn.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
+import { redactApiKeyText } from './redactText.mjs'
 
 
 // filterOpencodeFree.mjs — 以`opencode models`之輸出過濾目錄(providers)之opencode免費條目, 回報「目前確實供應」者(帳本R-OCFREE-1)
@@ -233,7 +234,7 @@ async function filterOpencodeFree(providers = providersDefault, opt = {}) {
         if (isfun(query)) {
             let u = await awaitUserFn(() => query({ exe, args, timeoutMs, refresh: refreshed }), timeoutMs)
             if (u.state === 'threw') {
-                return fail('query', `query threw: ${u.msg}`)
+                return fail('query', `query threw: ${redactApiKeyText(u.msg, [])}`) //注入函數之拋錯文字為診斷用, 先遮蔽金鑰樣式(2026-12-16 da1221b)
             }
             if (u.state === 'timeout') {
                 return fail('timeout', `query timed out: ${u.msg}`)
@@ -301,10 +302,10 @@ async function filterOpencodeFree(providers = providersDefault, opt = {}) {
             durationMs: Date.now() - t0,
         }
     }
-    catch (err) {
+    catch {
 
-        //最後防線: 不reject
-        return fail('other', errMsg(err))
+        //最後防線: 不reject; 例外來源不明(可能為呼叫端物件之getter或Proxy), 不轉述其文字(2026-12-16 da1221b)
+        return fail('other', REASON_UNEXPECTED)
     }
 }
 

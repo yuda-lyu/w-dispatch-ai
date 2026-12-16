@@ -7,6 +7,7 @@ import createFileStore from '../src/wkf/createFileStore.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -33,6 +34,8 @@ function memStore(cooling = {}, extra = {}) {
 
 
 describe('dispatchAiFallback 冷卻紀錄與加長(da402 DA-4)', function() {
+
+    cliGuard()
 
     let srv = null
     let fake = null

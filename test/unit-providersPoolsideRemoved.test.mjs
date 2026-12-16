@@ -6,6 +6,7 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import readEnvFile from '../src/readEnvFile.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -29,6 +30,8 @@ let REST_ID = 'poolside:laguna-s-2.1'
 
 
 describe('providers: 內建條目不含poolside(2026-11-21移除laguna兩條目)', function() {
+
+    cliGuard()
 
     it('內建providers不含「poolside:」或「oc:poolside/」前綴之條目, 兩個已移除之id皆查無', function() {
         //規格: 使用者指示①「自內建providers移除Poolside laguna之兩條目」
@@ -104,6 +107,8 @@ describe('providers: 內建條目不含poolside(2026-11-21移除laguna兩條目)
 
 describe('通用機制不改: 使用端自訂條目仍可用任意envVar(含POOLSIDE_KEYS)', function() {
 
+    cliGuard()
+
     let TMP = path.join(ROOT, 'test', '_tmp', 'providersPoolsideRemoved')
 
     before(function() {
@@ -148,6 +153,8 @@ describe('通用機制不改: 使用端自訂條目仍可用任意envVar(含POOL
 
 
 describe('文件同步: providers.mjs檔頭漂移紀錄與README(2026-11-21)', function() {
+
+    cliGuard()
 
     it('providers.mjs: 兩條目區塊已移除(無id字面), 檔頭有2026-11-21漂移紀錄(日期、/models仍列而POST一律400之訊息、兩個版本代號、使用者指示、37 → 35、POOLSIDE_KEYS已無內建條目使用)', function() {
         let s = read('src/providers.mjs')

@@ -17,6 +17,7 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_NO_TIMEOUT, T_CHILD, T_HTTP, mapForms, brief } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -52,6 +53,8 @@ function expectOf(kind, failType = 'validation') {
 
 
 describe('自訂validate之回傳形態(CLI、REST、遞補層同規則)', function() {
+
+    cliGuard()
 
     let fakes = {}
     let svr = null

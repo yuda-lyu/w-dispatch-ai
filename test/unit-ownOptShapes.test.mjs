@@ -10,6 +10,7 @@ import opencodeGoUsage from '../src/opencodeGoUsage.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -30,6 +31,8 @@ class Holder {}
 
 
 describe('readOwnOpt自身之契約(S1、S5)', function() {
+
+    cliGuard()
 
     let bads = () => [
         ['number', 5],
@@ -131,6 +134,8 @@ describe('readOwnOpt自身之契約(S1、S5)', function() {
 
 describe('makeArrayCoverageValidator: 一般鍵onReject與嚴格鍵之getter拋錯(S6)', function() {
 
+    cliGuard()
+
     //withGetter, 回傳[含拋錯getter之opt, 讀取次數計數]; getter拋出之訊息含SECRET, 供檢查不被回顯
     let withGetter = (name) => {
         let n = { read: 0 }
@@ -171,6 +176,8 @@ describe('makeArrayCoverageValidator: 一般鍵onReject與嚴格鍵之getter拋�
 
 
 describe('工作流函數對給了而非一般物件之opt: 失敗結果之全部欄位(S2)', function() {
+
+    cliGuard()
 
     let kinds = () => [['number', 5], ['string', 'x'], ['array', []], ['class instance', new Holder()]]
 
@@ -225,6 +232,8 @@ describe('工作流函數對給了而非一般物件之opt: 失敗結果之全�
 
 describe('opencodeGoUsage之params失敗(S3)', function() {
 
+    cliGuard()
+
     it('opt給了而非一般物件: code為null、durationMs為有限之非負數、noGoSubscription為false(不送請求)', async function() {
         let rows = []
         for (let o of [5, 'x', [], new Holder()]) {
@@ -239,6 +248,8 @@ describe('opencodeGoUsage之params失敗(S3)', function() {
 
 
 describe('dispatchAiWkf綁定之工作流函數: defaults併入callOpt且呼叫端之callOpt逐項覆寫(S4)', function() {
+
+    cliGuard()
 
     let fake = null
     let providers = null

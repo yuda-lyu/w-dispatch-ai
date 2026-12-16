@@ -10,6 +10,7 @@ import { DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotals } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -118,6 +119,8 @@ let seg = (id) => {
 
 
 describe('providers新增條目: muse-ember、subq-savant、flint-v1.1(oc:)與subq-savant(ocgo:)(2026-12-13 dai1139)', function() {
+
+    cliGuard()
 
     describe('欄位(N1; 整物件斷言)', function() {
 
@@ -469,7 +472,7 @@ process.stdin.on('end', () => {
         it('README行為變更第125條(2026-12-13 dai1139b改寫、dai1139c再改): 新增五條且移除四條付費ocgo:、排序依實測且不依隱私、官方Privacy原文逐字(含Go版muse-ember)、不再有「勿走這三條」、實測範圍(subq只測到約100萬、flint脈絡長度補測)、REST 429不收zen:版、muse Go由未收改已收(dai1139c以key#1四項皆過)、使用上限、對1.0.153之37 → 38、tidepool重測仍失敗與下游提醒、移除4條之改前改後與須做之事', function() {
             let t = read('README.md')
             let r = [
-                t.includes('**未發布（預計 1.0.154；dai1139、dai1139b 與 dai1139c，使用者明示收錄並訂常設規則，2026-12-13；新增 5 個、移除 4 個內建條目。**含行為改變（Breaking changes）**：移除之 4 個 `ocgo:` 條目，`pick` 指名者改列入 `missing`；全取者之遞補鏈變長；內建 providers 37 → 38 條）**：'),
+                t.includes('**1.0.154（dai1139、dai1139b 與 dai1139c，使用者明示收錄並訂常設規則，2026-12-13；新增 5 個、移除 4 個內建條目。**含行為改變（Breaking changes）**：移除之 4 個 `ocgo:` 條目，`pick` 指名者改列入 `missing`；全取者之遞補鏈變長；內建 providers 37 → 38 條）**：'),
                 t.includes('125. ①**新增內建條目 `oc:opencode/muse-ember-1.1-free`、`oc:opencode/subq-savant-1.4-free`、`oc:opencode/flint-v1.1-free`、`ocgo:opencode-go/subq-savant-1.4-free`、`ocgo:opencode-go/muse-ember-1.1-free`**'),
                 t.includes('明給 `outputTokenMax: 32000`（明給此值者由三條變為四條；其值不變）'),
                 t.includes('②**排序與隱私**（2026-12-13 dai1139b 改寫；') && t.includes('`muse-ember-1.1-free` → `subq-savant-1.4-free` → `flint-v1.1-free`') && t.includes('三條之間**不依隱私字樣**'),

@@ -13,6 +13,7 @@ import runExecCli from '../src/runExecCli.mjs'
 import { createGateState, defaultImages } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -63,6 +64,8 @@ let cliTrace = (timeline) => (e) => {
 
 
 describe('cliSpawnGate之接點: 四個CLI轉接器(R-SPAWNGATE-1)', function() {
+
+    cliGuard()
 
     let fake = null
     before(function() {

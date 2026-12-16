@@ -9,6 +9,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -59,6 +60,8 @@ let entrySrc = (id) => {
 
 
 describe('OpenCode Go之hungerg-free、hy4-flash-free(2026-11-30 da762c收錄, 2026-12-01 dai799因上游下架移除)', function() {
+
+    cliGuard()
 
     describe('已移除(D1)', function() {
 

@@ -15,6 +15,7 @@ import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -56,6 +57,8 @@ let FAKE_BEARER = 'FAKEBEARER9876543210'
 
 
 describe('CLI失敗診斷: 非零離開碼帶回stderr尾段、errorDetail、遮罩; 逾時附尾段', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 
@@ -271,6 +274,8 @@ process.stdin.resume()
 
 describe('opencode日誌對時擷取(必要測試3)', function() {
 
+    cliGuard()
+
     this.timeout(60000)
 
     let fake = null
@@ -394,6 +399,8 @@ describe('opencode日誌對時擷取(必要測試3)', function() {
 
 describe('成功結果帶finish與outputChars (必要測試4)', function() {
 
+    cliGuard()
+
     this.timeout(60000)
 
     let fake = null
@@ -485,6 +492,8 @@ describe('成功結果帶finish與outputChars (必要測試4)', function() {
 
 
 describe('遞補層: 既有失敗分類不因error文字加了原因而改變 (必要測試5, 主控已定4)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

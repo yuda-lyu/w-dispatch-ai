@@ -23,6 +23,7 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -48,6 +49,8 @@ let VALID_ONE = [1, '1', ' 1 ', '1e0']
 
 
 describe('次數類參數以iseint count判定(排程第446項)', function() {
+
+    cliGuard()
 
     //---------- REST四家 ----------
     describe('REST四家之maxRetries', function() {

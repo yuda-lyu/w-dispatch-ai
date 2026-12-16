@@ -3,13 +3,15 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isbol from 'wsemi/src/isbol.mjs'
 import castCountOr from './castCountOr.mjs'
 import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getErrorResult from './getErrorResult.mjs'
-import { readCallerObj, errMsg, errField, asText } from './callUserFn.mjs'
+import { readCallerObj, errMsg, errField, asText, REASON_NOT_SERIALIZABLE, REASON_HEADERS } from './callUserFn.mjs'
 import { checkReadObj } from './readSafeOpt.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
@@ -80,6 +82,14 @@ let DEFAULT_RETRY_DELAY_MS = 5000
 //optTruncate, 裁切失敗結果之內容時於刪節號後標註原始總長度(同execCli)
 let optTruncate = {
     funWithMsg: (str) => `(truncated, total ${str.length} chars)`,
+}
+
+
+//textOrNone, 回應之status、incomplete_details.reason、error.message／code只認字串、數值與布林, 物件與陣列視為未給
+//(同dispatchApiAnthropic之category、各家finishReason之正規化「非字串即未給」): 這些值會進樣板字串,
+//{"toString":1}類之值轉型即拋TypeError而使本函數reject(2026-12-16 da1221c)
+function textOrNone(v) {
+    return (isstr(v) || isnum(v) || isbol(v)) ? v : ''
 }
 
 
@@ -220,9 +230,9 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
     try {
         let j = JSON.parse(txt)
         output = get(j, 'output', null)
-        status = get(j, 'status', '')
-        incompleteReason = get(j, 'incomplete_details.reason', '')
-        failMsg = get(j, 'error.message', '') || get(j, 'error.code', '')
+        status = textOrNone(get(j, 'status', ''))
+        incompleteReason = textOrNone(get(j, 'incomplete_details.reason', ''))
+        failMsg = textOrNone(get(j, 'error.message', '')) || textOrNone(get(j, 'error.code', ''))
         usage = get(j, 'usage', null)
         if (!isobj(usage)) {
             usage = null
@@ -527,8 +537,8 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
     try {
         bodyText = JSON.stringify(body)
     }
-    catch (err) {
-        return getErrorResult(redEarly(`body is not JSON-serializable: ${errMsg(err)}`))
+    catch {
+        return getErrorResult(redEarly(`body is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`)) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
     if (isestr(key)) {
         headers['Authorization'] = `Bearer ${key}`
@@ -541,8 +551,8 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
             headers[k] = String(headers[k])
         }
     }
-    catch (err) {
-        return getErrorResult(redEarly(`headers is not readable: ${errMsg(err)}`))
+    catch {
+        return getErrorResult(redEarly(`headers is not readable: ${REASON_HEADERS}`)) //同上
     }
 
     //secrets, 錯誤路徑須遮蔽之機密值: 全部機密標頭值(Authorization、呼叫端自給之x-api-key等; Content-Type與Accept-Encoding除外)與key本身(伺服器常回顯去掉Bearer前綴之本體)

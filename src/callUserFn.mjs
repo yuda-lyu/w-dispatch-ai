@@ -83,6 +83,14 @@ function asText(v) {
 }
 
 
+//固定原因詞彙(2026-12-15 da1221第7項; dspec〈輸入參數之檢測機制〉V20/K9): 呼叫端之getter、toJSON、toString、Proxy陷阱等外來例外之訊息可能含值或金鑰,
+//站點以params回報「不可讀、不可序列化」時只寫下列詞彙, 不轉述例外文字(errMsg只留給「回報外來函數之失敗」之站點, 如validate拋錯之note、fetch之網路錯誤, 其訊息文件載明且一律先經遮蔽)
+let REASON_UNREADABLE = 'a property is unreadable'
+let REASON_NOT_SERIALIZABLE = 'serialization threw (a toJSON, a getter, a BigInt or a circular reference)'
+let REASON_HEADERS = 'a header getter or a header value toString threw'
+let REASON_UNEXPECTED = 'unexpected error (exception text withheld)' //最後防線(catch-all)用: 走到此處之例外來源不明, 一律不轉述其文字(2026-12-16 da1221b)
+
+
 function errMsg(err) {
     let m = getErrorMessage(err)
     if (m === '') {
@@ -299,9 +307,9 @@ function readCallerObj(v, name) {
         return { ok: true, value: snapOwn(v), msg: '' }
     }
     catch {
-        return { ok: false, value: undefined, msg: `${name} is not readable: a property is unreadable` } //固定詞彙, 不轉述例外文字(V20)
+        return { ok: false, value: undefined, msg: `${name} is not readable: ${REASON_UNREADABLE}` } //固定詞彙, 不轉述例外文字(V20)
     }
 }
 
 
-export { awaitUserFn, callHookSync, probeReadable, assertReadable, readCallerObj, validateNote, adoptThenable, settleUserValue, asText, errMsg, errField }
+export { awaitUserFn, callHookSync, probeReadable, assertReadable, readCallerObj, validateNote, adoptThenable, settleUserValue, asText, errMsg, errField, REASON_UNREADABLE, REASON_NOT_SERIALIZABLE, REASON_HEADERS, REASON_UNEXPECTED }

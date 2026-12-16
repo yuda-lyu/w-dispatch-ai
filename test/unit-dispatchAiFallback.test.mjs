@@ -4,6 +4,7 @@ import { baseErrorOf } from '../src/failureDiag.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -21,6 +22,8 @@ let getInjectedKey = (o) => {
 
 
 describe('dispatchAiFallback', function() {
+
+    cliGuard()
 
     let fake = null
     let svr = null

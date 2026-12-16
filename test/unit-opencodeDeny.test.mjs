@@ -8,6 +8,7 @@ import parseOpencodeEvents from '../src/parseOpencodeEvents.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -117,6 +118,8 @@ process.stdin.on('end', () => {
 
 
 describe('opencode ask被自動拒絕而結束(排程第454項)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

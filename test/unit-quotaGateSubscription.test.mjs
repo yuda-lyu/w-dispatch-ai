@@ -3,6 +3,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -70,6 +71,8 @@ let mkGate = (readersDef, calls = [], extra = {}) => {
 
 
 describe('quotaGate擴及訂閱類條目(ke340; Gitea #93)', function() {
+
+    cliGuard()
 
     let fake = null
     before(function() {

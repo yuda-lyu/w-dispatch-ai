@@ -2,11 +2,14 @@ import assert from 'assert'
 import runFanoutPipeline from '../src/wkf/runFanoutPipeline.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('runFanoutPipeline', function() {
+
+    cliGuard()
 
     let fake = null
     let providers = null

@@ -3,6 +3,7 @@ import logAiOutcome, { createAiEventLogger } from '../src/wkf/logAiOutcome.mjs'
 import createAiCaller from '../src/createAiCaller.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -33,6 +34,8 @@ let mkLog = () => {
 
 
 describe('§1 tag原樣接在每行之前', function() {
+
+    cliGuard()
 
     // 建議檔§1: test/unit-runner.test.mjs:263-286
     it('tag: \'步驟6：\' → 四行皆以「步驟6：」起頭（不加括號與空白）', function() {
@@ -85,6 +88,8 @@ describe('§1 tag原樣接在每行之前', function() {
 
 describe('§2 「使用 AI」行以providerId有值為準', function() {
 
+    cliGuard()
+
     // 建議檔§2: test/unit-runner.test.mjs:293-295（result無ok）
     it('result為 { providerId:\'p\', kind:\'k\', model:\'m\' }（無ok）→ [\'使用 AI p（k／m）\']', function() {
         let lg = mkLog()
@@ -127,6 +132,8 @@ describe('§2 「使用 AI」行以providerId有值為準', function() {
 
 
 describe('§3 遞補歷程耗時toFixed(1)與冷卻分鐘數Math.round', function() {
+
+    cliGuard()
 
     // 建議檔§7-2逐字
     it('§7-2: logAiOutcome({ log, tag: \'步驟6：\', result: { providerId:\'p\', kind:\'k\', model:\'m\', tried:[{ providerId:\'z\', outcome:\'skip-group\', errorType:\'http\', error:\'e\', durationMs: 1234 }] } }) → 兩行恰為所列', function() {
@@ -177,6 +184,8 @@ describe('§3 遞補歷程耗時toFixed(1)與冷卻分鐘數Math.round', functio
 
 
 describe('§4 createAiCaller.callAI零供應商之error字面', function() {
+
+    cliGuard()
 
     //kStub, 缺金鑰之條目（env全空）
     let kStub = { id: 'k:needs-key', kind: 'api-openai-compat', envVar: 'K_KEYS', model: 'm', baseURL: 'https://x.invalid/v1' }
@@ -230,6 +239,8 @@ describe('§4 createAiCaller.callAI零供應商之error字面', function() {
 
 
 describe('§5 makeArrayCoverageValidator之indices非陣列之TypeError訊息', function() {
+
+    cliGuard()
 
     // 建議檔§5: test/unit-check-ai.test.mjs:96 以 /makeArrayCoverageValidator 之 indices 須為陣列/ 比對
     it('indices給了但非陣列: 拋TypeError, 訊息符合/makeArrayCoverageValidator 之 indices 須為陣列/', function() {

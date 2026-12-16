@@ -4,6 +4,7 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -16,6 +17,8 @@ netGuard()
 
 
 describe('budgetMs之兩類宣告(D11甲, da402 DA-7)', function() {
+
+    cliGuard()
 
     let srv = null
     before(async function() {

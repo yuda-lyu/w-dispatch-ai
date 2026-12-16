@@ -3,11 +3,14 @@ import callAiWithFallback, { buildChain, NO_SIDE_EFFECT } from '../src/wkf/callA
 import noSideEffectPrefix from '../src/wkf/noSideEffectPrefix.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('callAiWithFallback', function() {
+
+    cliGuard()
 
     let fake = null
     let providers = null

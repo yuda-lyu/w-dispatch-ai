@@ -28,11 +28,14 @@ import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('WDispatchAi', function() {
+
+    cliGuard()
 
     it('對外提供KINDS與各dispatch函數與工具', function() {
         let r = keys(wi)

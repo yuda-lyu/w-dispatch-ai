@@ -181,8 +181,9 @@ function isLinkVar(name) {
  * @returns {Array} 回傳機密值字串陣列(無則為空陣列)
  */
 function inheritedKeyOf(envObj) {
-    let u = normName('ANTHROPIC_API_KEY')
-    if (envObj !== null && Object.keys(envObj).some((k) => normName(k) === u)) {
+
+    //opt.env是否含該名稱(含值為undefined者, 大小寫規則依平台): 查找規則交wsemi getEnvValue(單一擁有者, 與execCli、Node傳給子行程者相同; 2026-12-15 da1221)
+    if (envObj !== null && getEnvValue(envObj, 'ANTHROPIC_API_KEY', { keepUndefined: true }) !== null) {
         return []
     }
     let v = process.env.ANTHROPIC_API_KEY
@@ -544,3 +545,4 @@ async function dispatchClaude(prompt, opt = {}) {
 
 
 export default dispatchClaude
+export { inheritedKeyOf } //內部函數, 匯出供單元測試直測(不列入套件匯出, 見WDispatchAi.mjs)

@@ -2,6 +2,7 @@ import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { spawnSync } from 'child_process'
 import runExecCli from '../src/runExecCli.mjs'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
@@ -9,6 +10,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -30,6 +32,7 @@ netGuard()
 
 let FD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'da837-retryseam')
 let FAKE = path.join(FD, 'fake.mjs')
+let PROBE_DELAY_WARN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'tools', 'probeRetryDelayWarnForTest.mjs')
 let CODE = `
 import fs from 'node:fs'
 let args = process.argv.slice(2)
@@ -123,6 +126,8 @@ function counting(fn) {
 
 describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)', function() {
 
+    cliGuard()
+
     before(function() {
         fs.mkdirSync(FD, { recursive: true })
         fs.writeFileSync(FAKE, CODE)
@@ -215,6 +220,23 @@ describe('runExecCli之非驗證失敗重試(改用execCli重試接縫, da837)',
                 rr.push(ev)
             }
             assert.strict.deepEqual(rr, [['retry:2:20', 'retry:3:40'], ['retry:2:20', 'retry:3:40']])
+        })
+
+        it('S1 交execCli之retryDelayMs、maxRetries為本層判定之有效值: 呼叫端給無效之retryDelayMs且debug為true時, 接縫與有驗證路徑不印警告、非接縫路徑交原值而印一則(對照組); 有期限之有驗證路徑與暫時性再跑之maxRetries 0亦不印警告', function() {
+            //spec: S1(間隔以本層判定之retryDelayMs計, 交execCli者亦為該值; 見src/runExecCli.mjs「接縫路徑之間隔以本層判定之retryDelayMs交execCli」)與各處交execCli之maxRetries 0(2026-12-16 da1221 mutcheck補案: 若改交無效值-1, execCli以debug警告現形)
+            //execCli之警告同一參數每個行程只一次, 故每情境一個子行程; 探針見test/tools/probeRetryDelayWarnForTest.mjs; 子行程為node本身, 不連網
+            this.timeout(240000)
+            let got = {}
+            let att = {}
+            for (let s of ['plain', 'seam', 'validate', 'hints', 'transient']) {
+                let p = spawnSync(process.execPath, [PROBE_DELAY_WARN, s], { encoding: 'utf8', windowsHide: true, timeout: 60000 })
+                assert.ok(p.status === 0, `探針子行程失敗(情境${s})`)
+                let o = JSON.parse(String(p.stdout).trim().split('\n').pop())
+                got[s] = o.keys
+                att[s] = o.attempts
+            }
+            assert.strict.deepEqual(got, { plain: ['opt.retryDelayMs'], seam: [], validate: [], hints: [], transient: [] })
+            assert.strict.equal(att.transient, 2, '暫時性再跑確實發生(結果attempts為兩段之和)')
         })
 
         it('S2、S5 同時給stopRetryIf與遞補層期限: 命中即停(spawn 1, done1 exhausted)', async function() {

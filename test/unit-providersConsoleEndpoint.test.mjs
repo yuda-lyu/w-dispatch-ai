@@ -5,6 +5,7 @@ import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -50,6 +51,8 @@ let isOpencodeAi = (p) => typeof p.baseURL === 'string' && p.baseURL.startsWith(
 
 describe('providers-OpenCode Console端點(S1、S2)', function() {
 
+    cliGuard()
+
     it('目錄內經opencode.ai之REST條目: baseURL 與其kind之官方端點欄基底逐條相符(收錄檢核②「依端點欄挑對kind」)', function() {
         let es = providers.filter(isOpencodeAi)
         let r = [
@@ -90,6 +93,8 @@ describe('providers-OpenCode Console端點(S1、S2)', function() {
 
 
 describe('JSDoc與README之範例(S2、S3; 歷史紀錄段與已發布版本之行為變更條目不在此限)', function() {
+
+    cliGuard()
 
     //擷取 `baseURL: 'https://opencode.ai/…'`(範例物件)與 `例如'https://opencode.ai/…'`(@param說明)之URL, 及其後2行內之 key: '…' 字面
     let examplesOf = (text) => {
@@ -154,6 +159,8 @@ describe('JSDoc與README之範例(S2、S3; 歷史紀錄段與已發布版本之�
 
 
 describe('providers.mjs檔頭(權威來源、端點表、收錄檢核、診斷段; da63)', function() {
+
+    cliGuard()
 
     let head = headOf()
     let diag = sectionOf(head, '★ 診斷流程', '★ Zen免費層閘門')

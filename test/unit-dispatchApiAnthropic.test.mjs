@@ -5,6 +5,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_HTTP } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -24,6 +25,8 @@ let MASK = '***'
 
 
 describe('dispatchApiAnthropic', function() {
+
+    cliGuard()
 
     let srv = null
 
@@ -469,7 +472,7 @@ describe('dispatchApiAnthropic', function() {
         assert.strict.deepEqual(o, oo)
     })
 
-    it('金鑰不外洩: 啟動前params錯誤(body／headers之getter、toJSON、標頭值toString拋出夾帶key之例外)之訊息已遮蔽, 且零次請求', async function() {
+    it('金鑰不外洩: 啟動前params錯誤(body／headers之getter、toJSON、標頭值toString拋出夾帶key之例外)之訊息為固定詞彙(不回顯例外文字), 且零次請求', async function() {
         srv.requests.length = 0
         let throwing = () => {
             throw new Error(`leaky ${KEY}`)
@@ -481,13 +484,19 @@ describe('dispatchApiAnthropic', function() {
             { headers: { 'x-extra': { toString: throwing } } },
         ]
         let r = []
-        for (let [i, c] of cases.entries()) {
+        for (let c of cases) {
             let t = await call('ok', c)
-            //第6欄: getter不可讀(前二例)之訊息不含例外文字; toJSON與標頭值toString拋錯(後二例)不屬屬性讀取, 其訊息仍為遮蔽後之回顯, 該欄不釘(null)
-            r.push([t.ok, t.errorType, t.attempts, JSON.stringify(t).includes(KEY), t.error.includes(MASK), i < 2 ? t.error.includes('leaky') : null])
+            //第6欄: 訊息不含例外文字; 第7欄: 訊息本身(固定詞彙, 以字面釘住,不取自src之常數)
+            r.push([t.ok, t.errorType, t.attempts, JSON.stringify(t).includes(KEY), t.error.includes(MASK), t.error.includes('leaky'), t.error])
         }
-        //body／headers之getter不可讀: 固定詞彙、不回顯例外文字(dspec V20; 故無遮罩記號可見); toJSON與標頭值toString拋錯者仍為遮蔽後之回顯(見sgud回饋)
-        let rr = [[false, 'params', 0, false, false, false], [false, 'params', 0, false, false, false], [false, 'params', 0, false, true, null], [false, 'params', 0, false, true, null]]
+        //body／headers之getter不可讀: 'a property is unreadable'(dspec V20; 故無遮罩記號可見);
+        //2026-12-15 da1221第7項: toJSON與標頭值toString拋錯者亦改為固定詞彙(修前為遮蔽後之回顯, 該二列第5欄為true、第6欄不釘)
+        let rr = [
+            [false, 'params', 0, false, false, false, 'body is not readable: a property is unreadable'],
+            [false, 'params', 0, false, false, false, 'headers is not readable: a property is unreadable'],
+            [false, 'params', 0, false, false, false, 'body is not JSON-serializable: serialization threw (a toJSON, a getter, a BigInt or a circular reference)'],
+            [false, 'params', 0, false, false, false, 'headers is not readable: a header getter or a header value toString threw'],
+        ]
         assert.strict.deepEqual([r, srv.requests.length], [rr, 0])
     })
 

@@ -7,6 +7,7 @@ import { coolEntry, coolingOf, applyCool, coolCfgOf } from '../src/cooling.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -68,6 +69,8 @@ function preOf(row) {
 
 
 describe('cooled 事件與 coolEntry 之 renewed 欄(第421項)', function() {
+
+    cliGuard()
 
     this.timeout(60000)
 

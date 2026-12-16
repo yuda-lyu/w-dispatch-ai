@@ -6,6 +6,7 @@ import dispatchClaude from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -100,6 +101,8 @@ let REST_400_OTHER = { status: 400, body: { type: 'error', error: { type: 'inval
 
 
 describe('dispatchClaude failureKind与「沒額度」交叉確認', function() {
+
+    cliGuard()
 
     let fake = null
     let fd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'dispatchClaudeFailureKind')

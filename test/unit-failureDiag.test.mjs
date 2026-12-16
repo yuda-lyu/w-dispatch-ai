@@ -11,6 +11,7 @@ import getErrorType from '../src/getErrorType.mjs'
 import { learnQuotaFromFailure, resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -30,6 +31,8 @@ let iso = (ms) => new Date(ms).toISOString()
 
 
 describe('failureDiag: 遮罩與尾段', function() {
+
+    cliGuard()
 
     it('maskDiag: 精確機密值、sk-ant-、sk-／oc_sk_／AIza／ghp_／JWT樣式、Bearer、token=、網址帳密皆遮蔽(R1: 金鑰、權杖、帶憑證之連線字串一律遮蔽)', function() {
         let jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJGQUtFIn0.FAKESIGNATUREabcdef'
@@ -106,6 +109,8 @@ describe('failureDiag: 遮罩與尾段', function() {
 
 describe('failureDiag: wsemi共用語料(dspec〈診斷輸出與遮罩〉D5)之接線案', function() {
 
+    cliGuard()
+
     //語料中標wire:true且受測函數為maskDiagText者(T01 字串含密碼、T07 Bearer／token=／"password":／authorization: Basic), 以本套件之呼叫點maskDiag重跑;
     //語料以getDiagSecrets之結果傳秘密, 本套件之呼叫點收字串陣列, 故轉接器只取其detail清單(測試端轉接, 不屬正式碼)
     let wired = diagCases.cases.filter((c) => c.wire && c.fn === 'maskDiagText')
@@ -129,6 +134,8 @@ describe('failureDiag: wsemi共用語料(dspec〈診斷輸出與遮罩〉D5)之�
 
 
 describe('failureDiag: baseErrorOf／composeError／upstreamClassOf', function() {
+
+    cliGuard()
 
     it('baseErrorOf: execCli原生三形狀(含加了分類與尾段者)還原為原始error; 其餘原樣', function() {
         let r = [
@@ -173,6 +180,8 @@ describe('failureDiag: baseErrorOf／composeError／upstreamClassOf', function()
 
 
 describe('failureDiag: addErrorDetail／addUpstream', function() {
+
+    cliGuard()
 
     let fail = (extra = {}) => ({ ok: false, stdout: '', stderr: '', code: 1, error: 'Exit code 1', errorType: 'exec', durationMs: 5, pid: 1, ...extra })
 
@@ -278,6 +287,8 @@ describe('failureDiag: addErrorDetail／addUpstream', function() {
 
 describe('failureDiag: finish／outputChars', function() {
 
+    cliGuard()
+
     it('finishOf: stop-like→stop, max_tokens→length, 其餘原值小寫, 空值→unknown', function() {
         assert.strict.deepEqual(['stop', 'end_turn', 'STOP', 'completed', 'stop_sequence'].map(finishOf), ['stop', 'stop', 'stop', 'stop', 'stop'])
         assert.strict.deepEqual(['length', 'max_tokens', 'content_filter', 'tool_calls', '', null, undefined, 5].map(finishOf), ['length', 'length', 'content_filter', 'tool_calls', 'unknown', 'unknown', 'unknown', 'unknown'])
@@ -306,6 +317,8 @@ describe('failureDiag: finish／outputChars', function() {
 
 
 describe('opencodeUpstream: 日誌路徑與擷取', function() {
+
+    cliGuard()
 
     before(function() {
         fs.mkdirSync(FD_TMP, { recursive: true })
@@ -443,6 +456,8 @@ describe('opencodeUpstream: 日誌路徑與擷取', function() {
 
 
 describe('不改變既有分類(da110 主控已定4: 以新增資訊為輸入時不得改變既有分類結果)', function() {
+
+    cliGuard()
 
     it('getErrorType: error文字加了尾段(尾段含ENOENT／ENAMETOOLONG)仍歸exec／timeout, 不因尾段被誤判為spawn', function() {
         assert.strict.deepEqual(getErrorType({ ok: false, code: 1, pid: 12, error: 'Exit code 1: Error: ENOENT: no such file or directory' }), 'exec')

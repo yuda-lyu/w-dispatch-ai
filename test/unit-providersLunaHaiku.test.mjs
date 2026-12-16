@@ -5,6 +5,7 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -16,6 +17,8 @@ netGuard()
 //  S4 pick指名者展開為條目(不入missing、不入skipped), 經遞補層轉成之命令列正確。
 //本檔只用假CLI(回聲argv), 不呼叫任何AI服務; 真CLI之實跑紀錄見providers.mjs各條註解。
 describe('providers: codex:gpt-6-luna與claude:haiku-5.5(lh1252)', function() {
+
+    cliGuard()
 
     let LUNA6 = 'codex:gpt-6-luna'
     let HAIKU = 'claude:haiku-5.5'

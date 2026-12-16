@@ -5,6 +5,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -25,6 +26,8 @@ let rec = (extra = {}) => ({ until: iso(T + 3 * D), at: iso(T), source: 'usage-a
 
 
 describe('forgetQuota: 明示清除額度帳', function() {
+
+    cliGuard()
 
     let mkState = () => ({
         cursors: { a: 1 },
@@ -170,6 +173,8 @@ describe('forgetQuota: 明示清除額度帳', function() {
 
 
 describe('forgetQuota: 清帳後立即生效(遞補層整合, 注入讀者＋假CLI)', function() {
+
+    cliGuard()
 
     let fake = null
     before(function() {

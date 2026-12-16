@@ -11,11 +11,14 @@ import dispatchApiOpenaiResponses from '../src/dispatchApiOpenaiResponses.mjs'
 import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchApiTypesafeSystemone from '../src/dispatchApiTypesafeSystemone.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('adapters', function() {
+
+    cliGuard()
 
     it('對照表鍵名即為可用之供應商種類', function() {
         let r = keys(adapters)

@@ -7,6 +7,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import { clearAgyStdinSupportCache } from '../src/checkAgyStdinSupport.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -107,6 +108,8 @@ process.stdin.on('end', () => {
 
 
 describe('dispatchAntigravity: promptVia與stdin路徑(stream-json; Gitea #94)', function() {
+
+    cliGuard()
 
     let tag = `${process.pid}`
     let fakes = {}

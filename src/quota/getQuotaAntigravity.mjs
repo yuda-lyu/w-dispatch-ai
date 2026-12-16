@@ -1,6 +1,4 @@
 import os from 'os'
-import path from 'path'
-import crypto from 'crypto'
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
@@ -10,16 +8,19 @@ import cdbl from 'wsemi/src/cdbl.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import fsReadText from 'wsemi/src/fsReadText.mjs'
 import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
+import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import strCompareForVersion from 'wsemi/src/strCompareForVersion.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import { readStrOpt } from '../readSafeOpt.mjs'
 import { isSpawnFail } from '../getErrorType.mjs'
+import { failReasonOf, TIMEOUT_REASONS } from '../failReason.mjs'
 import toQuotaLabel from './toQuotaLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
-import { execCliOpt } from '../ownObj.mjs'
+import { mergeOwn } from '../ownObj.mjs'
+import { REASON_UNEXPECTED } from '../callUserFn.mjs'
 
 
 // getQuotaAntigravity.mjs — 查詢Antigravity(Google側, agy CLI)帳號之當前額度
@@ -55,10 +56,19 @@ import { execCliOpt } from '../ownObj.mjs'
 
 
 //預設值
+let SOURCE = 'agy-print-usage'
 let DEFAULT_EXE = 'agy'
 let DEFAULT_TIMEOUT_MS = 60000
 let MIN_VERSION = '1.1.11'
 let INSTALL_HINT = 'see https://antigravity.google/docs/cli/ for install and login' //未能啟動時之指引, 版本把關與agyPrint共用
+
+
+//isTimeoutExec, execCli失敗結果是否為逾時: 帶failReason者(wsemi 1.9.114起)依結構化欄位('timeout'、'stuck'), 不比對error文字(2026-12-15 da1221第2項);
+//無failReason者(非execCli結果)照舊以error含timeout字樣(不分大小寫)判定
+function isTimeoutExec(r) {
+    let fr = failReasonOf(r)
+    return fr !== null ? TIMEOUT_REASONS.includes(fr) : /timeout/i.test(get(r, 'error', ''))
+}
 
 
 //各窗口字串對應之秒數; 未列者以正則解析Nh/Nd, 皆不成則null(標籤退回桶名)
@@ -177,7 +187,7 @@ async function agyPrint(exe, cmd, o) {
     //且agy計時自其啟動完成後才起算, 故外層必先到時(真agy加--print-timeout 1s仍完整回3群組, 2026-10-16實測); 與dispatchAntigravity之+30s推導同一原則
     args.push('-p', cmd, '--output-format', 'json', '--print-timeout', `${Math.max(5, Math.ceil(o.timeoutMs / 1000))}s`)
 
-    let r = await execCli(exe, args, execCliOpt({ timeoutMs: o.timeoutMs, cwd: o.cwd })) //交wsemi execCli之選項物件: 無原型且未給之鍵宣告為自有null(dai1158; 見ownObj.mjs execCliOpt)
+    let r = await execCli(exe, args, mergeOwn({ timeoutMs: o.timeoutMs, cwd: o.cwd })) //交wsemi execCli之選項物件: 無原型之自有鍵物件(wsemi 1.9.114起execCli只讀自有屬性; 見ownObj.mjs mergeOwn)
 
     //stdout最後一行非空者為JSON
     let last = sep(String(get(r, 'stdout', '')), '\n').pop() || ''
@@ -189,7 +199,7 @@ async function agyPrint(exe, cmd, o) {
 
     if (!r.ok) {
         let tail = String(get(r, 'stderr', '')).trim().slice(-300)
-        let errorType = /timeout/i.test(get(r, 'error', '')) ? 'timeout' : 'exit'
+        let errorType = isTimeoutExec(r) ? 'timeout' : 'exit'
         let spawnFail = isSpawnFail(r)
         if (spawnFail) {
             errorType = 'notfound' //子進程未能啟動(執行檔不存在或無法執行), 與版本把關同歸notfound(判準見getErrorType.mjs之isSpawnFail)
@@ -225,7 +235,8 @@ async function agyPrint(exe, cmd, o) {
  * 以agy自身之print模式取得額度(官方、無頭、不碰憑證)：`agy -p "/usage" --output-format json`，
  * 並以同一次執行之`--log-file`取得登入帳號email。
  * 額度綁定本機agy之登入憑證，email參數之作用為比對——不符時ok為false且matched為false；
- * 未給email時不比對。本函數不會reject，一律以結果物件之ok與error欄位回報成敗。
+ * 未給email時不比對。本函數不會reject，一律以結果物件之ok與error欄位回報成敗；未預期之例外(例如agy回應之值無法轉字串)回ok為false、errorType為parse，訊息為固定詞彙不含例外文字。
+ * 暫存log檔名產生失敗時不帶`--log-file`照查，只是取不到登入帳號(email為空字串；給了email者因比對不到而ok為false)。
  * 群組與窗口由agy依方案決定、不設定數：每個有id之桶產出一個窗口(key為桶id原值、scope為群組顯示名)，群組可只有單一窗口(例如2026-10-16 agy 1.4.0之「Gemini 4 Argon」群組只有7天窗口)，不補造不存在之窗口；
  * `/usage`不載明模型與群組之對應，本函數不推斷，窗口一律回出，呼叫端以scope尋找所需群組，找不到須視為未知而非有額度；
  * 回應無groups陣列、有群組卻無任何群組帶buckets陣列、或有桶卻一個窗口也讀不出時視為格式已變，回ok為false且errorType為parse(withCredits已查得之點數仍保留)；groups為空陣列或所有群組buckets皆空陣列＝agy未回報任何限額(ok為true、windows為空，各scope皆缺席＝未知)；只有部分群組改名者不報錯，表現為該scope缺席
@@ -255,9 +266,21 @@ async function agyPrint(exe, cmd, o) {
  *
  */
 async function getQuotaAntigravity(email = '', opt = {}) {
-
     let t0 = Date.now()
-    let source = 'agy-print-usage'
+    try {
+        return await runQuery(email, opt, t0)
+    }
+    catch {
+        //最後防線(本函數不reject): 走到此處者為未預期之例外(例如agy回應之值無法轉字串), 不轉述其文字(2026-12-16 da1221b)
+        return toQuotaResult('antigravity', { emailWant: isestr(email) ? email : '', source: SOURCE, durationMs: Date.now() - t0, error: `agy quota query failed: ${REASON_UNEXPECTED}`, errorType: 'parse' })
+    }
+}
+
+
+//runQuery, 查詢本體(參數與回傳同getQuotaAntigravity, 另收其起算時刻t0)
+async function runQuery(email, opt, t0) {
+
+    let source = SOURCE
 
     //emailWant
     let emailWant = isestr(email) ? email : ''
@@ -307,12 +330,12 @@ async function getQuotaAntigravity(email = '', opt = {}) {
     //version gate
     let version = ''
     if (checkVersion) {
-        let rv = await execCli(exe, ['--version'], execCliOpt({ timeoutMs: Math.min(timeoutMs, 15000), cwd }))
+        let rv = await execCli(exe, ['--version'], mergeOwn({ timeoutMs: Math.min(timeoutMs, 15000), cwd }))
         if (!rv.ok) {
 
             //未能啟動 → notfound; 已啟動但逾時或非零離開 → timeout/exit(與略過把關之agyPrint同一分法, 判準見getErrorType.mjs之isSpawnFail)
             let spawnFail = isSpawnFail(rv)
-            let errorTypeV = spawnFail ? 'notfound' : (/timeout/i.test(get(rv, 'error', '')) ? 'timeout' : 'exit')
+            let errorTypeV = spawnFail ? 'notfound' : (isTimeoutExec(rv) ? 'timeout' : 'exit')
             let stderrV = String(get(rv, 'stderr', '')).trim()
             return fin({
                 error: `${spawnFail ? `agy not found or not executable (${exe})` : `agy --version failed (${exe})`}: ${get(rv, 'error', '')}${stderrV ? ` | ${stderrV.slice(-200)}` : ''}; ${INSTALL_HINT}`,
@@ -332,8 +355,14 @@ async function getQuotaAntigravity(email = '', opt = {}) {
         }
     }
 
-    //logFile, 供取得登入帳號; 落系統暫存目錄, 結束必刪
-    let logFile = path.join(os.tmpdir(), `w-dispatch-ai-agy-${process.pid}-${crypto.randomBytes(4).toString('hex')}.log`)
+    //logFile, 供取得登入帳號; 落系統暫存目錄, 結束必刪; 檔名交wsemi genTmpFilePath(w-dispatch-ai-agy-<pid>.<8碼英數亂數>.log, 亂數取自crypto.randomBytes; 2026-12-15 da1221 DA1)
+    let logFile = ''
+    try {
+        logFile = genTmpFilePath('log', { prefix: 'w-dispatch-ai-agy-' })
+    }
+    catch {
+        //產生不出檔名(取亂數失敗等)時維持空字串: agyPrint不帶--log-file照查, 只是取不到登入帳號; 讀與刪空路徑皆回錯誤物件而不拋(2026-12-16 da1221b)
+    }
 
     let ru = null
     let rc = null
@@ -448,3 +477,4 @@ async function getQuotaAntigravity(email = '', opt = {}) {
 
 
 export default getQuotaAntigravity
+export { isTimeoutExec } //內部函數, 匯出供單元測試直測逾時判定(不列入套件匯出, 見WDispatchAi.mjs)

@@ -3,6 +3,7 @@ import filterOpencodeFree, { isFreeText, parseModelIds } from '../src/filterOpen
 import providers from '../src/providers.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -46,6 +47,8 @@ let spyQuery = (value) => {
 
 
 describe('filterOpencodeFree (以opencode models過濾目錄之免費條目)', function() {
+
+    cliGuard()
 
     describe('R1 過濾: 目前確實供應之免費條目', function() {
 

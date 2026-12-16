@@ -31,7 +31,8 @@ let withTm = (o, v) => (v === undefined ? o : { ...o, timeoutMs: v })
 let SITES = {
     'runExecCli': (v) => runExecCli('x', [], withTm({}, v)),
     'dispatchClaude': (v) => dispatchClaude('p', withTm({ exe: 'x', spawnGate: false }, v)),
-    'dispatchCodex': (v) => dispatchCodex('p', withTm({ exe: 'x', spawnGate: false }, v)),
+    //cleanCodexRefs明關: 其git清理(cleanCodexRefs.mjs, 2026-12-15起經execCli)亦會被記錄替身記到, 而本探針只觀察「派工本身交給execCli之timeoutMs」; git清理之逾時另由unit-wsemiReuseDa之T4釘住
+    'dispatchCodex': (v) => dispatchCodex('p', withTm({ exe: 'x', spawnGate: false, cleanCodexRefs: false }, v)),
     'dispatchOpencode': (v) => dispatchOpencode('p', withTm({ exe: 'x', spawnGate: false }, v)),
     'dispatchAntigravity': (v) => dispatchAntigravity('p', withTm({ exe: 'x', spawnGate: false, promptVia: 'argv' }, v)),
     //遞補層: 條目自帶timeoutMs(entryTimeout之判定)、共用opt之timeoutMs

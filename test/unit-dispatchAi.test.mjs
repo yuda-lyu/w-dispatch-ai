@@ -2,11 +2,14 @@ import assert from 'assert'
 import dispatchAi from '../src/dispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
 
 describe('dispatchAi', function() {
+
+    cliGuard()
 
     let fake = null
 

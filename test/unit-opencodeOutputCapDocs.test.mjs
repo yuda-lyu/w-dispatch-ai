@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url'
 import { DEFAULT_OUTPUT_TOKEN_MAX, OUTPUT_TOKEN_MAX_ENV } from '../src/outputTokenMax.mjs'
 import providers from '../src/providers.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -29,6 +30,8 @@ let diag = (() => {
 
 
 describe('providers.mjs檔頭【輸出上限與截斷診斷】段', function() {
+
+    cliGuard()
 
     it('段存在, 且五個必載項(症狀、根因、診斷、處置、仍未查證)各有標題', function() {
         let r = ['★ 症狀 ★', '★ 根因 ★', '★ 診斷 ★', '★ 處置(本套件已做) ★', '★ 仍未查證 ★'].map((s) => diag.includes(s))
@@ -97,6 +100,8 @@ describe('providers.mjs檔頭【輸出上限與截斷診斷】段', function() {
 
 
 describe('dispatchOpencode.mjs檔頭與README', function() {
+
+    cliGuard()
 
     it('dispatchOpencode.mjs檔頭載【單次回應輸出上限】與【截斷偵測】兩段', function() {
         let r = [

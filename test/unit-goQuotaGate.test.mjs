@@ -3,6 +3,7 @@ import dispatchAiFallbackRaw from '../src/dispatchAiFallback.mjs'
 import { resolveQuotaGate, createQuotaGateState, isGoEntry, judgeGoUsage, checkGoQuota } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -48,6 +49,8 @@ let MAX95 = { rolling: 95, weekly: 95, monthly: 95 }
 
 
 describe('goQuotaGate(R-SPAWNGATE-2)', function() {
+
+    cliGuard()
 
     describe('resolveQuotaGate: 預設與種類解析', function() {
 

@@ -4,6 +4,7 @@ import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -43,6 +44,8 @@ function goBlocked(id, key, fake) {
 
 
 describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1～3)', function() {
+
+    cliGuard()
 
     let srv = null
     let fake = null

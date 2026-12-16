@@ -9,6 +9,7 @@ import { checkSafeOpts } from '../src/readSafeOpt.mjs'
 import { clearAgyStdinSupportCache } from '../src/checkAgyStdinSupport.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -60,6 +61,8 @@ let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 
 describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445項)', function() {
+
+    cliGuard()
 
     let fake = null
     let logOf = () => {

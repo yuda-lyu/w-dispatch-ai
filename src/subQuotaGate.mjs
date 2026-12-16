@@ -1,10 +1,10 @@
-import crypto from 'node:crypto'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
+import shaTag from './shaTag.mjs'
 import getQuotaClaude from './quota/getQuotaClaude.mjs'
 import getQuotaCodex from './quota/getQuotaCodex.mjs'
 import getQuotaAntigravity from './quota/getQuotaAntigravity.mjs'
@@ -247,7 +247,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
 
     //claude的CLAUDE_CONFIG_DIR: 讀者改以該目錄查, 快取與帳鍵含其雜湊
     let cfgDir = family === 'claude' ? envStrOf(env, 'CLAUDE_CONFIG_DIR') : null
-    let dirTag = cfgDir !== null ? `@${crypto.createHash('sha256').update(cfgDir).digest('hex').slice(0, 8)}` : ''
+    let dirTag = cfgDir !== null ? `@${shaTag(cfgDir, 256, 8)}` : '' //cfgDir經envStrOf(isestr)恆非空
 
     //o與windowMax皆為使用端物件之淺層副本, 數值鍵以wsemi getOptReader讀取: 非有效數字(含超出範圍)取預設, 有效者轉為數值(opt.debug為true時另警告)
     let ro = getOptReader('w-dispatch-ai quotaGate', o)
@@ -369,7 +369,7 @@ function accountIdOf(r) {
         for (let k of ['email', 'account.email', 'account', 'accountId']) {
             let v = get(r, k, null)
             if (isestr(v) && v.trim() !== '') {
-                return crypto.createHash('sha256').update(v.trim().toLowerCase()).digest('hex').slice(0, 16)
+                return shaTag(v.trim().toLowerCase(), 256, 16) //上方已判trim後非空
             }
         }
     }

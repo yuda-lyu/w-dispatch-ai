@@ -35,6 +35,28 @@ let DEFAULT_MAX_BODY_BYTES = 1048576
 
 
 /**
+ * 解析content-length標頭值(2026-12-15 da1221 第5項)
+ *
+ * 只收純十進位數字字串(去前後空白後), 其餘一律視為「未給」(回null), 由其後之串流上限把關:
+ * 修前以Number()轉換, 對'abc'得NaN而悄悄略過預檢(意圖不明), 對'1e9'、'Infinity'、'0x10'、'-5'、'1.5'等非標準寫法則依JS數值語法解讀,
+ * 與HTTP規格之1*DIGIT不一致(合法之content-length只有十進位非負整數)。多值('5, 5')亦非單一十進位數字, 視為未給。
+ *
+ * @param {*} v 輸入標頭值(Headers.get之回傳: 字串或null)
+ * @returns {Number|null} 回傳非負整數(可為超過安全整數之近似值, 供與上限比大小), 無效或未給為null
+ */
+function parseContentLength(v) {
+    if (typeof v !== 'string') {
+        return null
+    }
+    let s = v.trim()
+    if (!/^[0-9]+$/.test(s)) {
+        return null
+    }
+    return Number(s)
+}
+
+
+/**
  * 讀取回應本文, 超過上限即中止
  *
  * @param {Object} r 輸入fetch之Response
@@ -43,9 +65,9 @@ let DEFAULT_MAX_BODY_BYTES = 1048576
  */
 async function readBodyCapped(r, maxBytes) {
 
-    //content-length, 先擋明顯超限者, 不必開始讀
-    let cl = Number(r.headers.get('content-length') || 0)
-    if (cl > maxBytes) {
+    //content-length, 先擋明顯超限者, 不必開始讀; 無效或未給者(null)不預檢, 仍走下方之串流上限
+    let cl = parseContentLength(r.headers.get('content-length'))
+    if (cl !== null && cl > maxBytes) {
         return { ok: false, text: '', bytes: cl }
     }
 

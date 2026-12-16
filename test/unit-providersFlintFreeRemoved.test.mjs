@@ -6,6 +6,7 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { readmeTotals, countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -53,6 +54,8 @@ let entrySrc = (id) => {
 
 
 describe('oc:opencode/flint-40b-free因上游下架移除(2026-12-10 dai1063)', function() {
+
+    cliGuard()
 
     describe('已移除(F1)', function() {
 

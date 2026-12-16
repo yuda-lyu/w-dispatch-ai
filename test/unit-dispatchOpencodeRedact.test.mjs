@@ -6,6 +6,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -113,6 +114,8 @@ let OTHER = 'sk-ant-api03-OTHERLEAK1234567890abcdef'
 
 
 describe('dispatchOpencode之金鑰遮蔽(tdai4b)', function() {
+
+    cliGuard()
 
     let fake = null
     let fakeEv = null

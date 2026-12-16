@@ -10,6 +10,7 @@ import providersAll from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForCallerTest from './tools/fakeServerForCallerTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -79,6 +80,8 @@ let isNear = (remainingMs, expected) => typeof remainingMs === 'number' && remai
 
 
 describe('createAiCaller', function() {
+
+    cliGuard()
 
     let fake = null
 

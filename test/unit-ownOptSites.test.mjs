@@ -22,6 +22,7 @@ import createFakeCli from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -533,7 +534,7 @@ rl.on('close', () => process.exit(0))
             assert.notDeepStrictEqual(ownMin, clean, '前提: minAttemptMs為自有鍵時不等待')
         })
 
-        it('暫時性重試之第二次execCli呼叫: 污染之env、cwd、input不被讀到(第二次呼叫之設定物件亦經execCliOpt)', async function() {
+        it('暫時性重試之第二次execCli呼叫: 污染之env、cwd、input不被讀到(第二次呼叫之設定物件亦以mergeOwn組成, 無原型之自有鍵物件; da1221第1項)', async function() {
             let one = async (opt) => {
                 let counter = path.join(fakeTrans.fd, `counter-sites-${++seqNo}.txt`)
                 let r = await runExecCli(fakeTrans.exe, [`--counter=${counter}`], { spawnGateKind: 'opencode', spawnGate: false, transientRetry: { delayMs: 1 }, timeoutMs: 20000, ...opt })
@@ -557,6 +558,7 @@ rl.on('close', () => process.exit(0))
 
 
 describe('逐站: 內部交接物件不可讀時之固定訊息(V20: 不回顯例外訊息; 原生mutcheck存活者之補案)', function() {
+    cliGuard()
 
     this.timeout(60000)
 

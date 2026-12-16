@@ -7,6 +7,7 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
 import { readmeTotals } from './tools/catalogScaleForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -52,6 +53,8 @@ let goEntries = providers.filter((p) => p.id.startsWith('ocgo:'))
 
 
 describe('providers之OpenCode Go條目(CLI類)', function() {
+
+    cliGuard()
 
     describe('欄位(G1、G2、G7)', function() {
 
@@ -284,6 +287,8 @@ describe('providers之OpenCode Go條目(CLI類)', function() {
 // 本案守「已移除」與「移除後之行為」: 該id不在目錄; 指名者列入missing(不拋)而非靜默展開; 全取時Go條目恰為GO_IDS。
 //   「目錄 ⊆ 官方Go型錄」之連網比對在 test/api-providersOpencodeGo.test.mjs(此處不連網)。
 describe('已下架之ocgo:opencode-go/crouton-alpha-free(2026-11-10 da405)', function() {
+
+    cliGuard()
 
     let ID = 'ocgo:opencode-go/crouton-alpha-free'
 

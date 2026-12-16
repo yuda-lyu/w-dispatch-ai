@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process'
 import isestr from 'wsemi/src/isestr.mjs'
+import execCli from 'wsemi/src/execCli.mjs'
 
 
 // cleanCodexRefs.mjs — 派工結束後清除Codex於目標repo留下之refs/codex/*(2026-11-22 排程第388項②; 帳本R-CODEX-3)
@@ -13,7 +13,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 // 【清除範圍(只刪refs/codex/之下, 不碰其他ref)】派工前先列出refs/codex/下既有之ref(基準), 派工後只刪「基準中不存在」者(本次派工新留下者):
 //   使用者自己或其他進行中之Codex工作階段(如互動TUI)先前建立之ref不動; 前綴須為`refs/codex/`(含結尾斜線), `refs/codex-x/`、`refs/heads/codex/`等不在其內。
 //   基準非Set(缺基準)者一律不刪(removed 0)。
-// 【最佳努力】git不存在、cwd不是git repo、命令逾時或失敗一律忽略(不影響派工結果、不拋錯); git子行程皆windowsHide、逾時上限;
+// 【最佳努力】git不存在、cwd不是git repo、命令逾時或失敗一律忽略(不影響派工結果、不拋錯); git子行程經wsemi execCli執行(windowsHide、逾時上限與樹殺皆由其處理; 2026-12-15 da1221起);
 //   子行程之環境移除GIT_DIR／GIT_WORK_TREE／GIT_INDEX_FILE(於git hook內執行時其會令git作用於hook所屬之repo而非cwd所在之repo)。
 //   已知限制: extraArgs帶`-C`／`--cd`令Codex作用於他目錄者, 清除之repo仍為本轉接器之cwd所在者。
 
@@ -33,15 +33,15 @@ let DROP_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']
 
 
 /**
- * 取子行程環境(移除會改變git所選repo之變數)
+ * 取子行程環境之差異物件(把會改變git所選repo之變數自繼承環境移除: 本行程環境內名稱相符者〔不分大小寫〕以undefined標記，execCli併入process.env時以之遮蔽繼承值)
  *
- * @returns {Object} 回傳環境物件
+ * @returns {Object} 回傳環境差異物件(無相符變數時為空物件)
  */
-function gitEnv() {
-    let env = { ...process.env }
-    for (let k of Object.keys(env)) {
+function gitEnvDrop() {
+    let env = {}
+    for (let k of Object.keys(process.env)) {
         if (DROP_ENV.includes(k.toUpperCase())) {
-            delete env[k]
+            env[k] = undefined
         }
     }
     return env
@@ -51,31 +51,30 @@ function gitEnv() {
 /**
  * 執行單一git命令(最佳努力: 失敗、逾時皆回ok為false，不拋錯)
  *
+ * 以wsemi execCli執行(2026-12-15 da1221 DA4; 修前為node:child_process之execFile與手寫之環境複製): windowsHide、逾時時樹殺、stdin寫入與提前結束之EPIPE由execCli處理;
+ * 輸出超過maxBuffer(16M字元)者以failOnTruncated視為失敗(同execFile之超過maxBuffer報錯), 不把被截斷之清單當成全部
+ *
  * @param {Array} args 輸入git參數陣列
  * @param {String} cwd 輸入工作目錄
  * @param {Number} timeoutMs 輸入逾時毫秒
  * @param {String} [input=''] 輸入經stdin送入之文字，空字串代表不送
  * @returns {Promise} 回傳Promise，resolve為{ ok, stdout }
  */
-function runGit(args, cwd, timeoutMs, input = '') {
-    return new Promise((resolve) => {
-        try {
-            let child = execFile('git', args, { cwd, env: gitEnv(), windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (err, stdout) => {
-                if (err) {
-                    resolve({ ok: false, stdout: '' })
-                    return
-                }
-                resolve({ ok: true, stdout: String(stdout || '') })
-            })
-            if (input !== '') {
-                child.stdin.on('error', () => {}) //git提前結束時之EPIPE不外拋
-                child.stdin.end(input)
-            }
+async function runGit(args, cwd, timeoutMs, input = '') {
+    try {
+        let opt = { cwd, env: gitEnvDrop(), timeoutMs, maxBuffer: 16 * 1024 * 1024, failOnTruncated: true }
+        if (input !== '') {
+            opt.input = input
         }
-        catch {
-            resolve({ ok: false, stdout: '' })
+        let r = await execCli('git', args, opt)
+        if (r.ok === true) {
+            return { ok: true, stdout: String(r.stdout || '') }
         }
-    })
+        return { ok: false, stdout: '' }
+    }
+    catch {
+        return { ok: false, stdout: '' }
+    }
 }
 
 

@@ -4,6 +4,7 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -41,6 +42,8 @@ else {
 
 
 describe('agy條目之非成功結局形狀(agy 1.4.0實測)與內建條目規則', function() {
+
+    cliGuard()
 
     let fakes = {}
     before(function() {
