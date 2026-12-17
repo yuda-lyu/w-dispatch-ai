@@ -40,10 +40,10 @@ let MUSE = 'oc:opencode/muse-ember-1.1-free'
 let SUBQ = 'oc:opencode/subq-savant-1.4-free'
 let FLINT = 'oc:opencode/flint-v1.1-free'
 let SUBQ_GO = 'ocgo:opencode-go/subq-savant-1.4-free'
-let MUSE_GO = 'ocgo:opencode-go/muse-ember-1.1-free' //2026-12-13 dai1139c新增(最末ocgo:, 接在SUBQ_GO之後)
+//(ocgo:opencode-go/muse-ember-1.1-free: 2026-12-13 dai1139c新增(最末ocgo:, 接在SUBQ_GO之後); 2026-12-17 da1295因官方Go型錄已無此id而自目錄移除, 「已不在目錄」之斷言見unit-providersMuseGoFreeRemoved, 本檔不再持有其常數)
 let TIDEPOOL = 'oc:opencode/tidepool-alpha-free'
-let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c新增(最末ocgo:, 接在MUSE_GO之後; 會以請求資料訓練, 由使用端自行決定; 逐欄斷言見unit-providersBeamContributorGo)
-let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO, MUSE_GO]
+let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c新增(最末ocgo:, 原接在MUSE_GO之後, 2026-12-17 da1295起接在SUBQ_GO之後; 會以請求資料訓練, 由使用端自行決定; 逐欄斷言見unit-providersBeamContributorGo)
+let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO] //2026-12-13 dai1139b／c新增者; 其中ocgo: muse-ember(dai1139c新增)已於2026-12-17 da1295自目錄移除, 不再列入(原33條之id與雜湊不受影響)
 let LH_IDS = ['claude:haiku-5.5', 'codex:gpt-6-luna'] //2026-12-15 lh1252新增(逐欄與位置斷言見unit-providersLunaHaiku)
 let isOriginal33 = (p) => !NEW_IDS.includes(p.id) && p.id !== BEAM_GO && !LH_IDS.includes(p.id) //原33條(去掉dai1139b／c新增之5條與dai1148c新增之beam-contributor)
 //2026-12-13 dai1139c移除之4條付費ocgo:(使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」; 兩個工作區皆回Model access is disabled)
@@ -176,11 +176,11 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('A 順序與位置(③)', function() {
 
-        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增5條與2026-12-14 dai1148c新增之beam-contributor後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共41條)', function() {
+        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增之4條(dai1139b之4條; dai1139c之ocgo: muse-ember已於2026-12-17 da1295移除)與2026-12-14 dai1148c新增之beam-contributor後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共40條)', function() {
             let orig = providers.filter(isOriginal33)
             assert.strict.deepEqual(
                 [HASH33.length, new Set(HASH33.map((x) => x[0])).size, orig.length, providers.length],
-                [33, 33, 33, 41], //2026-12-15 lh1252: 39 → 41
+                [33, 33, 33, 40], //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變)
             )
             assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH33)
         })
@@ -200,21 +200,20 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             assert.strict.deepEqual(orig.map((p) => JSON.stringify(canon(JSON.parse(JSON.stringify(p)))) === JSON.stringify(canon(p))), orig.map(() => true))
         })
 
-        it('A2 位置: iceman-free之後連續為muse-ember → subq-savant → flint-v1.1, flint之後緊接首條ocgo:(deepseek-v4.1-flash); ocgo:共6條, 順序deepseek → glm-5.3-flash → iceman-contributor-free → subq → muse-ember → beam-contributor, beam-contributor(2026-12-14 dai1148c新收)為ocgo:群最末且其後為agy:gemini-3.8-flash-high; 新增之oc:條目不在iceman-free之前', function() {
+        it('A2 位置: iceman-free之後連續為muse-ember → subq-savant → flint-v1.1, flint之後緊接首條ocgo:(deepseek-v4.1-flash); ocgo:共5條, 順序deepseek → glm-5.3-flash → iceman-contributor-free → subq → beam-contributor(2026-12-17 da1295移除muse-ember-1.1-free後; 原6條), beam-contributor(2026-12-14 dai1148c新收)為ocgo:群最末且其後為agy:gemini-3.8-flash-high; 新增之oc:條目不在iceman-free之前', function() {
             let i = ids.indexOf(ICEMAN)
             assert.ok(i >= 0, '前提: iceman-free須在目錄內')
             assert.strict.deepEqual(ids.slice(i, i + 5), [ICEMAN, MUSE, SUBQ, FLINT, 'ocgo:opencode-go/deepseek-v4.1-flash'])
             let goIds = ids.filter((x) => x.startsWith('ocgo:'))
             assert.strict.deepEqual(
                 [goIds.length, goIds[goIds.length - 1], goIds[goIds.length - 2], ids[ids.indexOf(BEAM_GO) + 1]],
-                [6, BEAM_GO, MUSE_GO, 'agy:gemini-3.8-flash-high'],
+                [5, BEAM_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'],
             )
             assert.strict.deepEqual(goIds, [
                 'ocgo:opencode-go/deepseek-v4.1-flash',
                 'ocgo:opencode-go/glm-5.3-flash',
                 'ocgo:opencode-go/iceman-contributor-free',
                 SUBQ_GO,
-                MUSE_GO,
                 BEAM_GO,
             ])
             //oc:群連續、無他種條目夾入(agnes除外, 其在最前)
@@ -228,9 +227,8 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             [MUSE, ICEMAN, SUBQ],
             [SUBQ, MUSE, FLINT],
             [FLINT, SUBQ, 'ocgo:opencode-go/deepseek-v4.1-flash'],
-            [SUBQ_GO, 'ocgo:opencode-go/iceman-contributor-free', MUSE_GO], //dai1139c: 4條付費款移除後前為iceman-contributor-free; 其後接新收之muse-ember(Go)
-            [MUSE_GO, SUBQ_GO, BEAM_GO], //dai1139c新收; 2026-12-14 dai1148c起其後接新收之beam-contributor
-            [BEAM_GO, MUSE_GO, 'agy:gemini-3.8-flash-high'], //2026-12-14 dai1148c新收; 「最末ocgo:」之後緊接agy:
+            [SUBQ_GO, 'ocgo:opencode-go/iceman-contributor-free', BEAM_GO], //dai1139c: 4條付費款移除後前為iceman-contributor-free; 原其後接新收之muse-ember(Go), 該條2026-12-17 da1295移除後其後直接為beam-contributor
+            [BEAM_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'], //2026-12-14 dai1148c新收(原接在muse-ember Go之後, 2026-12-17 da1295起接在subq之後); 「最末ocgo:」之後緊接agy:
         ]
         for (let [id, prev, next] of NEIGHBOURS) {
             it(`A2b ${id}之緊鄰: 前為${prev}、後為${next}`, function() {
@@ -295,9 +293,9 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             assert.strict.deepEqual(REMOVED_GO.map((x) => [x, ids.includes(x), find(x)]), REMOVED_GO.map((x) => [x, false, undefined]))
             let r = resolveProviders(providers, { env: {}, pick: REMOVED_GO })
             assert.strict.deepEqual([r.providers.map((p) => p.id), r.missing], [[], REMOVED_GO])
-            //並列: 仍在之款(muse-ember Go版、deepseek-v4.1-flash)照常展開(帶金鑰時), 被移除者仍落入missing
-            let r2 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'k1' }, pick: [REMOVED_GO[0], MUSE_GO, REMOVED_GO[3], 'ocgo:opencode-go/deepseek-v4.1-flash'] })
-            assert.strict.deepEqual([r2.providers.map((p) => p.id), r2.missing], [[MUSE_GO, 'ocgo:opencode-go/deepseek-v4.1-flash'], [REMOVED_GO[0], REMOVED_GO[3]]])
+            //並列: 仍在之款(subq Go版、deepseek-v4.1-flash)照常展開(帶金鑰時), 被移除者仍落入missing(2026-12-17 da1295: 原以muse-ember Go版為仍在之款, 該條已移除故改subq; muse-ember Go版亦已不在目錄, 見unit-providersMuseGoFreeRemoved)
+            let r2 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'k1' }, pick: [REMOVED_GO[0], SUBQ_GO, REMOVED_GO[3], 'ocgo:opencode-go/deepseek-v4.1-flash'] })
+            assert.strict.deepEqual([r2.providers.map((p) => p.id), r2.missing], [[SUBQ_GO, 'ocgo:opencode-go/deepseek-v4.1-flash'], [REMOVED_GO[0], REMOVED_GO[3]]])
         })
 
     })
@@ -333,13 +331,13 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
         it('重測之失敗形狀、時長與日期同時載於檔頭紀錄④、條目後之說明、README第125條⑦與帳本; 不收之原因為上游不可用而非隱私', function() {
             let headRec = head.slice(head.indexOf('2026-12-13之改序與補測'))
-            let note = body.slice(body.indexOf('//(tidepool-alpha-free未收'), body.indexOf('//══ 以下6條為OpenCode Go'))
+            let note = body.slice(body.indexOf('//(tidepool-alpha-free未收'), body.indexOf('//══ 以下5條為OpenCode Go'))
             assert.ok(note.length > 100, '前提: 須取得條目後之tidepool說明')
             let r = [
-                ['CLI簡答79.9s', '推理題72.6s', 'read 71.7s', '寫檔金絲雀74.1s', "errorType 'exec'", 'Model is unavailable.', 'HTTP 400 server_error', '0.3~0.5s', 'big-pickle', '429', '2026-12-13', '非隱私考量'].map((s) => headRec.includes(s)),
-                ['CLI簡答79.9s', '推理題72.6s', 'read 71.7s', '寫檔金絲雀74.1s', "errorType 'exec'", 'HTTP 400 server_error', '非隱私考量', 'big-pickle'].map((s) => note.includes(s)),
+                ['CLI簡答79.9s', '推理題72.6s', 'read 71.7s', '寫檔金絲雀74.1s', 'errorType \'exec\'', 'Model is unavailable.', 'HTTP 400 server_error', '0.3~0.5s', 'big-pickle', '429', '2026-12-13', '非隱私考量'].map((s) => headRec.includes(s)),
+                ['CLI簡答79.9s', '推理題72.6s', 'read 71.7s', '寫檔金絲雀74.1s', 'errorType \'exec\'', 'HTTP 400 server_error', '非隱私考量', 'big-pickle'].map((s) => note.includes(s)),
                 ['79.9 秒', '72.6 秒', '71.7 秒', '74.1 秒', '`errorType: \'exec\'`', 'HTTP 400 `server_error`', '`big-pickle` 為 429', '2026-12-13', '失敗原因是上游不可用而非隱私考量'].map((s) => item125.includes(s)),
-                ['79.9s', '72.6s', '71.7s', '74.1s', "`errorType 'exec'`", 'HTTP 400 `server_error`', 'big-pickle 匿名與該金鑰皆 429', '2026-12-13', '非隱私考量'].map((s) => freeBook.includes(s)),
+                ['79.9s', '72.6s', '71.7s', '74.1s', '`errorType \'exec\'`', 'HTTP 400 `server_error`', 'big-pickle 匿名與該金鑰皆 429', '2026-12-13', '非隱私考量'].map((s) => freeBook.includes(s)),
             ]
             assert.strict.deepEqual(r, r.map((x) => x.map(() => true)))
         })
@@ -348,10 +346,10 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('E 文字: 取捨用語改為由使用端決定、官方原文逐字、歷史紀錄原樣(④)', function() {
 
-        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部41條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目); 偵測函式對含取捨用語之字串確實回報', function() {
+        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部40條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目為41條; 2026-12-17 da1295 − muse-ember Go版為40條); 偵測函式對含取捨用語之字串確實回報', function() {
             let entryCount = (body.match(/\n {8}id: '/g) || []).length + 1 //首條之id行與其前同為「        id: '」, 切點在其後故少計首條
             assert.ok(firstEntryAt > 0 && body.length > 20000, '前提: 須切得首條條目起之條目區')
-            assert.strict.deepEqual([entryCount, bannedIn(body)], [41, []])
+            assert.strict.deepEqual([entryCount, bannedIn(body)], [40, []])
             //自測: 偵測函式不是永遠回空
             assert.strict.deepEqual(bannedIn('敏感內容勿走此條; 殿後; 只送無害短提示; 不送大脈絡; 勿送'), BANNED)
         })
@@ -372,8 +370,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             [SUBQ, '「SubQ Savant 1.4 Free: Not used for model training, but requests are retained and may be reviewed by the provider to detect misuse.」', true],
             [FLINT, '「Flint 1.1 Free: During its free period, collected data may be used to improve the model. Data is retained for 30 days.」', true],
             [SUBQ_GO, '「No data training: your prompts and completions are not used to train models, but requests are retained and may be reviewed by the provider to detect misuse.」'], //Go subq之隱私註解置於條目之前(專屬該條, 前一條目之結尾即其起點), 故不限id行之後
-            //dai1139c新收: 官方Go頁〈Privacy〉原文逐字(含地區限制句; 連結文字「Geographic Use Policy」取其顯示字樣)
-            [MUSE_GO, '「Muse Ember 1.1 Free: Free for a limited time. No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta’s Geographic Use Policy.」', true],
+            //dai1139c新收之ocgo: muse-ember(官方Go頁〈Privacy〉原文逐字)已於2026-12-17 da1295隨條目移除; 該原文改留於檔頭漂移紀錄2026-12-17 da1295, 由unit-providersMuseGoFreeRemoved(M5)逐字守
             ['ocgo:opencode-go/iceman-contributor-free', null], //官方Go頁Privacy以意譯記載(訓練Yes、非零保留), 本檔只核「由使用端自行決定」與無取捨用語
         ]
         for (let [id, quote, inner] of PRIVACY_CASES) {
@@ -392,7 +389,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             let r = [
                 '當時依隱私分組定序, 屬歷史沿革',
                 '同批原有之minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor四條已於2026-12-13 dai1139c依使用者裁定移除',
-                '2026-12-13 dai1139b起新收條目依實測之正確性、速度與穩定性定序並接在本群最末之後(帳本R-OCGO-1⑦; 現最末為muse-ember-1.1-free)',
+                '2026-12-13 dai1139b起新收條目依實測之正確性、速度與穩定性定序並接在本群最末之後(帳本R-OCGO-1⑦; 現最末為beam-contributor)', //2026-12-17 da1295: 原「現最末為muse-ember-1.1-free」(muse-ember Go版已移除)
                 '資料隱私與可送何種資料由使用端自行決定, 本套件不代為取捨',
             ].map((s) => line.includes(s))
             assert.strict.deepEqual(r, [true, true, true, true])

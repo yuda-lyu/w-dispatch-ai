@@ -124,3 +124,15 @@
 - **`quiet-run --timeout` 之單位是秒**:傳毫秒等於沒有時限.外層工具中止 mutcheck 後,`src` 可能停在變異狀態——先 `mutcheck --restore <輸出夾>` 並讀該行確認,再放鎖.
 - **mutcheck 回報 `lingered` 先找測試夾具**:`fakeServerForApiTest` 之 `slow` 模型以 10 秒計時器回應而 `close()` 不清它,串行執行時行程晚退出約 10 秒(`--parallel` 下無影響;非產品計時器).
 - **盤點結果要落成測試,不留在暫存腳本**:守門之站點清單改由 `test/unit-cliGuard.test.mjs` 每次掃描.
+
+## 2026-12-17 da1295:官方 Go 型錄下架 `ocgo:opencode-go/muse-ember-1.1-free`(第 1295 項;帳本 `rulebook_opencodego.md` R-OCGO-1⑩)
+
+- **起因與判準**:線上守門 `api-providersOpencodeGo` 紅(缺 id);匿名 GET 官方 Go 型錄 37 個,無 `muse-ember-1.1-free`、只有付費款 `muse-ember-1.1`.R-OCGO-1⑩ 之三項(公開型錄不列、CLI 型錄不列、呼叫回 `ProviderModelNotFoundError`)本輪只驗得第一項——後兩項須金鑰或模型呼叫,任務書禁用——故移除時記為「另兩項未驗」,不省略、不寫成已驗.同名 `oc:`(Console 免費池)另以 `filterOpencodeFree(…, { refresh: true })` 與匿名 `/zen/v1/models` 兩路確認仍在,不動.
+- **付費款不收**:使用者 2026-12-13 裁示不留未使用之付費 Go 條目,故只報告 `muse-ember-1.1` 存在,不補收.
+- **一條目牽動 11 個既有測試檔**(首次估為 14,實改 11:`unit-providersFlintFreeRemoved`、`unit-providersCodexAgyNewEntries`、`unit-patchCatalogueConfig` 之條數由目錄與 README 推得〔`readmeTotals`／`countsOf`〕,未動而仍綠;列名前以 `git status` 核對,不憑掃描命中數):首次改 `src/` 後全套 73 紅.站點分四類——條目欄位表(`GO_IDS`／`VARIANTS`／`LOCAL`／`NEW_IDS`／`GO_ORDER`)、README 與檔頭之條數句(`以下N條為OpenCode Go`、`ocgo:共N條`、`②N條ocgo:`、`內建條目共N條〔含M條`、README `N 條 ocgo:` 與「其餘 N 個 Go 模型」)、鄰接斷言(前後條目)、sgud 所載案數(`unit-providersFreeStandingRule` 之 `caseCount` 由案內核對 sgud 文字,刪案後須同改 3 處文件).動工前先 Grep 這幾種字樣,一次改完再單跑受影響檔.
+- **換行陷阱**:`src/*.mjs` 在此工作樹為 CRLF、README／sgud／test 為 LF(`git ls-files --eol` 可見);新測試對原始碼做含 `\n` 之 `includes()` 須先 `.replace(/\r\n/g, '\n')`,否則 16 案假紅;既有測試以未正規化之 `readSrc` 讀 `src/`,其內不要新增含 `\n` 之斷言.
+- **現況句與歷史句分開**:只改「現況」句與共用描述(條數、順序、鄰接、月額表列),dated 漂移紀錄逐字保留並新增一則日期紀錄;共用句改寫成只述 `oc:` 版,避免保留一句既是現況又是歷史之敘述.
+- **eslint 範圍**:全庫 54 個既有問題(12 個未動檔,如 `unit-goKeyOrder`、`toolg/gDistRollup.mjs`)不屬本輪,不順手改;本輪動過之檔須 0——順手修了動過檔內 3 處既有 `quotes`,並移除因刪條目而成孤兒之常數(`MUSE_GO`).
+- **README 標題守門只在全套才現形**:行為變更各條之標題寫「未發布」者須帶「預計 1.0.N」(`unit-readmeVersions`,排程第 345 項);只跑 `unit-providers*` 子集看不到,首輪全套才紅(本輪標題曾寫「1.0.160 之後」).新增 README 行為變更條目後先單跑 `unit-readmeVersions`.另:文件所列「受影響之測試檔」以 `git status` 為準,不以掃描命中數代替(本輪曾誤記 14 個,實改 11 個).
+- **重疊執行會製造無關失敗**:以 `TaskStop` 停掉背景之「連跑多輪」迴圈後隨即重跑,最終樹第 1 輪出現 2 個與本案無關之失敗(`unit-codexRefsClean` S1;`unit-createAiCaller` 之 `onUsage` 對 `createUsageCounter` 計數 6 對 3,恰為兩倍).二者都用固定之 `test/_tmp/<名>/`(計數器又用固定日期);同檔兩行程並行實測 6 回合有 5 回合重現失敗,單獨連跑 20 次與其後連續 3 輪皆綠.**推定**成因為前一輪被停掉之 mocha 工作者仍在跑(只看到日誌停止成長,但日誌由外層寫、看不到子行程,事後無法直接證明).重跑前須以行程命令列(非日誌)確認本套件已無存活之 mocha／worker;失敗輪不計入「連續全綠」,整輪重算.
+- **update-pks 之對應**:`w-package-tools` 1.1.40 → 1.1.41(devDependency,只被 `toolg/` 建置腳本用;新增 vue／node polyfill 包裝與跨磁碟機之 sourcemap 路徑處理,本套件之 `gDistRollup.mjs` 皆未用到),`compare-closure`／`check-imports` 無使用端引用落空(60 個 specifier 全數可匯入);被擋之安裝腳本 `@parcel/watcher` 本次未重裝、載入正常.

@@ -70,7 +70,7 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
             let a = providersSrc.indexOf('id: \'oc:opencode/iceman-free\'')
             let b = providersSrc.indexOf(note)
             let c = providersSrc.indexOf('//(tidepool-alpha-free未收:')
-            let d = providersSrc.indexOf('//══ 以下6條為OpenCode Go') //2026-12-13 dai1139: 7條改為8條(新增ocgo:subq-savant-1.4-free); dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5條改為6條(新增beam-contributor)
+            let d = providersSrc.indexOf('//══ 以下5條為OpenCode Go') //2026-12-13 dai1139: 7條改為8條(新增ocgo:subq-savant-1.4-free); dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5條改為6條(新增beam-contributor); 2026-12-17 da1295: 6條改為5條(移除muse-ember-1.1-free)
             let r = [providersSrc.includes(`id: '${ID}'`), providersSrc.includes(`model: '${MODEL}'`), a >= 0 && b > a && c > b && d > c]
             assert.strict.deepEqual(r, [false, false, true])
         })

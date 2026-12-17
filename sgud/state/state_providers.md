@@ -111,3 +111,32 @@
 - **未收錄之新款(皆未實測、不收;不以名稱推測為改名)**:`flint-v1.1-free`(Console 與 CLI;Privacy:免費期間資料可能用於改進模型、保留 30 天)、`muse-ember-1.1-free`(Console、Go 與 CLI;不用於訓練、保留 30 天)、`subq-savant-1.4-free`(Console、Go 與 CLI;status beta;不用於訓練,但請求被保留且供應商可能審查以偵測濫用)、`tidepool-alpha-free`(僅 CLI;列而不可用);`tinsel-alpha-free` 本輪 CLI 清單已不列.是否收錄須依 R-OCFREE-2⑧ 之實測項另案由主控／使用者定.
 - **檔頭 Go 段「未收 28 個(2026-12-02 型錄)」已過時**:本輪官方 Go 型錄 37 個,含 free 者 `iceman-contributor-free`(已收)、`subq-savant-1.4-free`、`muse-ember-1.1-free`;本輪範圍外未改.
 - **下游同步(屬主控;只列不改,明細見本輪報告〈下游影響〉)**:使用端之預設免費模型清單、主控審查者鏈與派工規則、AI 設定庫技能 `dispatch-opencode` 之條目表若仍列 `seaglass-alpha-free`,升級本套件後須同步.
+
+## 〔新增〕da1295(2026-12-17)
+
+# 現況(state)——da1295:`ocgo:opencode-go/muse-ember-1.1-free` 因官方 Go 型錄已無此 id 移除(2026-12-17)
+
+> 類型:opencode Go 條目之上游下架對齊(連網守門紅燈);承 dai807、dai1063、dai1136 同形狀.索引見 `sgud/state/state.md`;規則帳本 `sgud/rule/rulebook_opencodego.md` R-OCGO-1⑩(2026-12-17 da1295 則)與 `sgud/rule/rulebook_opencodego_drift.md`(同日漂移紀錄).只記現況,過程見 `sgud/exp/experience.md`.
+
+## 一、版本與未發布之改動
+
+- **版本**:`package.json` 為 1.0.160;本節改動未發布(README 第 135 條;版號與發布由主控處理).
+- **起因**:每日連網檢查(`WDA_ONLINE_TESTS=1`)之 `test/api-providersOpencodeGo.test.mjs`「目錄所有 `ocgo:` 條目之 model 皆在官方 Go 型錄內」缺 `ocgo:opencode-go/muse-ember-1.1-free`(修前重現:4 綠 1 紅,缺席者恰此 1 條).
+- **依據**:匿名 `GET /inference/go/v1/models`(2026-12-17 09:38〔UTC+8〕)公開 Go 型錄 37 個,無 `muse-ember-1.1-free`,改列付費款 `muse-ember-1.1`;id 含 `free` 或 `contributor` 者只剩 `beam-contributor`、`iceman-contributor-free`、`subq-savant-1.4-free`(皆已收).R-OCGO-1⑩:公開型錄一項已證;CLI 型錄與依條目呼叫兩項**未驗**(不帶金鑰、不呼叫模型),同 dai807、dai1136 先例.
+- **處置**:自目錄移除該條目(內建 41 → 40、`ocgo:` 6 → 5、`oc:` 10 不變、未設 `OPENCODE_GO_KEYS` 者 35 不變);其餘 39 條之內容與相對順序零改動(逐條正規化 JSON 之 sha1 比對);`beam-contributor` 成為最末 `ocgo:`.原位留一行移除註記;檔頭新增 2026-12-17 漂移紀錄(含原條目實測數據、官方〈Go privacy〉原文與欄位);共用說明(`oc:` muse-ember 註解、`ocgo:` subq 註解、beam 註解、Go 群橫幅、輸出上限段、★仍未查證★)改述為只存 `oc:` 版.
+- **`oc:opencode/muse-ember-1.1-free` 不動**:同日 09:42 以 `filterOpencodeFree(providers, { refresh: true })` 與匿名 `/zen/v1/models`、`/inference/v1/models` 查,該 id 仍在 Console 目錄;條目、位置、測試與文件皆不變.
+- **不收付費款 `ocgo:opencode-go/muse-ember-1.1`**:使用者 2026-12-13 裁定不收未選用之付費 Go 款(README 行為變更第 125 條⑧);新付費款之收錄須使用者裁定.
+- **README**:第 135 條、量級感受 40／35 條(200min／175min;約 10.0／8.8 小時)、OpenCode Go 段 5 條、模型表與月額說明、隱私說明、未收清單「其餘 32 個」;`resolveProviders.mjs` JSDoc 範例條數 40.
+- **測試**:新檔 `test/unit-providersMuseGoFreeRemoved.test.mjs`;同步改原釘住 6 條 `ocgo:` 或 41 條總數之 11 個既有測試檔(清單見 `rulebook_opencodego.md` R-OCGO-1 之 2026-12-17 da1295 對應測試則).
+
+## 二、功能現況(對應帳本與測試)
+
+| 功能 | 帳本 | 測試 |
+|---|---|---|
+| `ocgo:opencode-go/muse-ember-1.1-free` 已移除(目錄無此 id 與任何 `opencode-go/muse-ember*` 之 model;`pick` 列入 `missing`、`patch` 無作用;`ocgo:` 恰 5 條且 `beam-contributor` 為最末;其餘條目全序與內容不變;`oc:opencode/muse-ember-1.1-free` 整物件與位置不變) | `rulebook_opencodego.md` R-OCGO-1⑩(2026-12-17 da1295 則) | `test/unit-providersMuseGoFreeRemoved.test.mjs`、`unit-providersOpencodeGoEntries`、`unit-providersOpencodeGoDocs`、`unit-providersOpencodeGoNewFree`、`unit-providersMuseSubqFlintFree`、`unit-providersFreeStandingRule`、`unit-providersBeamContributorGo`、`unit-providersBeamFreeRemoved`、`unit-providersSeaglassFreeRemoved`、`unit-providersOpencodeFreeEntries`、`unit-providersOutputCap`、`unit-opencodeOutputCapDocs`(以上連同新檔共 12 個測試檔;另 `unit-providersFlintFreeRemoved`、`unit-providersCodexAgyNewEntries`、`unit-patchCatalogueConfig` 之條數由目錄與 README 推得,未動而仍綠);連網 `api-providersOpencodeGo`、`api-providersOpencodeFree`、`api-providersConsoleEndpoint`(`WDA_ONLINE_TESTS=1`) |
+
+## 三、已知待辦
+
+- **下游同步(屬主控;只列不改,明細見本輪報告〈AI 設定庫需同步之處〉)**:AI 設定庫技能 `dispatch-opencode` 之條目表若仍列 `ocgo:opencode-go/muse-ember-1.1-free`,升級本套件後須同步;使用端之預設免費模型清單、`pick`／`patch`、自帶之排序表若指名此 id 亦須剔除.
+- **R-OCGO-1⑩ 兩條件未驗**:CLI 型錄(須金鑰)與依條目呼叫回 `ProviderModelNotFoundError`(須呼叫模型)本輪皆未驗,如日後以金鑰實測得到不同結果(例:該 id 在 CLI 型錄仍可用),依 ⑩ 另案處置.
+- **付費款 `ocgo:opencode-go/muse-ember-1.1`**:官方 Go 型錄現列;是否收錄須使用者裁定(預設不收).
