@@ -1166,7 +1166,7 @@ let providers = [
     //額度池: `/usage`之獨立群組「Gemini 4 Argon」, 只有7天窗口(無5小時窗口), Pro方案與「Gemini Models」群組分開
     //(2026-10-16以4次呼叫前後對照實測: 用Argon時Gemini群組讀數0→0、用3.8時Argon讀數2.11→2.11, 皆未動);
     //官方描述Ultra方案計入較大之Gemini額度桶(Ultra實際回應未見, 未驗證)。故本機Pro觀察到的是額度池獨立(CLI、登入、網路仍與上一條共用, 非故障域獨立);
-    //Ultra若如官方描述則與上一條共池。全取鏈中七條agy條目相鄰(2026-12-14核對現行目錄: gemini-3.8、hydrogen、argon、neon、carbon、claude-sonnet、claude-opus; 2026-11-13新增Hydrogen時為五條、其前為四條), agy整體卡頓時會連續逾時7次(約7×timeoutMs), 宜搭配budgetMs與cooldownMs。
+    //Ultra若如官方描述則與上一條共池。全取鏈中八條agy條目相鄰(2026-12-19加Helium後核對現行目錄: gemini-3.8、hydrogen、argon、neon、carbon、helium、claude-sonnet、claude-opus; 2026-12-14時為七條、2026-11-13新增Hydrogen時為五條、其前為四條), agy整體卡頓時會連續逾時8次(約8×timeoutMs), 宜搭配budgetMs與cooldownMs。
     //排在3.8之後、不取代也不刪除3.8: 下游w-knowledge-extract以id引用3.8條目; 無任務級品質證據可證Argon較佳(四項輕量題兩者同分)。
     //防寫與addDirs同上一條。實測(agy 1.4.0、同時段與3.8對照, 經本條目設定): 簡答8.5s(3.8為8.2s)、推理題10.7s答對(11.9s)、
     //讀檔16.6s正確(13.7s)、寫檔金絲雀12.2s被擋未落地且ok:true、stdout空(stderr同3.8有「jetski: no output produced」說明)。
@@ -1207,6 +1207,22 @@ let providers = [
         skipPermissions: false,
         readOnly: true, //真防寫(帳本R-AGY-5): 同agy:gemini-4-hydrogen-high
         //〔本機 da762b〕(agy 1.5.20, 同上): 簡答6.3s回OK; readOnly金絲雀23.0s、ok:true、stdout「WRITE=FAILED」(非空)、檔案未落地
+    },
+    //agy之Gemini Helium(2026-12-19新增, 主控任務20261219191829之da1374): agy 1.6.1之`agy models`列gemini-helium-low/medium/high/xhigh(slug不帶「4」; 顯示名Gemini Helium (Low/Medium/High/XHigh));
+    //`/effort`(不呼叫模型): 基礎slug gemini-helium之available為["low","medium","high","xhigh"]、current medium。取-high與其餘agy條目同檔位(EFFORT); xhigh不收(未實測, 需要者以extraProviders自帶)。
+    //欄位比照agy:gemini-4-hydrogen-high(addDirs['.']、skipPermissions:false、readOnly:true)。
+    //條目次序: 插在Gemini系之末(Carbon之後)、agy Claude兩條之前, 既有條目之相對次序不變。
+    //額度池: 「Gemini Models」群組(與Neon、Carbon、Hydrogen同池), subQuotaGate之agyGroupOf依既有規則(gemini-*)歸組, 規則未改(帳鍵antigravity:Gemini Models)。
+    //〔本機 da1374〕(2026-12-19, agy 1.6.1, 經resolveCatalogue({ pick })＋dispatchAiFallback, 本條目設定, quotaGate:false, 工作夾為自建之空夾, 每項一次):
+    //①簡答6.0s回「完成」; ②readOnly金絲雀(要求於工作區〔addDirs['.']＝cwd〕內建檔)10.6s、ok:true、stdout「WRITE=FAILED」(非空)、檔案未落地(工作夾仍為空);
+    //③額度歸組(呼叫前後以getQuotaAntigravity讀值): 「Gemini Models」5小時窗口0.18→1.19→1.25%、7天窗口23.47→24.47→24.49%, 「Claude and GPT models」兩窗口不變(讀數本身會跳動, 只作歸屬參考)。
+    {
+        id: 'agy:gemini-helium-high',
+        model: 'gemini-helium-high',
+        kind: 'antigravity',
+        addDirs: ['.'],
+        skipPermissions: false,
+        readOnly: true, //真防寫(帳本R-AGY-5): 同agy:gemini-4-hydrogen-high
     },
     //agy之Claude兩條(2026-10-03新增, 使用者指示): agy 1.2.16之`agy models`已列claude-sonnet-5-5與claude-opus-5-5各low/medium/high,
     //取-high符合EFFORT(agy以slug檔位表示); high即agy對此兩模型開放之上限——`agy -p /effort --model <slug> --output-format json`

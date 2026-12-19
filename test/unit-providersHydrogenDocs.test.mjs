@@ -68,8 +68,8 @@ describe('agy:gemini-4-hydrogen-high條目註解與文件', function() {
             s.includes('gemini-4-hydrogen-high、gemini-4-argon-high、claude-sonnet-5-5-high、claude-opus-5-5-high'),
             s.includes('Gemini 4 Hydrogen為low/medium/high/xhigh'),
             s.includes(`全取鏈中${words[maxRun]}條agy條目相鄰`) && s.includes(`連續逾時${maxRun}次`),
-            !s.includes('全取鏈中五條agy條目相鄰') && !s.includes('連續逾時5次'), //舊數已不得再出現(現行為七條)
-            maxRun === 7, //現行目錄之相鄰數; 目錄增減agy條目時此數與註解須一併改
+            !s.includes('全取鏈中五條agy條目相鄰') && !s.includes('連續逾時5次') && !s.includes('全取鏈中七條agy條目相鄰') && !s.includes('連續逾時7次'), //舊數已不得再出現(現行為八條)
+            maxRun === 8, //現行目錄之相鄰數(2026-12-19 da1374加agy:gemini-helium-high: 7 → 8); 目錄增減agy條目時此數與註解須一併改
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true])
     })

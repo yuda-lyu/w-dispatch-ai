@@ -45,7 +45,8 @@ let TIDEPOOL = 'oc:opencode/tidepool-alpha-free'
 let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c新增(最末ocgo:, 原接在MUSE_GO之後, 2026-12-17 da1295起接在SUBQ_GO之後; 會以請求資料訓練, 由使用端自行決定; 逐欄斷言見unit-providersBeamContributorGo)
 let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO] //2026-12-13 dai1139b／c新增者; 其中ocgo: muse-ember(dai1139c新增)已於2026-12-17 da1295自目錄移除, 不再列入(原33條之id與雜湊不受影響)
 let LH_IDS = ['claude:haiku-5.5', 'codex:gpt-6-luna'] //2026-12-15 lh1252新增(逐欄與位置斷言見unit-providersLunaHaiku)
-let isOriginal33 = (p) => !NEW_IDS.includes(p.id) && p.id !== BEAM_GO && !LH_IDS.includes(p.id) //原33條(去掉dai1139b／c新增之5條與dai1148c新增之beam-contributor)
+let HELIUM = 'agy:gemini-helium-high' //2026-12-19 da1374新增(逐欄、位置與歸組斷言見unit-providersAgyHelium)
+let isOriginal33 = (p) => !NEW_IDS.includes(p.id) && p.id !== BEAM_GO && !LH_IDS.includes(p.id) && p.id !== HELIUM //原33條(去掉dai1139b／c新增之5條、dai1148c新增之beam-contributor與da1374新增之helium)
 //2026-12-13 dai1139c移除之4條付費ocgo:(使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」; 兩個工作區皆回Model access is disabled)
 let REMOVED_GO = [
     'ocgo:opencode-go/minimax-m3.1-flash',
@@ -176,11 +177,11 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('A 順序與位置(③)', function() {
 
-        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增之4條(dai1139b之4條; dai1139c之ocgo: muse-ember已於2026-12-17 da1295移除)與2026-12-14 dai1148c新增之beam-contributor後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共40條)', function() {
+        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增之4條(dai1139b之4條; dai1139c之ocgo: muse-ember已於2026-12-17 da1295移除)與2026-12-14 dai1148c新增之beam-contributor、2026-12-19 da1374新增之helium後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共41條)', function() {
             let orig = providers.filter(isOriginal33)
             assert.strict.deepEqual(
                 [HASH33.length, new Set(HASH33.map((x) => x[0])).size, orig.length, providers.length],
-                [33, 33, 33, 40], //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變)
+                [33, 33, 33, 41], //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變); 2026-12-19 da1374: 40 → 41(新增agy:gemini-helium-high, 原33條不變)
             )
             assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH33)
         })
@@ -346,10 +347,10 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('E 文字: 取捨用語改為由使用端決定、官方原文逐字、歷史紀錄原樣(④)', function() {
 
-        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部40條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目為41條; 2026-12-17 da1295 − muse-ember Go版為40條); 偵測函式對含取捨用語之字串確實回報', function() {
+        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部41條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目為41條; 2026-12-17 da1295 − muse-ember Go版為40條; 2026-12-19 da1374 + agy helium為41條); 偵測函式對含取捨用語之字串確實回報', function() {
             let entryCount = (body.match(/\n {8}id: '/g) || []).length + 1 //首條之id行與其前同為「        id: '」, 切點在其後故少計首條
             assert.ok(firstEntryAt > 0 && body.length > 20000, '前提: 須切得首條條目起之條目區')
-            assert.strict.deepEqual([entryCount, bannedIn(body)], [40, []])
+            assert.strict.deepEqual([entryCount, bannedIn(body)], [41, []])
             //自測: 偵測函式不是永遠回空
             assert.strict.deepEqual(bannedIn('敏感內容勿走此條; 殿後; 只送無害短提示; 不送大脈絡; 勿送'), BANNED)
         })

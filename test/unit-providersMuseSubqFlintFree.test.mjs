@@ -229,14 +229,15 @@ describe('providers新增條目: muse-ember、subq-savant、flint-v1.1(oc:)與su
 
         it('N4: 去掉新增4條(與2026-12-14 dai1148c新增之beam-contributor; dai1139c收錄之muse-ember Go版已於2026-12-17 da1295移除)後恰為原37條去掉dai1139c移除之4條付費ocgo:之33條之id且相對順序零改動(新條目僅插入、移除者僅此4條)', function() {
             //2026-12-15 lh1252新增之claude:haiku-5.5、codex:gpt-6-luna另行去掉(逐欄與位置斷言見unit-providersLunaHaiku)
-            let rest = idsOf(providers).filter((id) => !NEW_IDS.includes(id) && id !== BEAM_GO && !['claude:haiku-5.5', 'codex:gpt-6-luna'].includes(id))
+            //2026-12-19 da1374新增之agy:gemini-helium-high亦另行去掉(欄位與位置斷言見unit-providersAgyHelium)
+            let rest = idsOf(providers).filter((id) => !NEW_IDS.includes(id) && id !== BEAM_GO && !['claude:haiku-5.5', 'codex:gpt-6-luna', 'agy:gemini-helium-high'].includes(id))
             assert.strict.deepEqual(rest, ORIGINAL_33)
         })
 
-        it('N4: 條數40(2026-12-17 da1295移除ocgo:opencode-go/muse-ember-1.1-free, 41 → 40; 其前2026-12-15 lh1252新增claude:haiku-5.5、codex:gpt-6-luna, 39 → 41; 再前為條數39: oc:opencode/* 10、ocgo: 6、未設OPENCODE_GO_KEYS者33; 對已發布1.0.153之37條為oc 7 → 10、ocgo 7 → 5、未設者30 → 33 〔2026-12-17之條數 ocgo 5、未設者35〕, 其中dai1139c後為38／5, 2026-12-14 dai1148c新增beam-contributor後為39／6), id不重複; README「量級感受」句所載之條數與由目錄推得者一致', function() {
+        it('N4: 條數41(2026-12-17 da1295移除ocgo:opencode-go/muse-ember-1.1-free, 41 → 40; 其前2026-12-15 lh1252新增claude:haiku-5.5、codex:gpt-6-luna, 39 → 41; 再前為條數39: oc:opencode/* 10、ocgo: 6、未設OPENCODE_GO_KEYS者33; 對已發布1.0.153之37條為oc 7 → 10、ocgo 7 → 5、未設者30 → 33 〔2026-12-17之條數 ocgo 5、未設者35〕, 其中dai1139c後為38／5, 2026-12-14 dai1148c新增beam-contributor後為39／6; 2026-12-19 da1374新增agy:gemini-helium-high, 40 → 41、未設者35 → 36), id不重複; README「量級感受」句所載之條數與由目錄推得者一致', function() {
             let c = countsOf(providers)
             let ids = idsOf(providers)
-            assert.strict.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 40, go: 5, noGo: 35, ocFree: 10 }, 40, { total: 40, go: 5, noGo: 35 }])
+            assert.strict.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 41, go: 5, noGo: 36, ocFree: 10 }, 41, { total: 41, go: 5, noGo: 36 }])
             assert.ok(read('README.md').includes(scaleSentenceOf(c)), 'README「量級感受」句與目錄條數不一致(應為: ' + scaleSentenceOf(c) + ')')
         })
 
@@ -454,10 +455,10 @@ process.stdin.on('end', () => {
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('resolveProviders.mjs之JSDoc與outputTokenMax.mjs之註解隨條數同步(內建條目共40條〔2026-12-17 da1295: 41 − muse-ember Go版; 此前2026-12-15 lh1252: 39 + 兩條CLI訂閱條目為41條; 此前2026-12-14 dai1148c: 38 + beam-contributor為39條; 此前2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條〕; 明給32000者四條)', function() {
+        it('resolveProviders.mjs之JSDoc與outputTokenMax.mjs之註解隨條數同步(內建條目共41條〔2026-12-19 da1374: 40 + agy:gemini-helium-high; 此前2026-12-17 da1295: 41 − muse-ember Go版為40條;此前2026-12-15 lh1252: 39 + 兩條CLI訂閱條目為41條; 此前2026-12-14 dai1148c: 38 + beam-contributor為39條; 此前2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條〕; 明給32000者四條)', function() {
             let rp = read('src/resolveProviders.mjs')
             let ot = read('src/outputTokenMax.mjs')
-            assert.strict.deepEqual([rp.includes('內建條目共40條〔含5條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含6條OpenCode Go之ocgo:'), rp.includes('內建條目共39條〔含6條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含8條OpenCode Go之ocgo:'), /flint-v1\.1-free/.test(ot)], [true, false, false, false, true])
+            assert.strict.deepEqual([rp.includes('內建條目共41條〔含5條OpenCode Go之ocgo:'), rp.includes('內建條目共40條〔含5條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含6條OpenCode Go之ocgo:'), rp.includes('內建條目共39條〔含6條OpenCode Go之ocgo:'), rp.includes('內建條目共41條〔含8條OpenCode Go之ocgo:'), /flint-v1\.1-free/.test(ot)], [true, false, false, false, false, true])
         })
 
         it('README行為變更第125條(2026-12-13 dai1139b改寫、dai1139c再改): 新增五條且移除四條付費ocgo:、排序依實測且不依隱私、官方Privacy原文逐字(含Go版muse-ember)、不再有「勿走這三條」、實測範圍(subq只測到約100萬、flint脈絡長度補測)、REST 429不收zen:版、muse Go由未收改已收(dai1139c以key#1四項皆過)、使用上限、對1.0.153之37 → 38、tidepool重測仍失敗與下游提醒、移除4條之改前改後與須做之事', function() {
