@@ -23,10 +23,10 @@
 | agy 提示詞傳法 `promptVia` 與 stdin 路徑(stream-json)(ke342);Gemini 4 Hydrogen 條目(da-hy,Gitea #137) | `sgud/state/state_agy.md` 〇之7 | promptVia(stdin 路徑)、Hydrogen 條目、readOnly 真防寫 |
 | CLI 失敗診斷 errorDetail、opencode 日誌對時擷取、成功結果 finish／outputChars(da110) | `sgud/state/state_diag.md` 〇之8 | 失敗 errorDetail、opencode 日誌對時擷取、finish／outputChars |
 | 冷卻、健康與預算之語意邊界(排程第 402 項、併 Gitea #130;di402) | `sgud/state/state_cooling.md` 〇之9 | 封頂逾時、冷卻加長、持久連敗與 envDown、castBudgetMs |
-| `timeoutMs` 與其餘毫秒設定之判定單一來源 `castTimerMs`／`castPintOr`(排程第 438 項;da-hy) | `sgud/state/state_timeout.md` 〇之10 | castTimerMs／castPintOr 判定單一來源(32 站點) |
+| `timeoutMs` 與其餘毫秒設定之判定(`timeoutMs` 為 `castTimerMs`;其餘毫秒讀設定鍵走 `rd.int`、非設定鍵走 `castIntOr`;排程第 438 項 da-hy,2026-12-22 rd1458 改寫法) | `sgud/state/state_timeout.md` 〇之10 | castTimerMs 判定單一來源(34 站點) |
 | opencode 免費池用盡／免費層 429 即時終止(wda156,Gitea #156) | `sgud/state/state_oclimit.md` 〇之11 | 免費池用盡／429／訂閱到頂即時終止,回 quota／rate-limit |
 | 內建條目因上游結構性失效而下架(排程第 583 項;Poolside laguna 兩條目) | `sgud/state/state_providers.md` 〇之12 | 移除 Poolside laguna 兩條目(HTTP 400 deactivated) |
-| 2026-11-22 tdai1 維護批次(排程第 446、553、386、422、454、448③、388②、345 項;次數類 `castCountOr`、安全 opt 給了無效即拒絕 `readSafeOpt`、守門兩來源取嚴、opencode `denied`、codex `raw`／`commands` 與 `refs/codex/*` 清除、README 版號) | `sgud/state/state_safeopt.md` 〇之13 | tdai1:castCountOr、readSafeOpt 無效即拒絕、opencode denied |
+| 2026-11-22 tdai1 維護批次(排程第 446、553、386、422、454、448③、388②、345 項;次數類 `iseint` `count` 判定、安全 opt 給了無效即拒絕 `readSafeOpt`、守門兩來源取嚴、opencode `denied`、codex `raw`／`commands` 與 `refs/codex/*` 清除、README 版號) | `sgud/state/state_safeopt.md` 〇之13 | tdai1:次數類 count 判定、readSafeOpt 無效即拒絕、opencode denied |
 | 2026-11-23 tdai1b 修正輪(承 tdai1 之裁示②;`dispatchOpencode` 之 `provider`／`useStoredAuth`、四家 CLI 與 `resolveProviders`／`resolveCatalogue` 之 `env`／`exes` 給了而非物件即拒絕;發布包配置全套) | `sgud/state/state_safeopt.md` 〇之13 | tdai1b:provider／useStoredAuth、env／exes 非物件即拒絕 |
 | 2026-11-23 tdai2(承 tdai1b 之裁示;`env` 各變數值、`exes` 各 kind 值、`pick`／`patch` 給了而無效即拒絕;影響計費之 opt 盤點與處置) | `sgud/state/state_safeoptbilling.md` 〇之14 | tdai2:env／exes 各值、pick／patch、影響計費之 opt 給了無效即拒絕 |
 | 2026-11-24 tdai3(排程第 341、445 項;免費池重新盤點與收錄 `oc:opencode/hy4-flash-free`、tidepool／iceman 不收;agy 真防寫 `readOnly`) | `sgud/state/state_opencodefree.md` 〇之4 | tdai3:收錄 hy4-flash-free(35 → 36 條)、agy readOnly |
@@ -56,6 +56,8 @@
 | 2026-12-17 da1295(第 1295 項;連網守門紅燈:`ocgo:opencode-go/muse-ember-1.1-free` 已不在官方 Go 型錄〔37 個,改列付費款 `muse-ember-1.1`〕而自目錄移除;R-OCGO-1⑩ 公開型錄一項已證、CLI 型錄與依條目呼叫兩項因禁用金鑰與呼叫模型而未驗;`oc:opencode/muse-ember-1.1-free` 不動;不收付費款) | `sgud/state/state_providers.md` 〔新增〕da1295 節 | da1295:未發布(預計 1.0.161;README 第 135 條):內建 41 → 40(`ocgo:` 6 → 5、未設 `OPENCODE_GO_KEYS` 者 35 不變);新增 `unit-providersMuseGoFreeRemoved`;同步改 11 個既有測試檔;待辦:下游同步(主控)、付費款是否收錄(使用者裁示) |
 | 2026-12-19 da1374(第 1374 項,使用端需求:內建 `agy:gemini-helium-high`;歸「Gemini Models」、`subQuotaGate` 規則未改) | `sgud/state/state_agy.md` da1374 節 | da1374:未發布(預計 1.0.164;README 第 136 條):內建 40 → 41;新增 `unit-providersAgyHelium` 10 案;agy 1.6.1 本機實測簡答／`readOnly` 金絲雀／額度歸組;待辦:agy 型錄已不列 3.8 與 Argon(待裁示)、下游同步(主控) |
 | 2026-12-22 da1446(內建 Claude 條目升為 Opus 5.6／Sonnet 5.6;`api-anthropic` 認得 `schema_enforcement_failed`) | `sgud/state/state_anthropic.md` 一、三 | da1446:未發布(晚於 1.0.166;README 第 137 條,含破壞性變更:五個 `-5.5` id 改 `-5.6`);新增 `unit-providersClaude56`;下游同步(主控)與兩項待裁示見該檔〈三〉 |
+| 2026-12-22 rd1458(讀設定鍵之次數與毫秒改用 wsemi `rd.int`;`createUsageCounter` 之 `keepDays` 給了而無效即拒) | `sgud/rule/rulebook_count.md` R-COUNT-1 | rd1458:1.0.168(README 第 138 條,含行為改變:`keepDays` 無效時建立即拋);`castPintOr`／`castCountOr` 併為 `castIntOr`(只用於非設定鍵之純量);`cooldownMaxMs` 給了而無效即拒已由主控裁定並於 dq1467 實作;`cooldownGrowth`／`cooldownMs` 無效仍取預設(維持) |
+| 2026-12-22 dq1467(排程第 1467 項,Gitea #390;訂閱 claude 額度用盡改標 `errorType 'quota'`、帶 `limitUntil`,只有時刻之重置訊息亦解析;`cooldownMaxMs` 給了而無效即拒) | `sgud/rule/rulebook_claudelimit.md` R-SPAWNGATE-8、`rulebook_cooling.md` | dq1467:1.0.168(README 第 139～141 條,含行為改變);新增 `unit-claudeLimitClockOnly`、`unit-claudeLimitHit`、`unit-dispatchClaudeLimit`、`unit-cooldownMaxMsReject` |
 | 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` 〇之19 | 執行殼移入之 8 個匯出、逐次 budgetMs、oneline／strTruncate |
 
 ## 二、功能現況(對應帳本與測試)

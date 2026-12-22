@@ -78,11 +78,11 @@ describe('claudeLimitUntilOf: Claude Code官方額度訊息之重置時刻', fun
         assert.strict.deepEqual(claudeLimitUntilOf('hit your weekly limit · resets Nov 14, 12pm (Asia/Taipei)', T), '2026-11-14T04:00:00.000Z') //T+8天整
     })
 
-    it('不猜: 無時區、無resets、無日期、無月份、無分隔符、時區名無效、時分越界、不存在之日期 → null', function() {
+    //只有時刻之形(resets 5pm (Asia/Taipei))自2026-12-22起解析(排程第1467項), 見unit-claudeLimitClockOnly
+    it('不猜: 無時區、無resets、無時刻、無月份、無分隔符、時區名無效、時分越界、不存在之日期 → null', function() {
         for (let bad of [
             'You\'ve hit your weekly limit · resets Nov 9, 5pm',
             'You\'ve hit your weekly limit',
-            'You\'ve hit your weekly limit · resets 5pm (Asia/Taipei)',
             'You\'ve hit your weekly limit · resets soon (Asia/Taipei)',
             'You\'ve hit your weekly limit resets Nov 9, 5pm (Asia/Taipei)',
             'You\'ve hit your weekly limit · resets Nov 9, 5pm (Not/AZone)',

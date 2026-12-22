@@ -5,7 +5,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
-import castCountOr from '../castCountOr.mjs'
+import castIntOr from '../castIntOr.mjs'
 import { callHookSync, probeReadable } from '../callUserFn.mjs'
 import parseJsonArray from './parseJsonArray.mjs'
 
@@ -130,7 +130,7 @@ function makeArrayCoverageValidator(opt = {}) {
     let limits = []
     if (isobj(maxLengths)) {
         for (let f of Object.keys(maxLengths)) {
-            let lim = castCountOr(maxLengths[f], null, 1) //次數類(字數上限): iseint count且至少1才採用(用轉換值), 其餘略過該欄之上限(帳本R-COUNT-1)
+            let lim = castIntOr(maxLengths[f], null, { use: 'count', min: 1 }) //次數類(字數上限): iseint count且至少1才採用(用轉換值), 其餘略過該欄之上限(帳本R-COUNT-1)
             if (lim !== null) {
                 limits.push([f, lim])
             }

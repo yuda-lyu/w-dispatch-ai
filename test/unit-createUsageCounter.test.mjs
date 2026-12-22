@@ -66,6 +66,95 @@ describe('createUsageCounter', function() {
         assert.strict.deepEqual(r, rr)
     })
 
+    //---------- keepDays(2026-12-22 rd1458): 它決定刪除哪些舊日, 給了而無效即拒(dspec〈輸入參數之檢測機制〉§11之K3例外) ----------
+
+    let KEEP_MSG = 'invalid opt.keepDays: must be an integer between 1 and 4294967295'
+
+    //寫入count天(2026-08-01起逐日一筆), 回傳檔內日鍵數
+    let daysKept = (name, keepDaysOpt, count = 20) => {
+        let day = '2026-08-01'
+        let usage = createUsageCounter({ ...keepDaysOpt, dir: FD, name, getDate: () => day })
+        for (let i = 1; i <= count; i++) {
+            day = `2026-08-${String(i).padStart(2, '0')}`
+            usage.bump('k')
+        }
+        return Object.keys(JSON.parse(fs.readFileSync(usage.file, 'utf8'))).length
+    }
+
+    it('keepDays未給、undefined、null為14天; 合法整數與其十進位數字字串採用轉換值(1、2、\' 3 \'、4294967295)', function() {
+        let r = [
+            daysKept('k-absent.json', {}),
+            daysKept('k-undef.json', { keepDays: undefined }),
+            daysKept('k-null.json', { keepDays: null }),
+            daysKept('k-1.json', { keepDays: 1 }),
+            daysKept('k-2.json', { keepDays: 2 }),
+            daysKept('k-s3.json', { keepDays: ' 3 ' }),
+            daysKept('k-max.json', { keepDays: 4294967295 }),
+        ]
+        assert.strict.deepEqual(r, [14, 14, 14, 1, 2, 3, 20])
+    })
+
+    //無效值逐列一案(任務書第二節之表逐列: 0、負數、小數、NaN、Infinity、'0x1'、''、'abc'、布林、物件、陣列、超過上限)
+    // eslint-disable-next-line no-new-wrappers
+    let bads = [0, -0, -1, 1.5, '1.5', NaN, Infinity, -Infinity, '0x1', '', ' ', 'abc', '90d', true, false, {}, { n: 7 }, [], [7], 4294967296, '4294967296', 1e10, new Number(7), 7n, Symbol('s'), () => 7]
+    for (let [i, keepDays] of bads.entries()) {
+        let label = typeof keepDays === 'string' ? JSON.stringify(keepDays) : String(typeof keepDays === 'object' ? JSON.stringify(keepDays) : keepDays)
+        it(`keepDays給了而無效(#${i} ${typeof keepDays} ${label}): 建立時即拋固定訊息(不帶傳入之值), 既有用量檔逐位不動、不新增任何檔`, function() {
+            let file = path.join(FD, `keep-guard-${i}.json`)
+            let seed = JSON.stringify(Object.fromEntries(Array.from({ length: 30 }, (_, d) => [`2026-07-${String(d + 1).padStart(2, '0')}`, { k: 1 }])))
+            fs.writeFileSync(file, seed)
+            let before = fs.readdirSync(FD).sort()
+            assert.throws(() => createUsageCounter({ file, keepDays }), { message: KEEP_MSG })
+            assert.strict.deepEqual([fs.readFileSync(file, 'utf8') === seed, fs.readdirSync(FD).sort()], [true, before])
+        })
+    }
+
+    it('keepDays讀取拋錯(存取器、Proxy之getOwnPropertyDescriptor陷阱)同訊息拋錯, 不轉述例外文字', function() {
+        let accessor = {
+            dir: FD,
+            name: 'k-acc.json',
+            get keepDays() {
+                throw new Error('sk-secret')
+            },
+        }
+        let proxy = new Proxy({ dir: FD, name: 'k-proxy.json', keepDays: 3 }, {
+            getOwnPropertyDescriptor: (t, k) => {
+                if (k === 'keepDays') {
+                    throw new Error('sk-secret')
+                }
+                return Reflect.getOwnPropertyDescriptor(t, k)
+            },
+        })
+        assert.throws(() => createUsageCounter(accessor), { message: KEEP_MSG })
+        assert.throws(() => createUsageCounter(proxy), { message: KEEP_MSG })
+    })
+
+    it('keepDays之存取器只呼叫一次(與入口之快照共用同一次讀取)', function() {
+        let n = 0
+        let opt = {
+            dir: FD,
+            name: 'k-once.json',
+            get keepDays() {
+                n++
+                return 2
+            },
+        }
+        createUsageCounter(opt)
+        assert.strict.deepEqual(n, 1)
+    })
+
+    it('keepDays無效而file、dir皆缺: 先報file or dir is required(訊息次序同修前); 他鍵不可讀照舊以createUsageCounter前綴回報', function() {
+        assert.throws(() => createUsageCounter({ keepDays: 'x' }), { message: 'createUsageCounter: file or dir is required' })
+        let opt = {
+            dir: FD,
+            keepDays: 'x',
+            get keyOf() {
+                throw new Error('boom')
+            },
+        }
+        assert.throws(() => createUsageCounter(opt), { message: 'createUsageCounter: invalid opt.keyOf: must be readable' })
+    })
+
     it('跨計數器實例讀同一檔(模擬下一次行程)', function() {
         let usage1 = createUsageCounter({ dir: FD, name: 'u4.json', getDate: () => '2026-08-18' })
         usage1.bump('k1')

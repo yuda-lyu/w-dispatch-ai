@@ -1,6 +1,6 @@
 import isobj from 'wsemi/src/isobj.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
-import castPintOr from './castPintOr.mjs'
+import { quietReader } from './readOwnOpt.mjs'
 import { ownGet } from './ownObj.mjs'
 import { isTimeoutFail } from './failReason.mjs'
 
@@ -41,10 +41,11 @@ function readAttemptHints(opt) {
         if (!(typeof d === 'number' && Number.isFinite(d) && d > 0)) {
             return null
         }
+        let rh = quietReader({ minAttemptMs: ownGet(h, 'minAttemptMs', null), entryTimeoutMs: ownGet(h, 'entryTimeoutMs', null) })
         return {
             deadlineAt: d,
-            minAttemptMs: castPintOr(ownGet(h, 'minAttemptMs', null), DEFAULT_MIN_ATTEMPT_MS),
-            entryTimeoutMs: castPintOr(ownGet(h, 'entryTimeoutMs', null), null),
+            minAttemptMs: rh.int('minAttemptMs', DEFAULT_MIN_ATTEMPT_MS, { min: 1 }),
+            entryTimeoutMs: rh.int('entryTimeoutMs', null, { min: 1 }),
         }
     }
     catch {

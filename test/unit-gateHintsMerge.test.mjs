@@ -12,7 +12,7 @@ netGuard()
 //
 // 規格句(每案註解標明):
 //   S1 shouldStop以「或」合併: 呼叫端spawnGate物件與遞補層提示任一回傳恰為true即中止(守門等待與暫時性重試); 拋錯、回傳非true、非函數皆視為該來源不中止、不遮蔽另一來源。
-//   S2 minAttemptMs取兩來源有效值之較大者(取嚴), 判型統一為正整數(castPintOr: 數字或十進位數字字串; 小數、Infinity、'abc'無效); 無效者不遮蔽另一來源之有效值; 兩者皆無效用預設20000。
+//   S2 minAttemptMs取兩來源有效值之較大者(取嚴), 判型統一為正整數(castIntOr: 數字或十進位數字字串; 小數、Infinity、'abc'無效); 無效者不遮蔽另一來源之有效值; 兩者皆無效用預設20000。
 //   S3 守門之探針(sampleRam等)逾時不超過「期限 − minAttemptMs − 現在」(有期限時): 期限已到者不啟動探針; 因期限被縮短而逾時者不算探針故障(不冷卻、不警告)。
 //   S4 守門排互斥鎖之等待受同一截止約束(有期限時): 到點即fail-open放行(failOpen true), 不無限排隊。
 //   S5 無期限(deadlineAt未給)時探針與互斥鎖行為不變。
@@ -58,8 +58,10 @@ describe('守門兩來源提示之合併(排程第422項)', function() {
                 maxMinAttemptMs(5000, 30000, 20000), maxMinAttemptMs(30000, 5000, 20000), maxMinAttemptMs('5000', ' 30000 ', 20000),
                 maxMinAttemptMs(5000, undefined, 20000), maxMinAttemptMs(undefined, 7000, 20000), maxMinAttemptMs(Infinity, 7000, 20000), maxMinAttemptMs(0.5, 7000, 20000),
                 maxMinAttemptMs('abc', null, 20000), maxMinAttemptMs(undefined, undefined, 20000), maxMinAttemptMs(0, -1, 20000), maxMinAttemptMs(1.5, '0x10', 20000),
+                //下界: 1為有效(正整數), 0為無效
+                maxMinAttemptMs(1, null, 20000), maxMinAttemptMs(null, 1, 20000), maxMinAttemptMs(0, null, 20000), maxMinAttemptMs(null, 0, 20000),
             ]
-            assert.strict.deepEqual(r, [30000, 30000, 30000, 5000, 7000, 7000, 7000, 20000, 20000, 20000, 20000])
+            assert.strict.deepEqual(r, [30000, 30000, 30000, 5000, 7000, 7000, 7000, 20000, 20000, 20000, 20000, 1, 1, 20000, 20000])
         })
 
     })

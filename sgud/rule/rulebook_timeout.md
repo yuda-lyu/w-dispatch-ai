@@ -14,19 +14,19 @@
 
 1. **判定**(`src/castTimerMs.mjs`,單一份):`iseint(v, { use: 'timer', min: 1 })` 為真才採用(1～2147483647 之整數,數字或可無損轉數字之十進位字串),回 `Number(trim 後之值)`(K4:檢測之值即使用之值);其餘回呼叫端給之預設.**不夾至上限、不報錯**(dspec §11 第 19～21 項:非預期視為未給、改用預設).與 wsemi `execCli` 之判定逐案相同,但無效時用**本套件之預設**(轉接器與遞補層為 `dfTimeoutMs`＝300000)而非 `execCli` 自有之 120000——故入口須先判定,不得把原值交給 `execCli` 由它回退.
 2. **為何不用舊判定(`ispint` 通過後 `cint`,即修前之 `castPintOr`)**:`ispint` 為數學定義(`Infinity` 為真、`'0x10'` 為真、包裝物件為真),通過後 `cint`:`Infinity`→`1.7976931348623157e308`、`'0x10'`→16、`new Number(5000)`→5000、超過 2147483647 者原樣通過;轉交 `execCli`(1.9.59 起)時,1.797e308 與超過上限者被它判為無效而改用 120000(外層實際 120 秒、本套件預設 300 秒,兩層不一致),`'0x10'`(16)與包裝物件(5000)則被當有效而得 16 毫秒／原值(非預期之採用);REST 類把原值交 `setTimeout`,超過 2147483647 者被 Node 視為 1 毫秒(立即 `TIMEOUT`,實測 `TimeoutOverflowWarning`).
-6. **其餘毫秒設定同判定(外審 #7～#9、#3,「同類毫秒參數」;2026-11-13 同輪補)**:`castPintOr` 之內部改為 `iseint(v, { min: 1 })`(1～`Number.MAX_SAFE_INTEGER` 之整數或其十進位數字字串;`Infinity`、`'0x10'`、包裝物件、2**53 以上一律回預設),其站點一次改正:`minAttemptMs`(遞補層、`runExecCli`、期限提示 `attemptHints`)、`cooldownMs`／`cooldownMaxMs`(`dispatchAiFallback`、`cooling.mjs` 四處)、`retryDelayMs`(REST 四家、`runExecCli`)、`transientRetry.fastMs`、`budgetMs` 之建構值、`coolAfterFails`、`maxBodyBytes`;**交計時器者另用 `castTimerMs`**:`transientRetry.delayMs`(交 wsemi `delay`,超過上限者被它改用 10 毫秒).**由期限導出之逾時須為整數**:`capByDeadline`(`runExecCli`)與 `capByHints`(`attemptDeadline`)之剩餘毫秒向下取整(呼叫端自給之 `deadlineAt` 可為小數;小數 `timeoutMs` 交 `execCli` 會被判為無效而改用 120000).**逐層回退**:`dispatchAiFallback` 之 `entryTimeout`＝條目自帶有效值 → 共用 `opt.timeoutMs` 有效值 → 預設(條目自帶之無效值不得遮蔽有效之共用值,同 `timeoutPatch` 逐層落下).**額度閘之讀者逾時**(`goQuotaGate`／`subQuotaGate` 之 `timeoutMs`、`antigravityTimeoutMs`)改與讀者同判定(整數);`cacheMs` 等快取間隔仍為 `isenum` timer(允許小數).
+6. **其餘毫秒設定同判定(外審 #7～#9、#3,「同類毫秒參數」;2026-11-13 同輪補;2026-12-22 rd1458 改寫法)**:一律 `iseint(v, { min: 1 })`(1～`Number.MAX_SAFE_INTEGER` 之整數或其十進位數字字串;`Infinity`、`'0x10'`、包裝物件、2**53 以上一律回預設)——讀設定鍵走 `rd.int(鍵, 預設, { min: 1 })`(對快照以 `quietReader` 取靜默讀取器),非設定鍵之值走 `castIntOr(v, 預設, { min: 1 })`.站點:`minAttemptMs`(遞補層、`runExecCli`、期限提示 `attemptHints`)、`cooldownMs`／`cooldownMaxMs`(`dispatchAiFallback`、`cooling.mjs` 四處)、`retryDelayMs`(REST 四家、`runExecCli`)、`transientRetry.fastMs`、`budgetMs` 之建構值、`coolAfterFails`、`maxBodyBytes`;**交計時器者另用 `castTimerMs`**:`transientRetry.delayMs`(交 wsemi `delay`,超過上限者被它改用 10 毫秒).**由期限導出之逾時須為整數**:`capByDeadline`(`runExecCli`)與 `capByHints`(`attemptDeadline`)之剩餘毫秒向下取整(呼叫端自給之 `deadlineAt` 可為小數;小數 `timeoutMs` 交 `execCli` 會被判為無效而改用 120000).**逐層回退**:`dispatchAiFallback` 之 `entryTimeout`＝條目自帶有效值 → 共用 `opt.timeoutMs` 有效值 → 預設(條目自帶之無效值不得遮蔽有效之共用值,同 `timeoutPatch` 逐層落下).**額度閘之讀者逾時**(`goQuotaGate`／`subQuotaGate` 之 `timeoutMs`、`antigravityTimeoutMs`)改與讀者同判定(整數);`cacheMs` 等快取間隔仍為 `isenum` timer(允許小數).
 3. **各入口自己之預設不同**:轉接器、遞補層、`createAiCaller`(未給即不寫入)、工作流:300000(`dfTimeoutMs`);額度讀者:20000(`dfQuotaTimeoutMs`);`getQuotaAntigravity`:60000;`opencodeGoUsage`:10000;`probeAnthropicKeys`:20000;`filterOpencodeFree`:30000;`checkAgyStdinSupport`:15000(且有效值超過 15000 者取 15000,上限不變).
 4. `dispatchAntigravity` 之 `--print-timeout` 未給時推導為 `floor(生效 timeoutMs / 1000) + 30` 秒(不再 `Math.min` 封頂:生效值恆 ≤ 2147483647,最大 `2147513s`,在 agy 可解析之 Go duration 範圍內);`getQuotaAntigravity.agyPrint` 之 `/usage` 為 `max(5, ceil(生效 timeoutMs / 1000))` 秒(同).
 5. **刻意不改**(非本規則之站點,理由):
    - `src/callUserFn.mjs` 之 `awaitUserFn`:內部原語,各呼叫端已先正規化;其 `Math.min(…, TIMER_MAX)` 為自身防線,保留(不屬「入口」).
    - `src/goQuotaGate.mjs`、`src/subQuotaGate.mjs` 之 `ms()`(閘門之**快取間隔** `cacheMs`／`antigravityCacheMs` 等):仍以 `isenum(v, { use: 'timer', gt: 0 })` 判定(dspec §7.1「計時毫秒一般用 isenum timer」,允許小數;非 `timeoutMs`).其**讀者逾時**(`timeoutMs`／`antigravityTimeoutMs`)已於 2026-11-13 改為 `castTimerMs`(規則 6).兩種寫法(整數 vs 允許小數)並存,見 `sgud/feedback/feedback.md`.
    - `src/cliSpawnGate.mjs` 之 `pollMs`／`gateWaitMaxMs`／`settleMs`／`probeTimeoutMs`／`probeFailCooldownMs`／`minGapMs`:已以 `isenum` timer 判定.
-   - `budgetMs`:「執行期剩餘時間」,`castBudgetMs`(R-CALLER-1-6、D11 甲);建構值走 `castPintOr`(規則 6).
-   - **次數／索引類(非毫秒;2026-11-22 排程第 446 項已一次改為 `castCountOr`／`iseint`,見 `rulebook_count.md` R-COUNT-1;下列為原清單,保留供對照)**:`maxRetries`(REST 四家、`runExecCli` 以 `isp0int`＋`cint`:`Infinity`→1.8e308 近乎無限重試)、`keepDays`、`maxLengths`、`minCandidates`、`parseIndexList` 之 `min`／`max`／`topN`、遞補層之 `cursor`(索引)與舊式冷卻時間戳 `ts`、內部結果值 `appliedTimeoutMs`.
+   - `budgetMs`:「執行期剩餘時間」,`castBudgetMs`(R-CALLER-1-6、D11 甲);建構值以 `rd.int(…, { min: 1 })`(規則 6).
+   - **次數／索引類(非毫秒;2026-11-22 排程第 446 項已一次改為 `iseint` 判定,見 `rulebook_count.md` R-COUNT-1;下列為原清單,保留供對照)**:`maxRetries`(REST 四家、`runExecCli` 以 `isp0int`＋`cint`:`Infinity`→1.8e308 近乎無限重試)、`keepDays`、`maxLengths`、`minCandidates`、`parseIndexList` 之 `min`／`max`／`topN`、遞補層之 `cursor`(索引)與舊式冷卻時間戳 `ts`、內部結果值 `appliedTimeoutMs`.
 
 ### 站點全集(34 站點,28 檔;含規則 6 之 5 個新增站點;2026-11-22 排程第 446 項於 `dispatchAiFallback.mjs` 增 `appliedTimeoutMs` 一站,由 2 變 3;2026-12-14 dai1158 第 989 項於 `readOwnOpt.mjs` 增 debug 提示之有效性判斷一站)
 
-`Grep "castTimerMs\(" src` 排除 `castTimerMs.mjs` 自身後逐檔計數(`test/unit-castTimerMs.test.mjs`「站點全集」固定此表;新增站點須先檢查再改此表與本表).`castPintOr` 之站點(規則 6)不在此表:`minAttemptMs`(`dispatchAiFallback`、`runExecCli`、`attemptDeadline`)、`cooldownMs`／`cooldownMaxMs`／`coolAfterFails`、`cooling.mjs` 四處、REST 四家與 `runExecCli` 之 `retryDelayMs`、`transientRetry.fastMs`、`createAiCaller` 之 `budgetMs` 建構值、`fetchQuotaJson` 之 `maxBodyBytes`:
+`Grep "castTimerMs\(" src` 排除 `castTimerMs.mjs` 自身後逐檔計數(`test/unit-castTimerMs.test.mjs`「站點全集」固定此表;新增站點須先檢查再改此表與本表).規則 6(`{ min: 1 }` 之其餘毫秒)之站點不在此表(其盤點見 `rulebook_count.md` 之 `rd.int`／`castIntOr` 站點):`minAttemptMs`(`dispatchAiFallback`、`runExecCli`、`attemptDeadline`)、`cooldownMs`／`cooldownMaxMs`／`coolAfterFails`、`cooling.mjs` 四處、REST 四家與 `runExecCli` 之 `retryDelayMs`、`transientRetry.fastMs`、`createAiCaller` 之 `budgetMs` 建構值、`fetchQuotaJson` 之 `maxBodyBytes`:
 
 | 檔 | 站 | 預設 |
 |---|---|---|
@@ -49,18 +49,20 @@
 
 ### 盤點指令
 
-- `Grep "castPintOr\([^)]*timeoutMs" src` → 0 筆(舊判定不得殘留;`test/unit-castTimerMs.test.mjs`「src 內無 castPintOr(… timeoutMs …) 站點」).
-- `Grep "castTimerMs\(" src` → 34 站點(同檔「站點全集」);`Grep "ispint\(|isp0int\(|isint\(" src`(排除註解)→ 0 筆(2026-11-22 起,次數／索引類已改 `castCountOr`,見 `rulebook_count.md`).
+- `Grep "castIntOr\([^)]*timeoutMs|\.int\('timeoutMs'" src` → 0 筆(正整數判定不得用於 `timeoutMs`;`test/unit-castTimerMs.test.mjs`「src 內無以正整數判定 timeoutMs 之站點」).
+- `Grep "castTimerMs\(" src` → 34 站點(同檔「站點全集」);`Grep "ispint\(|isp0int\(|isint\(" src`(排除註解)→ 0 筆(2026-11-22 起,次數／索引類已改 `iseint`,見 `rulebook_count.md`).
 
 ### 對應測試
 
 - `test/unit-castTimerMs.test.mjs`:判定件(34 格輸入表、回傳型別、不夾上限、取值拋錯之物件不 throw)與站點盤點(3 案:無舊式站點、無行為測試之 8 站逐行固定、32 站全集).
-- `test/unit-castPintOr.test.mjs`(新增 1 案)、`test/unit-msParamsG17.test.mjs`(7 案;規則 6:冷卻設定、期限提示與取整、額度閘讀者逾時、`minAttemptMs` 實呼)、`test/unit-opencodeTransientRetry.test.mjs`(新增 1 案:`transientRetry.delayMs` 無效回退 2000).
+- `test/unit-castIntOr.test.mjs`(併原 `unit-castPintOr` 之正整數案)、`test/unit-msParamsG17.test.mjs`(7 案;規則 6:冷卻設定、期限提示與取整、額度閘讀者逾時、`minAttemptMs` 實呼)、`test/unit-opencodeTransientRetry.test.mjs`(新增 1 案:`transientRetry.delayMs` 無效回退 2000).
 - `test/unit-timeoutEntrances.test.mjs`(26 案):①子行程探針(18 案,含「遞補層逐層回退」「守門運作之小數 `deadlineAt`」;`test/tools/probeTimeoutSitesForTest.mjs` 以 `module.register` 把 wsemi `execCli` 換成記錄替身 `recordExecCliForTest.mjs`,不 spawn、與負載無關)觀察 11 個入口實際交給 `execCli` 之 `timeoutMs` 與 `--print-timeout`(CLI 四家、`runExecCli`、`dispatchAiFallback`〔條目與共用〕、`createAiCaller`〔建構與逐次〕、`checkAgyStdinSupport`、`getQuotaAntigravity`);②REST 四家(4 案;真實 `setTimeout` 與 `fetch`,經 `test/tools/delayProxyForTest.mjs` 令伺服器端固定延遲 300 毫秒:誤採為 1 或 16 毫秒者必 `TIMEOUT`);③`fetchQuotaJson`、`probeAnthropicKey`(2 案;同延遲代理);④`budgetFor`、`timeoutPatch`(2 案).
 - `test/unit-dispatchAntigravity.test.mjs`「printTimeout 未給時推導為 timeoutMs 加 30 秒…」:實際啟動假 CLI 者只取 `timeoutMs`≥40000 之格;極短值(1、999、1001 毫秒等)之推導改由上列參數層驗證(不依賴子進程啟動速度).
 - 未有行為測試而僅由「站點盤點」固定者:`checkTruncation`、`filterOpencodeFree`、`opencodeGoUsage`、`getQuotaClaude`、`getQuotaCodex`、`wkf/callAiWithFallback`、`wkf/runFanout`、`wkf/runRolePipeline`(見變異驗證表).
 
 ### 變異驗證(副本 `tmp/da-hy/mut/` 上套用,`tmp/da-hy/mutate.mjs`,不入庫)
+
+下列變異與修前紅紀錄為 2026-11-13 當時之名稱;`castPintOr` 已於 2026-12-22 併入 `castIntOr`(讀設定鍵者改 `rd.int`).
 
 44 個變異,**44/44 被抓到**(括號內為 failing 數):
 - 第一批(站點與判定件,M01～M34,測試檔 `unit-castTimerMs`＋`unit-timeoutEntrances`):M01～M27 各站點檔(27 檔)之 `castTimerMs` 改回 `castPintOr`(2～4);M28 `castTimerMs` 去掉 `min: 1`(15)、M29 超過上限者夾至 2147483647(18)、M30 回傳原值不轉 number(15)、M31 `--print-timeout` 緩衝 30→20 秒(2)、M32 `/usage` 之 `ceil` 改 `floor`(1)、M33 僅 `providerTimeouts` 層改回 `castPintOr`(2)、M34 `checkAgyStdinSupport` 外層 `Math.min` 移除(1).

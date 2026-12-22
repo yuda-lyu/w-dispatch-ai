@@ -3,8 +3,7 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
-import castCountOr from '../castCountOr.mjs'
-import readOwnOpt from '../readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from '../readOwnOpt.mjs'
 import { mergeOwn } from '../ownObj.mjs'
 import callAiWithFallback from './callAiWithFallback.mjs'
 import castTimerMs from '../castTimerMs.mjs'
@@ -129,7 +128,7 @@ async function runFanout(opt = {}) {
     }
 
     //minCandidates, 次數類: iseint count且至少1才採用(用轉換值), 其餘(Infinity、'0x3'、超過4294967295等)視為未給用2(帳本R-COUNT-1)
-    let minCandidates = castCountOr(get(opt, 'minCandidates', null), 2, 1)
+    let minCandidates = quietReader(opt).int('minCandidates', 2, { use: 'count', min: 1 })
 
     //前段: 並行多開, 個別失敗不炸整輪
     //各名額可自帶check覆寫頂層(候選與終稿判準本可不同); 自spec抽出而非留在overrides,

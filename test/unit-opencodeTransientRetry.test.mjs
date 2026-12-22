@@ -520,5 +520,39 @@ describe('opencode暫時性錯誤(database is locked)重試一次(R-SPAWNGATE-5)
             let a2 = await run('locked,ok', { transientRetry: { delayMs: -5, fastMs: 1 } })
             assert.strict.deepEqual([a2.r.ok, a2.r.attempts, a2.n], [false, 1, 1])
         })
+
+        //規格句(帳本R-TIMEOUT-1): fastMs為毫秒正整數(1有效、0無效), 0視為未給取預設15000(失敗很快, 仍重試)
+        it('transientRetry.fastMs之下界: 0無效取預設而重試, 1有效而不算很快、不重試', async function() {
+            let a0 = await run('locked,ok', { transientRetry: { delayMs: 1, fastMs: 0 } })
+            let a1 = await run('locked,ok', { transientRetry: { delayMs: 1, fastMs: 1 } })
+            assert.strict.deepEqual([[a0.r.ok, a0.r.attempts], [a1.r.ok, a1.r.attempts]], [[true, 2], [false, 1]])
+        })
+
+        //規格句(runExecCli之JSDoc: retryDelayMs預設5000, 間隔=retryDelayMs×累計嘗試次數, 上限15000): 有效下界1; 無效(含0)與未給取預設5000
+        it('runExecCli(驗證路徑)之retryDelayMs下界與預設: 1採用, 0與未給取預設5000', async function() {
+            let orig = globalThis.setTimeout
+            let waited5000 = false
+            globalThis.setTimeout = (fn, ms, ...args) => {
+                if (ms === 5000) {
+                    waited5000 = true
+                    return orig(fn, 0, ...args) //預設間隔不實等
+                }
+                return orig(fn, ms, ...args)
+            }
+            let r = []
+            try {
+                for (let v of [1, 0, undefined]) {
+                    waited5000 = false
+                    let n = 0
+                    let a = argsOf('ok')
+                    let t = await runExecCli(fake.exe, a.extraArgs, { spawnGate: false, input: 'abc', validate: () => ++n > 1, maxRetries: 1, retryDelayMs: v })
+                    r.push([v, t.ok, t.attempts, waited5000])
+                }
+            }
+            finally {
+                globalThis.setTimeout = orig
+            }
+            assert.strict.deepEqual(r, [[1, true, 2, false], [0, true, 2, true], [undefined, true, 2, true]])
+        })
     })
 })

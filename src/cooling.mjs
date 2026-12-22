@@ -1,10 +1,10 @@
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import getOptReader from 'wsemi/src/getOptReader.mjs'
-import castPintOr from './castPintOr.mjs'
-import { callHookSync } from './callUserFn.mjs'
-import { snapOwn, ownRead } from './ownObj.mjs'
+import { quietReader } from './readOwnOpt.mjs'
+import { callHookSync, errMsg } from './callUserFn.mjs'
+import { ownRead, omitOwn } from './ownObj.mjs'
 
 
 // cooling.mjs — 條目冷卻紀錄、冷卻加長與持久連敗(單一擁有者; 2026-11-11 da402／di402, 併 Gitea #130; 帳本 R-COOL-2、R-COOL-3)
@@ -34,6 +34,12 @@ import { snapOwn, ownRead } from './ownObj.mjs'
 // 【匯出】coolEntry／coolingOf／streakOf供呼叫端(如知識管線之免費池與健康摘要)以同一規則寫讀; 第一個參數可為state物件或store{get,set}(同forgetQuota)。
 //   一般參數無效(state非物件、id非非空字串、cooldownMs非正整數、reason不在清單)即同步throw(K2, 先於任何副作用);
 //   參數有效但寫不進(state凍結、store.get拋錯或回傳非物件、store.set拋錯)時回null、不throw。
+//
+// 【cooldownMaxMs給了而無效即拒(2026-12-22 排程第1467項)】它決定冷卻紀錄何時被清掉(掃表條件含此值), 屬「決定刪除時機之opt」(dspec〈輸入參數之檢測機制〉§11,
+//   K3之例外): 給了而非正整數(數字或數字字串, 判定同rd.int)或讀取拋錯即拒, 固定訊息'invalid opt.cooldownMaxMs: must be a positive integer'(不含值);
+//   未給(undefined、null)與有效值之行為不變; 不論cooldownMs有無給皆檢, 且先於任何store讀寫。各入口之通道: dispatchAiFallback回errorType 'params'、
+//   coolEntry／coolingOf同步throw(訊息前綴函數名)、createAiCaller之值由dispatchAiFallback拒收(讀取拋錯者於建構時throw)。判定之單一實作為readCoolMaxMs。
+//   cooldownMs(無效即停用冷卻, 不掃表)與cooldownGrowth(只影響視窗長短)仍取預設, 不拒。
 
 
 //預設值
@@ -47,7 +53,48 @@ let FIXED_REASONS = new Set(['quota', 'budget'])
 
 
 /**
- * 冷卻設定之正規化(非預期之值逐鍵改用預設, K3)
+ * cooldownMaxMs之嚴格讀取(給了而無效即拒之單一實作; 見檔頭【cooldownMaxMs給了而無效即拒】)
+ *
+ * @param {Function} rd 輸入wsemi getOptReader之讀取函數
+ * @returns {Object} 回傳{ err(給了而無效或讀取拋錯時之固定訊息，否則空字串), maxMs(有效之正整數；未給或err非空時為null) }
+ * @example
+ *
+ * import getOptReader from 'wsemi/src/getOptReader.mjs'
+ * import { readCoolMaxMs } from './src/cooling.mjs'
+ *
+ * console.log(readCoolMaxMs(getOptReader('demo', { cooldownMaxMs: '7d' })))
+ * // => { err: 'invalid opt.cooldownMaxMs: must be a positive integer', maxMs: null }
+ *
+ * console.log(readCoolMaxMs(getOptReader('demo', { cooldownMaxMs: ' 3000 ' })))
+ * // => { err: '', maxMs: 3000 }
+ *
+ */
+function readCoolMaxMs(rd) {
+    try {
+        return { err: '', maxMs: rd.strictInt('cooldownMaxMs', null, { min: 1 }, 'a positive integer') }
+    }
+    catch (err) {
+        return { err: errMsg(err), maxMs: null }
+    }
+}
+
+
+//strictMaxMsOf, coolEntry／coolingOf之cooldownMaxMs: 只讀opt之自有屬性(opt可為任意值, 非物件視為未給)且只讀一次; 給了而無效即拋(前綴函數名, 不轉述getter拋出之文字)
+function strictMaxMsOf(fn, opt) {
+    let r = readCoolMaxMs(getOptReader('w-dispatch-ai', {
+        get cooldownMaxMs() {
+            return ownRead(opt, 'cooldownMaxMs')
+        },
+    }))
+    if (r.err !== '') {
+        throw new Error(`${fn}: ${r.err}`)
+    }
+    return r.maxMs
+}
+
+
+/**
+ * 冷卻設定之正規化(非預期之值逐鍵改用預設, K3; cooldownMaxMs給了而無效者於各對外入口先行拒收, 見readCoolMaxMs)
  *
  * @param {Object} o 輸入{ cooldownMs, cooldownGrowth, cooldownMaxMs }
  * @returns {Object} 回傳{ cooldownMs(非負整數，0代表未啟用), growth(≥1之有限數), maxMs(≥cooldownMs之正整數) }
@@ -55,10 +102,11 @@ let FIXED_REASONS = new Set(['quota', 'budget'])
 function coolCfgOf(o) {
 
     //只讀o之自有屬性(dai1158: 呼叫端之設定物件, 未給之cooldownMs、cooldownGrowth、cooldownMaxMs不得讀到被污染之Object.prototype同名鍵; 修前讀法含繼承鍵)
-    let cooldownMs = castPintOr(ownRead(o, 'cooldownMs'), 0)
-    //倍率: ≥1之有效數字(數字字串亦可, K7), 其餘取預設; 判定與取值交wsemi getOptReader之rd.num; 讀值後另組無原型物件供讀取
-    let growth = getOptReader('w-dispatch-ai cooling', snapOwn({ cooldownGrowth: ownRead(o, 'cooldownGrowth') })).num('cooldownGrowth', DEFAULT_GROWTH, { min: 1 })
-    let maxMs = castPintOr(ownRead(o, 'cooldownMaxMs'), DEFAULT_COOLDOWN_MAX_MS)
+    //判定與取值交wsemi getOptReader之rd.int／rd.num: 毫秒為正整數, 倍率為≥1之有效數字(數字字串亦可, K7), 其餘取預設
+    let rd = quietReader({ cooldownMs: ownRead(o, 'cooldownMs'), cooldownGrowth: ownRead(o, 'cooldownGrowth'), cooldownMaxMs: ownRead(o, 'cooldownMaxMs') })
+    let cooldownMs = rd.int('cooldownMs', 0, { min: 1 })
+    let growth = rd.num('cooldownGrowth', DEFAULT_GROWTH, { min: 1 })
+    let maxMs = rd.int('cooldownMaxMs', DEFAULT_COOLDOWN_MAX_MS, { min: 1 })
     if (maxMs < cooldownMs) {
         maxMs = cooldownMs
     }
@@ -331,7 +379,7 @@ function readState(target, isStore) {
  * 規則：視窗內之觸發只更新at；視窗外之觸發，reason為'quota'或'budget'(固定視窗原因)時不動n，其餘n+1；無紀錄則新建n為1；
  * 有效視窗＝固定視窗原因 ? cooldownMs : min(cooldownMs × cooldownGrowth^(n−1), cooldownMaxMs)(詳見本檔檔頭)。
  * 第一個參數可為state物件或store{get,set}(經get讀出、寫入後set寫回一次，同forgetQuota)。
- * state非物件或不可讀、id非非空字串、cooldownMs非正整數、reason不在清單時同步throw(先於任何副作用)；寫不進(state凍結、store.get拋錯或回傳非物件、store.set拋錯)回null
+ * state非物件或不可讀、id非非空字串、cooldownMs非正整數、reason不在清單、cooldownMaxMs給了而非正整數或讀取拋錯時同步throw(先於任何副作用)；寫不進(state凍結、store.get拋錯或回傳非物件、store.set拋錯)回null
  *
  * @param {Object} state 輸入遞補層狀態物件或store{get,set}
  * @param {String} id 輸入條目id
@@ -339,7 +387,7 @@ function readState(target, isStore) {
  * @param {Number} opt.cooldownMs 輸入冷卻視窗毫秒正整數(同dispatchAiFallback之cooldownMs)
  * @param {String} [opt.reason='timeout'] 輸入原因字串：'timeout'、'rate-limit'、'detect'、'streak'、'quota'、'budget'，預設'timeout'
  * @param {Number} [opt.cooldownGrowth=1] 輸入視窗外再觸發時之視窗倍率(≥1)，非預期之值用1
- * @param {Number} [opt.cooldownMaxMs=86400000] 輸入加長之上限毫秒正整數(小於cooldownMs取cooldownMs)，非預期之值用24小時
+ * @param {Number} [opt.cooldownMaxMs=86400000] 輸入加長之上限毫秒正整數(小於cooldownMs取cooldownMs)，給了而無效即同步throw，未給(undefined、null)用24小時
  * @param {Number|Function} [opt.now=Date.now] 輸入現在時刻毫秒或回傳之函數，預設Date.now
  * @returns {Object|null} 回傳{ at, n, reason, cooldownMs(本次有效視窗), until(at＋有效視窗), renewed(寫入前已在有效視窗內＝視窗內之重申〔只更新at，n與reason不變〕為true；新建或視窗外之新觸發為false) }，寫不進回null
  * @example
@@ -358,14 +406,17 @@ function coolEntry(state, id, opt = {}) {
     let isStore = checkTarget('coolEntry', state, id)
 
     //opt物化為「只含自有鍵、無原型」之快照(dai1158: 每鍵只讀一次; 未給之reason、now、cooldownMs等不得讀到被污染之Object.prototype同名鍵; null、原始值視為空); 其後一律讀快照
-    opt = snapOwn(opt)
-    if (castPintOr(opt.cooldownMs, null) === null) {
+    //cooldownMaxMs另嚴格讀取(給了而無效即拒; 在store讀寫之前, 見檔頭)
+    let raw = opt
+    opt = omitOwn(raw, ['cooldownMaxMs'])
+    if (quietReader(opt).int('cooldownMs', null, { min: 1 }) === null) {
         throw new Error('coolEntry: invalid opt.cooldownMs: must be a positive integer')
     }
     let reason = (opt.reason === undefined || opt.reason === null) ? 'timeout' : opt.reason
     if (!REASONS.includes(reason)) {
         throw new Error(`coolEntry: invalid opt.reason: must be one of ${REASONS.join(', ')}`)
     }
+    opt.cooldownMaxMs = strictMaxMsOf('coolEntry', raw) //null代表未給(coolCfgOf取預設)
     let cfg = coolCfgOf(opt)
     let now = nowOf(opt.now)
     let st = readState(state, isStore)
@@ -390,7 +441,7 @@ function coolEntry(state, id, opt = {}) {
  * 讀出條目之冷卻紀錄(唯讀，不改寫store；舊格式數字以{ n: 1, reason: 'timeout' }呈現)
  *
  * 給opt.cooldownMs(正整數)時另回本紀錄之有效視窗cooldownMs、until與cooling(現在是否仍在視窗內)；未給則只回紀錄本身。
- * state非物件或不可讀、id非非空字串時同步throw；無紀錄、紀錄畸形、store讀不出時回null
+ * state非物件或不可讀、id非非空字串、cooldownMaxMs給了而非正整數或讀取拋錯(不論cooldownMs有無給)時同步throw；無紀錄、紀錄畸形、store讀不出時回null
  *
  * @param {Object} state 輸入遞補層狀態物件或store{get,set}
  * @param {String} id 輸入條目id
@@ -407,11 +458,13 @@ function coolEntry(state, id, opt = {}) {
  */
 function coolingOf(state, id, opt = {}) {
     let isStore = checkTarget('coolingOf', state, id)
+    let maxMs = strictMaxMsOf('coolingOf', opt) //給了而無效即拒(不論cooldownMs有無給; 先於store讀取)
     let st = readState(state, isStore)
     if (st === null) {
         return null
     }
-    opt = snapOwn(opt) //只含自有鍵、無原型之快照(dai1158; 同coolEntry)
+    opt = omitOwn(opt, ['cooldownMaxMs']) //只含自有鍵、無原型之快照(dai1158; 同coolEntry), cooldownMaxMs不重讀
+    opt.cooldownMaxMs = maxMs
     let now = nowOf(opt.now)
     let rec = null
     try {
@@ -423,7 +476,7 @@ function coolingOf(state, id, opt = {}) {
     if (rec === null) {
         return null
     }
-    if (castPintOr(opt.cooldownMs, null) === null) {
+    if (quietReader(opt).int('cooldownMs', null, { min: 1 }) === null) {
         return rec
     }
     let cfg = coolCfgOf(opt)
@@ -464,4 +517,4 @@ function streakOf(state, id) {
 }
 
 
-export { coolEntry, coolingOf, streakOf, coolCfgOf, normRec, windowOf, isCoolingRec, sweepCooling, applyCool, incStreak, resetStreak, REASONS, FIXED_REASONS, DEFAULT_COOLDOWN_MAX_MS }
+export { coolEntry, coolingOf, streakOf, coolCfgOf, readCoolMaxMs, normRec, windowOf, isCoolingRec, sweepCooling, applyCool, incStreak, resetStreak, REASONS, FIXED_REASONS, DEFAULT_COOLDOWN_MAX_MS }

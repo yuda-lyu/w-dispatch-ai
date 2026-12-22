@@ -1,5 +1,5 @@
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import castCountOr from '../castCountOr.mjs'
+import { quietReader } from '../readOwnOpt.mjs'
 import { asText } from '../callUserFn.mjs'
 
 
@@ -59,7 +59,7 @@ function parseIndexList(text, opt = {}) {
     let rd = getOptReader('w-dispatch-ai parseIndexList', opt)
     let min = rd.int('min', 1, {}, 'an integer')
     let max = rd.int('max', Infinity, {}, 'an integer')
-    let topN = castCountOr(rd.read('topN'), Infinity, 1)
+    let topN = quietReader({ topN: rd.read('topN') }).int('topN', Infinity, { use: 'count', min: 1 }) //topN無效不提示(min、max照提示), 故另以靜默讀取器取值
 
     //best, 數字個數最多之串(同長度取最先)
     let s = asText(text)

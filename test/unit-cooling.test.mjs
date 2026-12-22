@@ -1,6 +1,6 @@
 import assert from 'assert'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
-import { coolEntry, coolingOf, streakOf } from '../src/cooling.mjs'
+import { coolEntry, coolingOf, streakOf, coolCfgOf } from '../src/cooling.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
@@ -42,6 +42,28 @@ function preOf(row, now) {
 describe('coolEntry／coolingOf／streakOf(da402 DA-9)', function() {
 
     cliGuard()
+
+    //規格句(帳本R-TIMEOUT-1; 本檔檔頭之冷卻設定): cooldownMs、cooldownMaxMs為正整數毫秒(1有效、0無效), cooldownGrowth為≥1之有效數字; 無效取預設(0、1、24小時)
+    it('冷卻設定鍵之下界: coolCfgOf、coolEntry、coolingOf對1與0之判定', function() {
+        let cfg = (o) => coolCfgOf(o)
+        assert.strict.deepEqual([
+            cfg({ cooldownMs: 1, cooldownGrowth: 1.5, cooldownMaxMs: 1 }),
+            cfg({ cooldownMs: 1, cooldownGrowth: 1, cooldownMaxMs: 5 }),
+            cfg({ cooldownMs: 0, cooldownGrowth: 0.5, cooldownMaxMs: 0 }),
+        ], [
+            { cooldownMs: 1, growth: 1.5, maxMs: 1 },
+            { cooldownMs: 1, growth: 1, maxMs: 5 },
+            { cooldownMs: 0, growth: 1, maxMs: 86400000 },
+        ])
+        assert.strict.deepEqual(coolEntry({ cooling: {} }, 'a', { cooldownMs: 1, now: 1000 }).cooldownMs, 1)
+        assert.throws(() => coolEntry({ cooling: {} }, 'a', { cooldownMs: 0, now: 1000 }), /invalid opt\.cooldownMs/)
+        let state = () => ({ cooling: { a: { at: 1000, n: 1, reason: 'timeout' } } })
+        assert.strict.deepEqual(coolingOf(state(), 'a', { cooldownMs: 1, now: 5000 }), { at: 1000, n: 1, reason: 'timeout', cooldownMs: 1, until: 1001, cooling: false }) //視窗1毫秒已過
+        let raw = { at: 1000, n: 1, reason: 'timeout' }
+        assert.strict.deepEqual(coolingOf(state(), 'a', { cooldownMs: 0, now: 5000 }), raw) //0無效=未啟用判定: 回原紀錄(不附視窗欄位)
+        assert.strict.deepEqual(coolingOf(state(), 'a', { cooldownMs: -1, now: 5000 }), raw)
+        assert.strict.deepEqual(cfg({ cooldownMs: -1 }).cooldownMs, 0)
+    })
 
     describe('coolEntry: 同一組表格', function() {
         for (let row of TABLE) {

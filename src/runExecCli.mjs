@@ -16,8 +16,6 @@ import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import cliSpawnGate, { DEFAULT_MIN_ATTEMPT_MS } from './cliSpawnGate.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
-import castCountOr from './castCountOr.mjs'
-import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { judgeTruncated } from './checkTruncation.mjs'
@@ -25,7 +23,7 @@ import { awaitUserFn, callHookSync, validateNote } from './callUserFn.mjs'
 import { readEnvOpt } from './readSafeOpt.mjs'
 import { addErrorDetail, withOutputInfo, createTailCapture } from './failureDiag.mjs'
 import { readAttemptHints, retryFits, capByHints, createCutTracker } from './attemptDeadline.mjs'
-import readOwnOpt from './readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { snapOwn, snapChain, mergeOwn, ownGet } from './ownObj.mjs'
 
 
@@ -93,7 +91,7 @@ import { snapOwn, snapChain, mergeOwn, ownGet } from './ownObj.mjs'
 // 【命中即不重試stopRetryIf(2026-11-15 wda156, Gitea #156; 帳本R-OCLIMIT-1)】本層自用鍵stopRetryIf(函數(結果)=>Boolean, 轉接器傳入, 不轉傳execCli; 目前僅dispatchOpencode使用:
 //   該次嘗試之stderr已見主要請求之免費池用盡／免費層429錯誤列並已樹狀終止子行程, 見opencodeLimit.mjs)。每次execCli結果出來後判定, 真即該次結果為最終結果:
 //   不再依maxRetries重試、不做暫時性重試、不驗證(子行程於終止前自行以0結束者亦不等驗證, 原樣回傳由轉接器改標為失敗——驗證可能永不落定, 外審terra #1)。
-//   呼叫端之maxRetries以castCountOr(iseint count, 與execCli判定相同)判定, 非有效次數(Infinity、'0x10'、超過4294967295等)視為0而不重試、不接管(外審terra #11; 2026-11-22 排程第446項: 驗證路徑之重試迴圈亦同, 修前Infinity使驗證近乎無限重試);
+//   呼叫端之maxRetries以rd.int(iseint count, 與execCli判定相同)判定,非有效次數(Infinity、'0x10'、超過4294967295等)視為0而不重試、不接管(外審terra #11; 2026-11-22 排程第446項: 驗證路徑之重試迴圈亦同, 修前Infinity使驗證近乎無限重試);
 //   暫時性重試輪之失敗不再重試(修前其為單獨一次execCli呼叫; 外審terra #12); stopRetryIf在場時暫時性錯誤之判定不看stderr之日誌列(外審terra #13)。
 //   給了stopRetryIf且maxRetries>0時, 非驗證失敗之重試經execCli之重試接縫判停(見下【重試接縫】; wsemi 1.9.94以前之execCli內部重試無法中途喊停〔被終止之子行程離開碼為1, 屬其可重試者〕,
 //   2026-11-15至2026-12-02由本層接管〔交execCli之maxRetries為0、逐次呼叫並重現其觀察事件〕): 無驗證路徑之各次重試沿用首次之逾時、不重新守門(同execCli內部重試);
@@ -393,7 +391,7 @@ async function runExecCli(exe, args, opt0 = {}) {
         catch {}
     }
     let trDelayMs = castTimerMs(get(trObj, 'delayMs', null), TRANSIENT_RETRY_DEFAULTS.delayMs) //交wsemi delay(計時器): 超過2147483647者無效(wsemi delay對其改用10毫秒)
-    let trFastMs = castPintOr(get(trObj, 'fastMs', null), TRANSIENT_RETRY_DEFAULTS.fastMs)
+    let trFastMs = quietReader(trObj).int('fastMs', TRANSIENT_RETRY_DEFAULTS.fastMs, { min: 1 })
     let trOn = sgKind === TRANSIENT_KIND
     let trTrace = getTrace(snapOwn({ onTrace: get(opt, 'onTrace', null) })) //觀察回調: 與execCli共用同一opt.onTrace(凍結事件、同步、拋錯忽略、未給時為null); 無原型之交接物件
     let trUsed = false //每次呼叫至多一次(含有validate時之各輪)
@@ -555,9 +553,10 @@ async function runExecCli(exe, args, opt0 = {}) {
     //maxRetries、retryDelayMs, 無效回退與execCli相同之預設(0、5000)
     //maxRetries為次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1; 與execCli自身之判定相同),
     //並以採用值(而非原值)轉交execCli(K4: 檢測之值即使用之值); 修前isp0int＋cint使Infinity變1.8e308, 驗證重試近乎無限(execCli對其改用0, 驗證迴圈之used > maxRetries卻永不成立)
-    let maxRetries = castCountOr(get(opt, 'maxRetries', null), 0)
+    let rd = quietReader(opt)
+    let maxRetries = rd.int('maxRetries', 0, { use: 'count', min: 0 })
     base.maxRetries = maxRetries
-    let retryDelayMs = castPintOr(get(opt, 'retryDelayMs', null), 5000)
+    let retryDelayMs = rd.int('retryDelayMs', 5000, { min: 1 })
 
     //lastDone: execCli之觀察事件done之reason(本層接管重試時沿用其不重試判準: 'spawn'無法啟動、'enoent'命令不存在、'code2'離開碼2皆不重試, 'exhausted'可重試); 每次呼叫execCli前重置
     let lastDone = null

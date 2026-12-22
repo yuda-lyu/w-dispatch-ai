@@ -1,5 +1,5 @@
 import isfun from 'wsemi/src/isfun.mjs'
-import castPintOr from './castPintOr.mjs'
+import castIntOr from './castIntOr.mjs'
 import { callHookSync } from './callUserFn.mjs'
 
 
@@ -8,8 +8,8 @@ import { callHookSync } from './callUserFn.mjs'
 // 【為何】呼叫端自給之spawnGate物件與遞補層之提示(shouldStop、minAttemptMs)同時存在時, 修前為「物件優先」(取代):
 //   ①呼叫端給shouldStop時, 遞補層之中止請求(stopRequested)不能中止守門等待(只在嘗試邊界生效);
 //   ②呼叫端給較小之minAttemptMs時, 守門截止「期限 − minAttemptMs」較遲, 放行後之剩餘預算可低於遞補層之minAttemptMs;
-//   ③同一minAttemptMs於兩處判型不同(守門以toMs收正小數, 暫時性重試之預算判斷以castPintOr要求正整數、否則20000)。
-//   改為: shouldStop以「或」合併(任一為true即中止); minAttemptMs取兩來源有效值之較大者(取嚴: 單次嘗試最低預算越大, 越早停止等待與重試), 判型統一為castPintOr(1～Number.MAX_SAFE_INTEGER之整數或其十進位數字字串)。
+//   ③同一minAttemptMs於兩處判型不同(守門以toMs收正小數, 暫時性重試之預算判斷要求正整數、否則20000)。
+//   改為: shouldStop以「或」合併(任一為true即中止); minAttemptMs取兩來源有效值之較大者(取嚴: 單次嘗試最低預算越大, 越早停止等待與重試), 判型統一為castIntOr(v, null, { min: 1 })(1～Number.MAX_SAFE_INTEGER之整數或其十進位數字字串)。
 //   deadlineAt之「取較早」見cliSpawnGate.mjs之resolveSpawnGate與runExecCli之effDeadline(排程第417項)。
 //   兩來源皆無效或未給者行為與修前相同(預設值、不中止)。
 
@@ -51,7 +51,7 @@ function orStop(...fns) {
 
 
 /**
- * 取兩來源單次嘗試最低預算(minAttemptMs)有效值之較大者：各來源以castPintOr判型(正整數), 無效者忽略(不遮蔽另一來源之有效值), 兩者皆無效回預設
+ * 取兩來源單次嘗試最低預算(minAttemptMs)有效值之較大者：各來源以castIntOr判型(正整數), 無效者忽略(不遮蔽另一來源之有效值), 兩者皆無效回預設
  *
  * @param {*} a 輸入來源一(呼叫端spawnGate物件之minAttemptMs)
  * @param {*} b 輸入來源二(遞補層提示之minAttemptMs)
@@ -66,8 +66,8 @@ function orStop(...fns) {
  *
  */
 function maxMinAttemptMs(a, b, df) {
-    let x = castPintOr(a, null)
-    let y = castPintOr(b, null)
+    let x = castIntOr(a, null, { min: 1 })
+    let y = castIntOr(b, null, { min: 1 })
     if (x === null && y === null) {
         return df
     }

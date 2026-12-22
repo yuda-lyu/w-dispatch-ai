@@ -141,3 +141,19 @@
 
 - **升版內建型號要改之處**:`src/providers.mjs` 條目與費率／`effort` 預設註解、`dispatchApiAnthropic` 檔頭與 JSDoc、`dispatchAiFallback`／`dispatchClaude` 範例、README(表、範例、行為變更紀錄)、`rulebook_anthropic.md`,以及**測試中之 id 字面**(16 個既有檔)與 `unit-providersFreeStandingRule` 之 `HASH33` 五列指紋(雜湊含 id、model,改名即變;欄位不變之證明另寫在 `unit-providersClaude56`:新條目映回舊 id／model 後雜湊等於舊值).改測試前先 Grep `opus-5\.5|sonnet-5\.5|claude-(opus|sonnet)-5-5`,逐處分「現行字面／歷史紀錄／agy slug」(agy 型錄尚無 5.6,不動).
 - **「比照 `pause_turn`」不等於行為一致**:`pause_turn` 實際於 `maxRetries > 0` 時會重試(假伺服器 `maxRetries: 2` 送 3 次),新分支另在 `isFinal` 明列才不重試;參考既有分支時以實跑確認其重試與遞補行為,不只看失敗形狀.
+
+## 2026-12-22 rd1458:讀設定鍵改用 wsemi `rd.int`、`keepDays` 無效即拒(帳本 R-COUNT-1)
+
+- **對快照取讀取器要去掉 `debug`**:`getOptReader` 之 `debug` 於讀取器建構時讀取,直接餵 `opt` 快照會使 `rd.int` 對無效值自行提示,與 `readOwnOpt` 之 `GENERAL_FORMATS` 重複、且使嚴格鍵開始提示;故 `quietReader` 先 `omitOwn(values, ['debug'])`.
+- **要嚴格拒收又要同一份讀取**:`readOwnOpt` 以不可列舉之 `src` 帶出原讀取器,`createUsageCounter` 之 `keepDays` 以 `ro.src.strictInt` 判定,使用端之存取器只被呼叫一次;該鍵須列為 `general`,否則讀取拋錯時先回 `must be readable`.
+- **`rd.int` 把 `-0` 正規化為 `0`**,自寫之 `Number(v)` 保留 `-0`;以對拍確認差異只在此(及第二節)再下結論.
+- **改刪檔案用 `rm`,不用 `git rm`**(即使 `--cached`):後者改索引,本輪禁止 commit／stash 時連索引也不應動.本輪誤用一次,以 `git add` 還原並以 `git diff --cached --stat` 為空回驗.
+- **站點盤點測試只驗「讀法怎麼寫」,驗不到下界與預設值**:變異 `min`、預設值仍存活者,各鍵須另有行為案(有效下界值、0、未給三列);預設間隔之類用攔 `setTimeout` 判其值,不實等.
+- **mutcheck 之耗時**:單組全量時存活者每個約 100 秒;依被變異檔分組、各組只列相關測試檔、`--bail`(循序)且快殺者排前,才在時限內跑完.跑期間不可改該組所列之測試檔(改了該組作廢),要邊跑邊補案就改不在清單內之檔.
+
+## 2026-12-22 dq1467:訂閱claude額度用盡改標 `quota`(帳本 R-SPAWNGATE-8)
+
+- **換一個 `errorType` 值要把讀它的每一處都走一遍,尤其累計類**:改標後 `learnQuotaFromFailure` 照常入帳,但持久連敗(`failStreak`)原先以 `exec` 計數、遞補層只排除 `adapterQuota`(須帶 `'no-credit'`),入帳之訂閱額度用盡仍被計、達 `coolAfterFails` 即寫 `streak` 條目冷卻,違反「入帳不寫條目冷卻」.靠逐站盤點發現、以紅測證實,只看改動站點看不到.
+- **官方訊息有只有時刻之形**:重置在 24 小時內時為 `resets 7am (<IANA>)`,不含日期;以「解析得到重置時刻」當作「是否用盡」之判準會漏掉這一形.命中與解析分開判定.
+- **失敗結果之 `stdout` 只留前 500 字元**:`--output-format json`／`stream-json` 之 `result` 事件在末尾,要判定須在 `onStdout` 另錄尾段(`createTail`),不能讀結果之 `stdout`.
+- **派工前守門之用量快取是行程內全域**:測試以 `quotaGate.readers` 替身回報「無視窗」時,結果寫入該快取;`--parallel` 下同一 worker 之後續測試檔沿用,他檔之查詢次數斷言因此落空(單跑皆綠、全套才紅).給 `quotaGate.state: createQuotaGateState()` 即各自獨立.

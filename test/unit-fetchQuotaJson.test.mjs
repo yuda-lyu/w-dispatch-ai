@@ -60,6 +60,27 @@ describe('fetchQuotaJson', function() {
         assert.strict.deepEqual(rr, [[false, 401, 'auth', true], [false, 403, 'forbidden', true], [false, 429, 'ratelimit'], [false, 500, 'http']])
     })
 
+    //帳本R-TIMEOUT-1: maxBodyBytes為正整數(1有效、0無效), 未給或無效取預設1048576
+    it('maxBodyBytes之下界與預設: 1即超限, 0與未給取預設(小本文通過、超過1 MiB之本文超限)', async function() {
+        let orig = globalThis.fetch
+        let body = ''
+        globalThis.fetch = async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })
+        let r = []
+        try {
+            let small = '{"a":1}'
+            let big = `{"a":"${'x'.repeat(1048576)}"}`
+            for (let [b, m] of [[small, 1], [small, 0], [small, undefined], [big, undefined]]) {
+                body = b
+                let t = await fetchQuotaJson('http://quota.invalid/usage', { maxBodyBytes: m })
+                r.push([t.ok, t.errorType === 'toolarge'])
+            }
+        }
+        finally {
+            globalThis.fetch = orig
+        }
+        assert.strict.deepEqual(r, [[false, true], [true, false], [true, false], [false, true]])
+    })
+
     it('200但非JSON→parse; 本文超過maxBodyBytes→toolarge; 逾時→timeout; 連線拒絕→network', async function() {
         let r1 = await call('tok-notjson')
         let r2 = await call('tok-big', { maxBodyBytes: 1024 })

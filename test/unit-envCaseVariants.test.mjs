@@ -2,7 +2,7 @@ import assert from 'assert'
 import execCli from 'wsemi/src/execCli.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import { applyOutputTokenMax, castOutputTokenMax, OUTPUT_TOKEN_MAX_ENV as KEY, DEFAULT_OUTPUT_TOKEN_MAX as DEF } from '../src/outputTokenMax.mjs'
-import castPintOr from '../src/castPintOr.mjs'
+import castIntOr from '../src/castIntOr.mjs'
 import { inheritedKeyOf } from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
@@ -17,7 +17,7 @@ netGuard()
 //   E1 outputTokenMax之findEnvKey改getEnvValue(keepUndefined): 大小寫變體並存(Windows)時, 檢測之值取「子行程實際得到者」(字典序第一個, 同Node傳給子行程者), 不取插入序第一個。
 //   E2 注入預設值時, 同名(依平台大小寫規則)之全部舊鍵移除(修前只刪一個, 另一個變體可能因字典序在前而勝過注入值)。
 //   E3 inheritedKeyOf(dispatchClaude)改getEnvValue(keepUndefined): 判定「opt.env是否含ANTHROPIC_API_KEY」之結果與舊式逐位相同(純替換, 以舊式為對拍基準)。
-//   E4 castOutputTokenMax改castPintOr(套件內正整數正規化): 與舊自寫版逐位相同(純替換, 以舊式為對拍基準)。
+//   E4 castOutputTokenMax改套件內正整數正規化(現為castIntOr): 與舊自寫版逐位相同(純替換, 以舊式為對拍基準)。
 // E1之預言機: 以真子行程印出其環境中該變數之值(假CLI), 與applyOutputTokenMax回報之value／source比對; 子行程環境之併入規則由execCli(wsemi)負責, 與正式派工同路徑。
 
 
@@ -227,7 +227,7 @@ describe('環境變數大小寫變體並存(outputTokenMax、inheritedKeyOf)', f
         assert.strict.deepEqual(inheritedKeyOf({}), [])
     })
 
-    it('E4 castOutputTokenMax(改castPintOr)與舊自寫版逐位相同(對拍): 數字、數字字串、科學記號、頭尾空白、無效值全集', function() {
+    it('E4 castOutputTokenMax(以castIntOr)與舊自寫版逐位相同(對拍): 數字、數字字串、科學記號、頭尾空白、無效值全集', function() {
 
         //舊式(2026-12-15前之原式, 逐字)
         let legacy = (v) => {
@@ -243,7 +243,7 @@ describe('環境變數大小寫變體並存(outputTokenMax、inheritedKeyOf)', f
         let got = corpus.map((v) => castOutputTokenMax(v))
         let exp = corpus.map((v) => legacy(v))
         assert.strict.deepEqual(got, exp)
-        assert.strict.deepEqual(got, corpus.map((v) => castPintOr(v, null)))
+        assert.strict.deepEqual(got, corpus.map((v) => castIntOr(v, null, { min: 1 })))
 
         //前提: 對拍語料含有效與無效兩類
         assert.ok(got.some((x) => x !== null) && got.some((x) => x === null))

@@ -1,4 +1,4 @@
-# 現況(state)(類型:timeoutMs 與其餘毫秒設定之判定單一來源 castTimerMs／castPintOr(排程第 438 項,da-hy))
+# 現況(state)(類型:timeoutMs 與其餘毫秒設定之判定單一來源 castTimerMs／正整數判定(排程第 438 項,da-hy;2026-12-22 rd1458:讀設定鍵走 `rd.int`,非設定鍵走 `castIntOr`,`castPintOr` 已刪))
 
 本檔自 2026-11-13 da-hy 起單列(全域 §14:依功能類型分檔);索引見 `sgud/state/state.md`.只記現況,過程寫入經驗(`sgud/exp/experience.md`).
 
@@ -21,7 +21,7 @@
 | 13 個入口實際交給 `execCli` 之 `timeoutMs` 與 `--print-timeout`(子行程探針,execCli 記錄替身;含遞補層逐層回退、守門運作之小數 `deadlineAt`) | R-TIMEOUT-1 規則 1、3、4、6 | `test/unit-timeoutEntrances.test.mjs`(探針 18 案;全檔 26 案)、`test/tools/probeTimeoutSitesForTest.mjs` 等 | 完成 |
 | REST 四家與 `fetchQuotaJson`／`probeAnthropicKey` 非預期值採用預設(真實 `setTimeout`／`fetch`,延遲代理 300 毫秒) | R-TIMEOUT-1 規則 2 | 同檔(REST 4 案、fetch 讀者 2 案)、`test/tools/delayProxyForTest.mjs` | 完成 |
 | `budgetFor`／`timeoutPatch` 與實際採用值一致 | R-TIMEOUT-1 軸「入口」 | 同檔(2 案) | 完成 |
-| 其餘毫秒設定同判定(`castPintOr` 改 `iseint`;冷卻、期限提示、取整、額度閘讀者逾時、`minAttemptMs`、`transientRetry.delayMs`) | R-TIMEOUT-1 規則 6 | `test/unit-castPintOr.test.mjs`(+1)、`test/unit-msParamsG17.test.mjs`(7 案)、`test/unit-opencodeTransientRetry.test.mjs`(+1) | 完成 |
+| 其餘毫秒設定同判定(`iseint` `{ min: 1 }`,讀設定鍵走 `rd.int`;冷卻、期限提示、取整、額度閘讀者逾時、`minAttemptMs`、`transientRetry.delayMs`) | R-TIMEOUT-1 規則 6 | `test/unit-castIntOr.test.mjs`、`test/unit-msParamsG17.test.mjs`(7 案)、`test/unit-opencodeTransientRetry.test.mjs`(+1) | 完成 |
 | `unit-dispatchAntigravity` 之 `printTimeout` 案不依賴子進程啟動速度 | R-AGY-2 對應測試註記 | `test/unit-dispatchAntigravity.test.mjs`(實際啟動者僅 `timeoutMs`≥40000 之 16 格) | 完成;高負載偶發空輸出已移除成因(未以人為負載重現,見經驗) |
 | 變異驗證 | R-TIMEOUT-1 變異驗證 | `tmp/da-hy/mutate.mjs`(不入庫) | 44/44 被抓到 |
 

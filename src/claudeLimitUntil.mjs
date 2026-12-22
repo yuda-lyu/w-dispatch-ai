@@ -2,13 +2,15 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import addDay from 'wsemi/src/addDay.mjs'
 import time2msTZ from 'wsemi/src/time2msTZ.mjs'
+import date2dayTZ from 'wsemi/src/date2dayTZ.mjs'
 
 
 // claudeLimitUntil.mjs — 由Claude Code官方額度訊息解析重置時刻(內部模組; Gitea #93; 帳本R-SPAWNGATE-6)
 //
 // 【只認實見字樣, 不猜】Claude Code訂閱撞額度時回: `You've hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)`
-//   (使用端2026-11-06日誌實見; 分隔符為U+00B7, 日期為`月縮寫 日`, 時間為`h(am|pm)`或`h:mm(am|pm)`, 括號內為IANA時區名)。
-//   本檔只解析這一形式(含`hit your <任意詞> limit`之詞變化); 無時區、無resets、無日期、無法解析之時區名一律回null(不入帳、回到逐次查詢)。
+//   (使用端2026-11-06日誌實見; 分隔符為U+00B7, 日期為`月縮寫 日`, 時間為`h(am|pm)`或`h:mm(am|pm)`, 括號內為IANA時區名);
+//   重置在24小時內時只有時刻、沒有日期: `You've hit your weekly limit · resets 7am (Asia/Taipei)`(2026-12-22排程第1467項實遇)。
+//   本檔只解析這兩種形式(含`hit your <任意詞> limit`之詞變化); 無時區、無resets、無時刻、無法解析之時區名一律回null(不入帳、回到逐次查詢)。
 //   codex／antigravity之額度字樣本套件未見過, 不內建(由呼叫端經opt.quotaUntilOf注入, 見dispatchAiFallback.mjs)。
 //   此為與failureKind.mjs「對claude官方字樣之例外」同理之唯一內建字樣: 官方字串、版本間穩定度未知, 解析不到時只是少一次入帳。
 //
@@ -20,6 +22,8 @@ import time2msTZ from 'wsemi/src/time2msTZ.mjs'
 //   年份未載: 在{本年前一年, 本年, 次年}中取「不早於現在(減約兩天寬限)」之最近年份, 以跨年(12月底讀到1月初)正確; 年份只憑日期粗算選定, 不因該年該時刻不存在(夏令間隙)而改推次年;
 //   若所載時刻精確換算後落在現在之前(剛過去約兩天內的過時文字或時鐘誤差)或不存在, 回null(不往次年推, 免把已過期的訊息變成封鎖約一年再被截斷為8天的帳)。
 //   現在之年份小於1者回null(前一年不可表示, 略過之會誤取次年)。
+// 【只有時刻之形】取括號內時區之牆上時刻中, 晚於現在之最近一次(該時區之昨日、今日、明日依序檢查)。所載時刻剛過(10分鐘內, 含恰為現在)者回null,
+//   不推到隔日——訊息產生與解析可能跨過重置點, 推到隔日會多封鎖一天。夏令空窗(該日無此時刻)而其往後推之時刻尚在未來者回null; 重疊者同上列規則取其一。
 // 【上限】回傳值最晚為現在加capMs(預設8天; 週額度重置最遠7天), 逾者截斷。
 
 
@@ -29,9 +33,14 @@ let MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, s
 //實見字樣: hit your <詞> limit · resets <Mon D>, <h[:mm]am|pm> (<IANA tz>)
 let LIMIT_RE = /hit your [^·∙\n]*?limit[^·∙\n]*[·∙]\s*resets\s+([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)\s*\(([^)\n]+)\)/i
 
+//只有時刻之形: hit your <詞> limit · resets <h[:mm]am|pm> (<IANA tz>)
+let CLOCK_RE = /hit your [^·∙\n]*?limit[^·∙\n]*[·∙]\s*resets\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)\s*\(([^)\n]+)\)/i
+
 //預設上限與過時容忍(粗算選年時對「牆上時間當UTC」之寬限: 36小時加時區最大偏移14小時, 約兩天)
 let DEFAULT_CAP_MS = 8 * 86400000
 let STALE_MS = 50 * 3600000
+//只有時刻之形: 所載時刻剛過去之範圍(其內不推到隔日, 回null)
+let CLOCK_PASSED_MS = 10 * 60000
 
 
 //兩位補零(月、日、時、分)
@@ -64,6 +73,55 @@ function wallToUtc(wall, tz) {
 }
 
 
+//12小時制之時與分轉'HH:mm:00', 超出範圍(時1～12、分0～59)回null
+function hmsOf(sh, smi, ap) {
+    let h12 = Number(sh)
+    let mi = smi === undefined ? 0 : Number(smi)
+    if (h12 < 1 || h12 > 12 || mi > 59) {
+        return null
+    }
+    let h = (h12 % 12) + (ap.toLowerCase() === 'pm' ? 12 : 0)
+    return `${pad2(h)}:${pad2(mi)}:00`
+}
+
+
+/**
+ * 解析只有時刻之官方訊息(規則見檔頭【只有時刻之形】)
+ *
+ * @param {String} text 輸入文字
+ * @param {Number} nowMs 輸入「現在」毫秒
+ * @param {Number} capMs 輸入上限毫秒
+ * @returns {String|null} 回傳重置時刻ISO字串，不符或無法推定回傳null
+ */
+function untilOfClock(text, nowMs, capMs) {
+    let m = CLOCK_RE.exec(text)
+    if (!m) {
+        return null
+    }
+    let hms = hmsOf(m[1], m[2], m[3])
+    let tz = m[4].trim()
+    let today = date2dayTZ(nowMs, tz) //無效時區或超出範圍為''
+    if (hms === null || today === '') {
+        return null
+    }
+    for (let n of [-1, 0, 1]) {
+        let wall = `${addDay(today, n)}T${hms}`
+        let t = wallToUtc(wall, tz)
+        let at = t === null ? time2msTZ(wall, tz) : t //夏令空窗(t為null): 以往後推之時刻定其先後
+        if (at === null) {
+            return null
+        }
+        if (at > nowMs) {
+            return t === null ? null : new Date(Math.min(t, nowMs + capMs)).toISOString()
+        }
+        if (nowMs - at <= CLOCK_PASSED_MS) {
+            return null
+        }
+    }
+    return null
+}
+
+
 /**
  * 由Claude Code官方額度訊息文字解析重置時刻
  *
@@ -71,13 +129,16 @@ function wallToUtc(wall, tz) {
  * @param {Number|Date} [now=Date.now()] 輸入「現在」(毫秒或Date)，供年份推定與上限截斷
  * @param {Object} [opt={}] 輸入設定物件
  * @param {Number} [opt.capMs=691200000] 輸入上限毫秒(8天)，逾者截斷為現在加上限
- * @returns {String|null} 回傳重置時刻ISO字串；不符實見字樣、日期或時區無效、時刻不存在、所載時刻剛過去(約兩天內，見檔頭【時間推算】)時回傳null
+ * @returns {String|null} 回傳重置時刻ISO字串；不符實見字樣、日期或時區無效、時刻不存在、所載時刻剛過去(帶日期者約兩天內，見檔頭【時間推算】；只有時刻者10分鐘內，見【只有時刻之形】)時回傳null
  * @example
  *
  * import claudeLimitUntilOf from './src/claudeLimitUntil.mjs'
  *
  * console.log(claudeLimitUntilOf('You\'ve hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)', Date.UTC(2026, 10, 6, 4, 0, 0)))
  * // => 2026-11-09T09:00:00.000Z
+ *
+ * console.log(claudeLimitUntilOf('You\'ve hit your weekly limit · resets 7am (Asia/Taipei)', Date.UTC(2026, 11, 2, 19)))
+ * // => 2026-12-02T23:00:00.000Z
  *
  */
 function claudeLimitUntilOf(text, now = Date.now(), opt = {}) {
@@ -94,18 +155,16 @@ function claudeLimitUntilOf(text, now = Date.now(), opt = {}) {
 
     let m = LIMIT_RE.exec(text)
     if (!m) {
-        return null
+        return untilOfClock(text, nowMs, capMs)
     }
     let mo = MONTHS[m[1].slice(0, 3).toLowerCase()]
     let d = Number(m[2])
-    let h12 = Number(m[3])
-    let mi = m[4] === undefined ? 0 : Number(m[4])
-    if (mo === undefined || h12 < 1 || h12 > 12 || mi > 59) {
+    let hm = hmsOf(m[3], m[4], m[5])
+    if (mo === undefined || hm === null) {
         return null
     }
-    let h = (h12 % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0)
     let tz = m[6].trim()
-    let hms = `T${pad2(h)}:${pad2(mi)}:00`
+    let hms = `T${hm}`
 
     //年份: 先以「牆上時間當UTC」粗算選年(不依賴時區換算是否成功, 免因夏令間隙等使該年失效而被推到次年), 取不早於「現在減容忍」之最近年份, 再精確換算
     let y0 = new Date(nowMs).getUTCFullYear()

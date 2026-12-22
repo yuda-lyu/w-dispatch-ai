@@ -13,10 +13,10 @@ netGuard()
 
 // unit-msParamsG17.test.mjs — 其餘毫秒設定之判定(2026-11-13 da-hy, 排程第438項之「同類毫秒參數」; 帳本R-TIMEOUT-1、主控G17)
 //
-// 規格: opt之毫秒數以ise*判定「可計算」(1～MAX_SAFE_INTEGER之整數或其十進位數字字串; 見castPintOr), 非預期(含Infinity、'0x10'、小數、包裝物件)視為未給、改用預設,
+// 規格: opt之毫秒數以ise*判定「可計算」(1～MAX_SAFE_INTEGER之整數或其十進位數字字串; 讀設定鍵以rd.int、min 1), 非預期(含Infinity、'0x10'、小數、包裝物件)視為未給、改用預設,
 // 不以ispint通過後cint(舊判定: Infinity→1.797e308、'0x10'→16)。本檔涵蓋: ①冷卻設定(cooldownMs、cooldownMaxMs); ②遞補層之minAttemptMs;
 // ③期限提示(attemptHints.minAttemptMs／entryTimeoutMs)與其封頂之逾時須為整數(小數交execCli會被其判為無效而改用120000); ④額度閘「讀者逾時」(timeoutMs、antigravityTimeoutMs)與讀者同判定、
-// 快取間隔(cacheMs)仍允許小數。castPintOr本身之輸入表見unit-castPintOr。
+// 快取間隔(cacheMs)仍允許小數。正整數判定件之輸入表見unit-castIntOr。
 
 
 describe('冷卻設定(cooldownMs／cooldownMaxMs)之判定', function() {
@@ -124,6 +124,23 @@ describe('遞補層之minAttemptMs與逾時逐層回退', function() {
         let t2 = await run(100000) //有效且大於預算 → 不送出(對照: 有效值仍被採用)
         r.push(['100000', t2.ok, t2.errorType])
         assert.strict.deepEqual(r, [['Infinity', true], ['0x10', true], ['20000', true], ['100000', false, 'budget']])
+    })
+
+    //規格句(帳本R-TIMEOUT-1): minAttemptMs為毫秒正整數, 1有效; 0、負數視為未給取預設20000(大於budgetMs 5000即不送出)
+    it('minAttemptMs之下界: 1有效而送出; 0、-1無效取預設20000(budgetMs 5000即回budget exhausted)', async function() {
+        let run = (minAttemptMs) => dispatchAiFallback('abc', {
+            providers: [{ id: 'agy:echo', kind: 'antigravity', exe: fake.exe, skipPermissions: false, addDirs: [] }],
+            budgetMs: 5000,
+            minAttemptMs,
+            quotaGate: false,
+            maxRetries: 0,
+        })
+        let r = []
+        for (let v of [1, 0, -1]) {
+            let t = await run(v)
+            r.push([v, t.ok, t.errorType === 'budget'])
+        }
+        assert.strict.deepEqual(r, [[1, true, false], [0, false, true], [-1, false, true]])
     })
 
 })

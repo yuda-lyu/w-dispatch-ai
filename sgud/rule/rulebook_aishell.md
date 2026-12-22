@@ -20,7 +20,7 @@
 
 規則:
 1. `mergeCatalogue(catalogue, extraProviders)`:新 id 追加於末端、同 id 逐欄覆蓋(淺合併)、不改動輸入;`extraProviders` 為 undefined/null 視為 `[]`,給了非陣列拋 `ai.extraProviders 須為陣列`,條目非物件或缺 id(非空字串)拋 `ai.extraProviders[i] 須為含 id 之條目物件`(先全數檢核再合併);`catalogue` 非陣列用內建 `providers.mjs`(空陣列是陣列,不退回內建).
-2. `timeoutPatch(merged, { pick, providerTimeouts, timeoutMs })`:逐 id 取 `providerTimeouts[id]` → 條目自帶 `timeoutMs` → 全域 `timeoutMs`,回 `{ [id]: { timeoutMs } }`;`pick` 省略/空陣列/非陣列對全目錄;`merged` 非陣列拋 `timeoutPatch 需要 merged（條目陣列）`.**(推定)** 契約寫「只收正整數」,實作為每層經 `castPintOr`(數字字串轉為數字、K4;無效層視為未給而落到下一層、K3),與逐字 `??`(無效值即止)僅在「某層給了無效值」時不同.
+2. `timeoutPatch(merged, { pick, providerTimeouts, timeoutMs })`:逐 id 取 `providerTimeouts[id]` → 條目自帶 `timeoutMs` → 全域 `timeoutMs`,回 `{ [id]: { timeoutMs } }`;`pick` 省略/空陣列/非陣列對全目錄;`merged` 非陣列拋 `timeoutPatch 需要 merged（條目陣列）`.**(推定)** 契約寫「只收正整數」,實作為每層經 `castTimerMs`(數字字串轉為數字、K4;無效層視為未給而落到下一層、K3),與逐字 `??`(無效值即止)僅在「某層給了無效值」時不同.
 3. `resolveCatalogue(opt)`:`env` 為物件則用之,否則 `envFile` 有給才 `readEnvFile`,皆無交 `resolveProviders` 預設(`process.env`);逾時 patch 與 `opt.patch` 逐 id 淺合併、`opt.patch` 優先;回 `{ merged, env, resolved }`,`resolved` 即 `resolveProviders` 原始回傳(含 `warnings`).**(推定)** 皆無 env 時回傳之 `env` 為 `null`(不回 `process.env` 之參照,避免日誌誤傾印).`resolveProviders` 之 `splitSemicolon` 未開放(契約未列).
 4. 訊息字面保留(執行殼時代鍵名 `ai.extraProviders`),不改字——專案端與使用端有測試以字樣比對;改字須另案並通知使用端.
 
@@ -35,14 +35,14 @@
 4. 事件:`try` 事件先 `onUsage(providerId)`、再建構期 `onEvent`、再逐次 `onEvent`;三者以 `callHookSync` 互相隔離(拋錯、回傳 Promise 皆忽略).`onUsage` 與 `createUsageCounter({ keyOf: (ev) => ev.providerId }).onEvent` 記帳等價(測試證明);預設 `keyOf` 記到 `keyId`.
 5. 已知限制:`warnings`(`*_KEYS` 分號)未納入回傳形狀(契約逐欄),需要者改用 `resolveCatalogue` 讀 `resolved.warnings`.(原「`budgetMs` 為建構參數、`callAI` 不收逐次預算」之限制已於 da52 解除,見 R-CALLER-1-6.)
 6. **R-CALLER-1-6 逐次預算只收緊、不放寬(`createAiCaller.mjs`,Gitea #52,主控裁定 2026-11-02 da52;2026-11-11 主控改裁 D11 甲〔排程第 402 項,di402〕改寫值域)**:`callAI(prompt, { budgetMs })`——
-   - **兩類宣告(K1)**:建構值為「設定值」——非正整數依 K3 視為未給(不限;`castPintOr`),**不得被當成已無時間**;逐次值為「執行期之剩餘時間」——以 `castBudgetMs` 正規化(`src/castBudgetMs.mjs`,與 `dispatchAiFallback` 之 `budgetMs`、工作流扣 prompt 等待後之值同一份):有限數或數字字串(K7)有效,**≤0 → 0(已無時間:本次不送出、回 `budget exhausted`)**、小數向下取整(0～1 毫秒為 0)、超出安全整數為不限;`+Infinity`／未給／`null`／非數值(`NaN`、非十進位字串、物件、布林)視為未給.
+   - **兩類宣告(K1)**:建構值為「設定值」——非正整數依 K3 視為未給(不限;`rd.int(…, { min: 1 })`),**不得被當成已無時間**;逐次值為「執行期之剩餘時間」——以 `castBudgetMs` 正規化(`src/castBudgetMs.mjs`,與 `dispatchAiFallback` 之 `budgetMs`、工作流扣 prompt 等待後之值同一份):有限數或數字字串(K7)有效,**≤0 → 0(已無時間:本次不送出、回 `budget exhausted`)**、小數向下取整(0～1 毫秒為 0)、超出安全整數為不限;`+Infinity`／未給／`null`／非數值(`NaN`、非十進位字串、物件、布林)視為未給.
    - 逐次值有效時,本次 `callOpt.budgetMs = min(建構值, 逐次值)`;建構值不限時取逐次值;逐次值未給時沿用建構值;逐次值大於建構值時仍為建構值(封頂,**不視為錯誤**,不 throw).
    - (2026-11-02 原裁定為「逐次值 0、負數、小數視為未給而沿用建構值」;實害為剩 0 秒之呼叫端仍照跑整條鏈〔設計輪 da402 opus#22、#31〕,依原則 1、3 改裁.)
    - 只作用於該次呼叫:`callOpt` 為每次呼叫之副本,建構期 `base` 不被改寫(下一次未給時回到建構值).
    - `dispatchAiFallback` 之 `budgetMs`／`minAttemptMs` 語意不變(逐次預算小於 `minAttemptMs` 時依其既有規則回 `budget exhausted`、`errorType: 'budget'`,「不開工」之門檻由呼叫端先判);零供應商路徑不受影響.
-   - 盤點:`Grep "budgetMs" src/createAiCaller.mjs` 應見 base 清單、建構值 `castPintOr(get(base, 'budgetMs'…))`(非正整數即自 base 刪除)、逐次值 `castBudgetMs(get(co, 'budgetMs'…))` 與 `Math.min(budgetMsBase, budgetMs)`.
+   - 盤點:`Grep "budgetMs" src/createAiCaller.mjs` 應見 base 清單、建構值 `quietReader(base).int('budgetMs', null, { min: 1 })`(非正整數即自 base 刪除)、逐次值 `castBudgetMs(get(co, 'budgetMs'…))` 與 `Math.min(budgetMsBase, budgetMs)`.
    - 測試(`test/unit-createAiCaller.test.mjs` 之 `describe('逐次budgetMs（Gitea #52; 帳本R-CALLER-1-6）')`,8 條):以 `minAttemptMs` 設為極大令首次嘗試前即發 `budget-out` 事件,讀其 `remainingMs`(＝本次交 `dispatchAiFallback` 之 `budgetMs` 扣去極小耗時)判別取用哪個值——事件同步、無延時判定;案:逐次<建構→逐次、逐次>建構(及相等)→建構、未給／`null`／`+Infinity`／非數值 10 種→建構、**0／負／0～1 小數／數字字串 '0'、'-3' → 本次 `budget-out`、不送出,1.5 → 1(D11 甲,di402 新增)**、建構未給(或非法)＋逐次給→逐次、皆未給→不限(含建構值 0 而逐次未給 → 不限)、不殘留(同 caller 連呼三次)、零供應商、整合(兩家皆 `slow`、建構 60000／逐次 1000／`minAttemptMs` 500 → `errorType: 'budget'`、`tried` 為 `[['t:ib1','budget-cut','timeout']]`〔R-COOL-1,di402 改寫;修前為 skip-group 後 budget-out〕、只嘗試第一家、替身端點只見第一家之請求、耗時 <8 秒;實約 1 秒)。另見 `test/unit-budgetMsCast.test.mjs`(三入口之兩類宣告).
-   - **(推定)** 建構期 `budgetMs` 非法(如 `'abc'`、0、負數)＋逐次有效 → 取逐次值(非法視同未給,與 `dispatchAiFallback` 一致;若取 `Math.min` 於未正規化之建構值會得 `NaN` 而靜默變成不限,故建構值先經 `castPintOr`).
+   - **(推定)** 建構期 `budgetMs` 非法(如 `'abc'`、0、負數)＋逐次有效 → 取逐次值(非法視同未給,與 `dispatchAiFallback` 一致;若取 `Math.min` 於未正規化之建構值會得 `NaN` 而靜默變成不限,故建構值先經 `rd.int`).
 
 盤點/重跑:`npx mocha --no-parallel test/unit-createAiCaller.test.mjs`(38 條;零供應商字面另見 `test/unit-execShellContract.test.mjs`,含一條約 5 秒之 `maxRetries` 實跑;全程本機替身端點 `test/tools/fakeServerForCallerTest.mjs` 與假 CLI,不連外網).
 

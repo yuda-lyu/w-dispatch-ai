@@ -1,8 +1,11 @@
 import assert from 'assert'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
-import readOwnOpt from '../src/readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from '../src/readOwnOpt.mjs'
+import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
+import runFanout from '../src/wkf/runFanout.mjs'
 import splitKeys from '../src/splitKeys.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
 
@@ -42,6 +45,7 @@ function collect(opt, keys = KEYS, tag = TAG) {
 
 
 describe('readOwnOpt: opt.debug之一般鍵無效提示', function() {
+    cliGuard() //接線案匯入dispatchAiFallback與runFanout, 匯入圖到達依名稱起CLI之模組(帳本R-TESTGUARD-1)
 
     let origWarn = console.warn
 
@@ -184,7 +188,12 @@ describe('readOwnOpt: opt.debug之一般鍵無效提示', function() {
         //讀取拋錯: 一般鍵視為未給(err空字串、鍵不在快照), 只列於keys者回錯誤
         let thrower = () => {
             let opt = { debug: true, funLog: () => {} } //funLog收走提示, 不污染測試輸出
-            Object.defineProperty(opt, 'timeoutMs', { enumerable: true, get: () => { throw new Error(`leak ${SECRET}`) } })
+            Object.defineProperty(opt, 'timeoutMs', {
+                enumerable: true,
+                get: () => {
+                    throw new Error(`leak ${SECRET}`)
+                },
+            })
             return opt
         }
         getOptReader.resetWarned()
@@ -202,6 +211,47 @@ describe('readOwnOpt: opt.debug之一般鍵無效提示', function() {
         getOptReader.resetWarned()
         collect({ debug: true, timeoutMs: SECRET })
         assert.strict.deepEqual(warns, [`[${TAG}] invalid opt.timeoutMs: must be ${GENERAL[0][1]}, ignored`])
+    })
+
+    //2026-12-22 rd1458: 次數、毫秒類鍵改以wsemi rd.int讀取, 不得因此新增提示(帳本R-COUNT-1; 本套件之除錯提示只由GENERAL_FORMATS決定)
+    it('quietReader: 值無效且快照含debug: true與funLog時不提示, 回預設; 有效字串回number', function() {
+        let logs = []
+        let warns = []
+        console.warn = (...a) => warns.push(a.join(' '))
+        let rd = quietReader({ debug: true, funLog: (m) => logs.push(m), maxRetries: 'x', retryDelayMs: -1, fastMs: ' 7 ' })
+        let got = [rd.int('maxRetries', 0, { use: 'count', min: 0 }), rd.int('retryDelayMs', 9, { min: 1 }), rd.int('fastMs', 1, { min: 1 })]
+        assert.strict.deepEqual([got, logs, warns], [[0, 9, 7], [], []])
+    })
+
+    //規格句(readOwnOpt之JSDoc): 回傳o(無原型物件)、err、bad與不可列舉之src(本次所用之讀取器); opt未給、lenient視為未給、讀取拋錯各情形皆同形
+    it('回傳形狀: undefined、null、lenient之原始值與陣列得空快照; 嚴格鍵讀取拋錯得空快照與固定訊息; 各情形皆帶不可列舉之src讀取器', function() {
+        let shape = (r) => [Object.keys(r), Object.getPrototypeOf(r.o), Object.keys(r.o), r.err, r.bad, typeof r.src?.int, typeof r.src?.strictInt]
+        let ok = [['o', 'err', 'bad'], null, [], '', '', 'function', 'function']
+        let empties = [
+            readOwnOpt(TAG, undefined, []), readOwnOpt(TAG, null, []),
+            readOwnOpt(TAG, 'x', [], [], { lenient: true }), readOwnOpt(TAG, [1], [], [], { lenient: true }),
+        ]
+        assert.strict.deepEqual(empties.map(shape), [ok, ok, ok, ok])
+        let thrower = {}
+        Object.defineProperty(thrower, 'k', {
+            enumerable: true,
+            get: () => {
+                throw new Error(`leak ${SECRET}`)
+            },
+        })
+        let bad = readOwnOpt(TAG, thrower, ['k'])
+        assert.strict.deepEqual(shape(bad), [['o', 'err', 'bad'], null, [], 'invalid opt.k: must be readable', 'unreadable', 'function', 'function'])
+    })
+
+    it('接線: 入口dispatchAiFallback之minAttemptMs、cooldownMs、coolAfterFails與runFanout之minCandidates給了無效值且debug為true時不提示(整數類鍵維持不提示)', async function() {
+        let logs = []
+        let warns = []
+        console.warn = (...a) => warns.push(a.join(' '))
+        let funLog = (m) => logs.push(m)
+        //不起任何實呼: 遞補層之條目kind無效(以params失敗), 工作流之名額規格非物件
+        let r = await dispatchAiFallback('x', { providers: [{ id: 'none:x', kind: 'nope' }], minAttemptMs: 'x', cooldownMs: 'x', coolAfterFails: 'x', debug: true, funLog })
+        let w = await runFanout({ task: 'x', agents: [null], providers: [], minCandidates: 'x', debug: true, funLog })
+        assert.strict.deepEqual([r.ok, w.ok, logs, warns], [false, false, [], []])
     })
 
     it('接線: 入口splitKeys(只經readOwnOpt之一般鍵splitSemicolon)給了無效值且debug為true時提示一則(鍵名與格式、不含值); 有效值或debug關閉不提示; 切分結果不變', function() {

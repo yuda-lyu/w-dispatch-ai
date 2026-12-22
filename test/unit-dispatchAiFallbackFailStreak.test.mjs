@@ -61,6 +61,26 @@ describe('dispatchAiFallback 持久連敗與環境歸因(da402 DA-5)', function(
         assert.strict.deepEqual([store.peek().failStreak['s1:bad'].k, store.peek().cooling['s1:bad'].reason], [3, 'streak'])
     })
 
+    //帳本R-COUNT-1: coolAfterFails為次數類(1～4294967295), 1有效、超過上限視為未給(不計數)
+    it('coolAfterFails之上下界: 1即一次組盡就計連敗並冷卻; 4294967296無效=不計數', async function() {
+        let run = async (coolAfterFails) => {
+            let store = memStore()
+            await dispatchAiFallback('abc', { cooldownMs: 15 * MIN, coolAfterFails, store, validate: 'json', providers: [rest('s1b:bad', 'bad:s1b')] })
+            return [store.peek().failStreak?.['s1b:bad']?.k, store.peek().cooling['s1b:bad']?.reason]
+        }
+        assert.strict.deepEqual([await run(1), await run(4294967296)], [[1, 'streak'], [undefined, undefined]])
+    })
+
+    //連敗只在冷卻啟用(cooldownMs為正整數)時計
+    it('cooldownMs未給或為0(冷卻未啟用)時不計連敗; 1即啟用', async function() {
+        let run = async (cooldownMs) => {
+            let store = memStore()
+            await dispatchAiFallback('abc', { cooldownMs, coolAfterFails: 1, store, validate: 'json', providers: [rest('s1c:bad', 'bad:s1c')] })
+            return store.peek().failStreak?.['s1c:bad']?.k
+        }
+        assert.strict.deepEqual([await run(undefined), await run(0), await run(1)], [undefined, undefined, 1])
+    })
+
     it('全部quota-skip(attempted 0)之組盡不計連敗', async function() {
         let store = memStore()
         for (let i = 0; i < 3; i++) {

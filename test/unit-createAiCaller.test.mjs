@@ -25,7 +25,7 @@ netGuard()
 //     否則回dispatchAiFallback原始結果並掛providersSkipped／providersMissing; acceptTruncated僅布林時透傳;
 //     onEvent包一層: type==='try'時呼叫onUsage(providerId), 再轉呼建構期onEvent與逐次onEvent; 不掛NO_SIDE_EFFECT前綴、不解析JSON。
 // 逐次預算(2026-11-02 da52, Gitea #52; 帳本R-CALLER-1-6): callAI(prompt, { …, budgetMs })——有效(正整數)時本次budgetMs＝min(建構值 ?? Infinity, 逐次值),
-//   只能收緊、不得放寬; 未給／null／非法視為未給(與timeoutMs之castPintOr同法); dispatchAiFallback之budgetMs／minAttemptMs語意不變。
+//   只能收緊、不得放寬; 未給／null／非法視為未給(正整數判定); dispatchAiFallback之budgetMs／minAttemptMs語意不變。
 // 全程以本機替身端點與假CLI實跑, 不連外網。
 
 
@@ -549,6 +549,12 @@ describe('createAiCaller', function() {
                 let q = await probeBudget({ budgetMs: v }, { budgetMs: 120000 })
                 assert.strict.equal(isNear(q.remainingMs, 120000), true, `ctor budgetMs=${String(v)} remainingMs=${q.remainingMs}`)
             }
+        })
+
+        // 帳本R-TIMEOUT-1: 建構budgetMs為毫秒正整數, 下界1有效(即有預算, 首次嘗試前已不足而budget-out)
+        it('建構budgetMs為1(下界)即有預算: 本次budget-out、不送出', async function() {
+            let p = await probeBudget({ budgetMs: 1 }, {})
+            assert.strict.deepEqual([p.r.errorType, p.budgetOuts, p.sent, p.remainingMs <= 1], ['budget', 1, 0, true], `remainingMs=${p.remainingMs}`)
         })
 
         // 主控裁定: 兩者皆未給 → 不限（語意不變）

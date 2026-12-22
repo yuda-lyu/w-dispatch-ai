@@ -116,6 +116,42 @@ describe('次數類參數以iseint count判定(排程第446項)', function() {
 
         }
 
+        //規格句(轉接器JSDoc): retryDelayMs為重試間隔毫秒正整數(1有效、0無效), 實際間隔為retryDelayMs乘以重試次數, 無效或未給取預設5000
+        let callersDelay = {
+            'anthropic': (retryDelayMs) => dispatchApiAnthropic('abc', { baseURL: svrAnthropic.url, key: `sk-ant-api03-count-${process.pid}-${seq++}`, model: 'flaky-429', timeoutMs: 60000, maxRetries: 1, retryDelayMs }),
+            'openai-compat': (retryDelayMs) => dispatchApiOpenaiCompat('abc', { baseURL: svrApi.url, key: `sk-good-count-${process.pid}-${seq++}`, model: 'flaky-429', timeoutMs: 60000, maxRetries: 1, retryDelayMs }),
+            'openai-responses': (retryDelayMs) => dispatchApiOpenaiResponses('abc', { baseURL: svrApi.url, key: `sk-good-count-${process.pid}-${seq++}`, model: 'flaky-429', timeoutMs: 60000, maxRetries: 1, retryDelayMs }),
+            'typesafe-systemone': (retryDelayMs) => dispatchApiTypesafeSystemone('abc', { baseURL: svrApi.url, key: `sk-good-count-${process.pid}-${seq++}`, model: 'flaky-429', questions: Q, timeoutMs: 60000, maxRetries: 1, retryDelayMs }),
+        }
+
+        for (let [name, call] of Object.entries(callersDelay)) {
+
+            it(`${name}: retryDelayMs之下界與預設: 1採用(不退回5000), 0與未給取預設5000(重試仍進行)`, async function() {
+                let orig = globalThis.setTimeout
+                let waited5000 = false
+                globalThis.setTimeout = (fn, ms, ...args) => {
+                    if (ms === 5000) {
+                        waited5000 = true
+                        return orig(fn, 0, ...args) //預設間隔不實等
+                    }
+                    return orig(fn, ms, ...args)
+                }
+                let r = []
+                try {
+                    for (let v of [1, 0, undefined]) {
+                        waited5000 = false
+                        let t = await call(v)
+                        r.push([v, t.ok, t.attempts, waited5000])
+                    }
+                }
+                finally {
+                    globalThis.setTimeout = orig
+                }
+                assert.strict.deepEqual(r, [[1, true, 2, false], [0, true, 2, true], [undefined, true, 2, true]])
+            })
+
+        }
+
     })
 
     //---------- runExecCli與CLI四家 ----------
@@ -322,30 +358,29 @@ describe('次數類參數以iseint count判定(排程第446項)', function() {
             }
         })
 
-        it('createUsageCounter之keepDays: 無效(\'0x1\'、Infinity、4294967296)視為未給＝預設14天(3天全留); 合法之2只留2天(S4)', function() {
-            let r = []
-            let n = 0
-            for (let keepDays of ['0x1', Infinity, 4294967296, 2]) {
-                let day = '2026-08-01'
-                let usage = createUsageCounter({ dir: FD, name: `kd${n++}.json`, getDate: () => day, keepDays })
-                usage.bump('k')
-                day = '2026-08-02'
-                usage.bump('k')
-                day = '2026-08-03'
-                usage.bump('k')
-                r.push(Object.keys(JSON.parse(fs.readFileSync(usage.file, 'utf8'))).length)
+        //keepDays為K3之例外(決定刪除哪些舊日): 無效者不取預設而拋錯(2026-12-22 rd1458; 逐類之案見unit-createUsageCounter)
+        it('createUsageCounter之keepDays: \'0x1\'、Infinity、4294967296建立時即拋錯(不取預設); 合法之2只留2天(S4)', function() {
+            for (let keepDays of ['0x1', Infinity, 4294967296]) {
+                assert.throws(() => createUsageCounter({ dir: FD, name: 'kd-bad.json', keepDays }), { message: 'invalid opt.keepDays: must be an integer between 1 and 4294967295' })
             }
-            assert.strict.deepEqual(r, [3, 3, 3, 2])
+            let day = '2026-08-01'
+            let usage = createUsageCounter({ dir: FD, name: 'kd-ok.json', getDate: () => day, keepDays: 2 })
+            usage.bump('k')
+            day = '2026-08-02'
+            usage.bump('k')
+            day = '2026-08-03'
+            usage.bump('k')
+            assert.strict.deepEqual(Object.keys(JSON.parse(fs.readFileSync(usage.file, 'utf8'))).length, 2)
         })
 
         it('createUsageCounter之bump(key, n): n為count範圍之整數(含數字字串、0)照加; 無效(Infinity、NaN、小數、負數、\'0x2\'、null)視為未給用1(修前不判型: 數字字串串接成\'02\'、Infinity寫檔變null)', function() {
             let usage = createUsageCounter({ dir: FD, name: 'bump.json', getDate: () => '2026-08-18' })
             let seen = []
-            for (let n of ['2', Infinity, 1.5, -3, NaN, '0x2', null, 0, 3]) {
+            for (let n of ['2', Infinity, 1.5, -3, NaN, '0x2', null, 0, 3, 4294967296, -1]) {
                 usage.bump('k', n)
                 seen.push(usage.today().byKey.k)
             }
-            assert.strict.deepEqual(seen, [2, 3, 4, 5, 6, 7, 8, 8, 11])
+            assert.strict.deepEqual(seen, [2, 3, 4, 5, 6, 7, 8, 8, 11, 12, 13])
             assert.strict.deepEqual(typeof JSON.parse(fs.readFileSync(usage.file, 'utf8'))['2026-08-18'].k, 'number')
         })
 

@@ -5,6 +5,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import getEnvValue from 'wsemi/src/getEnvValue.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
+import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli from './runExecCli.mjs'
@@ -16,6 +17,8 @@ import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { redactApiKeyText, redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 import { classifyCliFailure } from './failureKind.mjs'
+import { maskDiag } from './failureDiag.mjs'
+import claudeLimitHitOf from './claudeLimitHit.mjs'
 import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 
 
@@ -103,7 +106,7 @@ import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 //   CLI回「沒額度」字樣時以REST極小請求交叉確認同一把金鑰(見下節)——REST成功則判為'env-error'(呼叫方式或環境錯誤)而非'no-credit'。
 //
 // 【失敗細分類failureKind與「沒額度」交叉確認(2026-10-25 dispatch-run01)】
-//   範圍: 只在API金鑰在場(opt.key有效，或opt.env.ANTHROPIC_API_KEY有效字串)且已進入執行階段之失敗結果; 訂閱路徑(未給金鑰)與成功結果完全不經此路徑(行為與結果物件皆不變)。
+//   範圍: 只在API金鑰在場(opt.key有效，或opt.env.ANTHROPIC_API_KEY有效字串)且已進入執行階段之失敗結果; 訂閱路徑(未給金鑰)與成功結果完全不經此路徑(訂閱路徑之額度用盡改標見下節)。
 //   分類: 依stream-json之result.api_error_status／assistant.error(官方列舉)與失敗文字(stdout夠短之純文字、stderr)分類, 規則、字樣來源與未實測者見failureKind.mjs檔頭。
 //     execCli失敗時stdout只留前500字元(stream-json之result事件在尾端會被截掉), 故本函數以onStdout／onStderr另錄尾段(僅供分類, 不外送, 不改變呼叫端回調所見)。
 //   交叉確認: 分類為'no-credit'時, 以同一把金鑰對REST送極小請求(POST /v1/messages, max_tokens: 1, 模型預設claude-haiku-5-5, 費用極小)——
@@ -113,8 +116,15 @@ import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 //     交叉確認之耗時併入durationMs(同validate耗時之算法)。
 //   已知限制: CLI之maxRetries重試由execCli在分類「之前」進行(分類只看最後一次嘗試之輸出，見failureKind.mjs)，故脈絡過長、沒額度等決定性失敗在maxRetries>0時仍會重送CLI(預設maxRetries為0，建議維持);
 //     REST轉接器則已把沒額度與脈絡過長排除於重試之外。
-//   已知限制: claude在額度不足時之離開碼未實測(假設非零；若為0則execCli回ok: true，本函數不分類——屬既有行為)。
+//   已知限制: claude在API金鑰額度不足時之離開碼未實測(假設非零；若為0則execCli回ok: true，本函數不分類——屬既有行為)。
 //   已知限制: 「官方端點」判定(遞補層跨條目略過沒額度之金鑰)看不到settings.json之env區塊所設的ANTHROPIC_BASE_URL。
+//
+// 【訂閱額度用盡改標errorType 'quota'(2026-12-22 排程第1467項, Gitea #390)】
+//   範圍: 只在訂閱路徑(未給key, 子進程亦收不到ANTHROPIC_API_KEY: opt.env含該名稱者以其值為準, 否則看本行程環境)且errorType為'exec'之失敗;
+//     金鑰計費、成功、'validation'、逾時、'spawn'皆照舊。判定與重置時刻之推定見claudeLimitHit.mjs檔頭(判得用盡而時刻解析不到者仍改標, 不帶limitUntil)。
+//   結果: errorType 'quota'、failureDetail、可得時之limitUntil; 不帶failureKind(遞補層對claude訂閱條目以額度帳依帳號略過, 帶'no-credit'會另寫不分帳號之冷卻,
+//     與帳號改變即作廢牴觸, 帳本R-SPAWNGATE-7); ok、code、error、stdout、stderr不變。
+//   證據: 以onStdout／onStderr另錄尾段(同上節; stream-json／json輸出之result事件在尾端, execCli失敗結果之stdout只留前500字元)。
 
 
 //預設值
@@ -188,6 +198,21 @@ function inheritedKeyOf(envObj) {
     }
     let v = process.env.ANTHROPIC_API_KEY
     return (isestr(v) && v.length >= SECRET_MIN_LEN && !v.includes('\u0000')) ? [v] : []
+}
+
+
+/**
+ * 判斷子進程是否會收到ANTHROPIC_API_KEY(有值即以API金鑰計費；不分長度，與遮蔽對象之下限無關)
+ *
+ * opt.env含該名稱者(大小寫規則依平台)以其值為準(undefined、null、''視為沒有)，否則取本行程環境之值
+ *
+ * @param {Object|null} envObj 輸入已物化之呼叫端env物件(未給為null)
+ * @returns {Boolean} 回傳是否有金鑰布林值
+ */
+function hasApiKeyInChild(envObj) {
+    let hit = envObj === null ? null : getEnvValue(envObj, 'ANTHROPIC_API_KEY', { keepUndefined: true })
+    let v = hit !== null ? hit.value : process.env.ANTHROPIC_API_KEY
+    return v !== undefined && v !== null && v !== ''
 }
 
 
@@ -335,7 +360,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
  * @param {String|Function} [opt.validate=undefined] 輸入stdout驗證規則字串或自訂驗證函數，規則字串支援'nonempty'、'json'、'min:100'，多規則可用逗號串接，自訂函數可回傳Promise(以resolve值判定，與子進程共用該次嘗試之timeoutMs)，拋錯或reject視同驗證失敗(OUTPUT_VALIDATION_FAILED，stderr前綴'validate threw: 訊息')，逾時亦同(前綴'validate timed out: did not settle within Ns')，durationMs含驗證時間，預設undefined代表不驗證
  * @param {Number} [opt.maxRetries=0] 輸入失敗後最大重試次數非負整數(0至4294967295之整數或其十進位數字字串，Infinity、小數、負數、'0x10'與超過上限者視為未給)，預設0
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入spawn前之機器級守門設定：未給為預設(claude預設不限，守門為no-op、零成本，因等候模型回應時claude.exe幾乎不占CPU)，false關閉，物件可明給maxCli(數claude.exe)、ramUsedMax、cpuMax等逐次開啟，等待不計入timeoutMs，見cliSpawnGate.mjs檔頭，預設undefined
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；API金鑰在場(opt.key，或opt.env.ANTHROPIC_API_KEY)且已進入執行階段之失敗結果另帶failureKind(細分類：'no-credit'沒額度｜'context-too-long'脈絡過長｜'rate-limit'限流｜'overloaded'過載｜'key-invalid'金鑰無效｜'no-permission'無權限｜'network'網路(逾時、連不上)｜'env-error'呼叫方式或環境錯誤(CLI稱沒額度但REST同一把金鑰成功)｜'other'其他，判準、字樣來源與未實測者見failureKind.mjs檔頭)、failureDetail(命中之失敗文字或判定說明，已遮蔽金鑰，≤約400字元)與crossCheck(僅CLI字樣判為沒額度時：{ done, restKind, restStatus }，done為是否已做REST交叉確認)；成功結果與訂閱路徑(未給金鑰)之結果不帶這些欄位；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N: <尾段>`(尾段至多300字元，已遮蔽金鑰權杖；claude把失敗訊息印在stdout而stderr空，故stderr空時Exit code之尾段取自stdout)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(claude輸出不揭露終止原因故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；API金鑰在場(opt.key，或opt.env.ANTHROPIC_API_KEY)且已進入執行階段之失敗結果另帶failureKind(細分類：'no-credit'沒額度｜'context-too-long'脈絡過長｜'rate-limit'限流｜'overloaded'過載｜'key-invalid'金鑰無效｜'no-permission'無權限｜'network'網路(逾時、連不上)｜'env-error'呼叫方式或環境錯誤(CLI稱沒額度但REST同一把金鑰成功)｜'other'其他，判準、字樣來源與未實測者見failureKind.mjs檔頭)、failureDetail(命中之失敗文字或判定說明，已遮蔽金鑰，≤約400字元)與crossCheck(僅CLI字樣判為沒額度時：{ done, restKind, restStatus }，done為是否已做REST交叉確認)；成功結果與訂閱路徑(未給金鑰)之結果不帶failureKind與crossCheck；訂閱路徑(未給key，子進程亦收不到ANTHROPIC_API_KEY)之執行失敗判為訂閱額度用盡者errorType為'quota'(其餘失敗之errorType照舊)，另帶failureDetail(判定依據，已遮蔽，≤400字元)與可得時之limitUntil(重置時刻ISO字串，判定與時刻之推定見claudeLimitHit.mjs檔頭)；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N: <尾段>`(尾段至多300字元，已遮蔽金鑰權杖；claude把失敗訊息印在stdout而stderr空，故stderr空時Exit code之尾段取自stdout)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(claude輸出不揭露終止原因故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
  * @example
  * //need claude cli in system PATH
  *
@@ -446,6 +471,7 @@ async function dispatchClaude(prompt, opt = {}) {
     let hasKey = isestr(key)
     let maskKeys = [] //結果與回調須遮蔽之金鑰: opt.key, 或opt.env.ANTHROPIC_API_KEY全部大小寫變體之值, 或(opt.key與opt.env皆未給該變數時)子進程自本行程環境繼承之值(inheritedKeyOf)
     let ckKey = null //API金鑰在場(key，或opt.env.ANTHROPIC_API_KEY)時為該金鑰字串: 失敗結果加failureKind細分類與「沒額度」交叉確認(見檔頭)
+    let isSub = false //訂閱路徑(未給key, 子進程亦收不到ANTHROPIC_API_KEY): 失敗時判定是否為訂閱額度用盡(見claudeLimitHit.mjs)
     if (hasKey) {
 
         //key含NUL字元無法放進環境變數: 回與金鑰相依之失敗(errorType 'exec'), 令遞補層換下一把; 不可放行至spawn(其失敗會被歸為與金鑰無關之spawn而整組跳過)
@@ -490,6 +516,7 @@ async function dispatchClaude(prompt, opt = {}) {
         //繼承: opt.env未給或未含該名稱時, 子進程自本行程環境繼承ANTHROPIC_API_KEY(claude CLI即以之計費), 其值亦遮蔽(2026-11-25 t628; 帳本R-REDACT-3);
         //呼叫當下該變數不存在(或過短)時maskKeys維持空陣列, 回調與結果原樣(行為與修前相同); 僅供遮蔽, 不改變失敗分類(ckKey)
         maskKeys = [...maskKeys, ...inheritedKeyOf(er.env)]
+        isSub = !hasApiKeyInChild(er.env)
     }
 
     //onStdout／onStderr(如把串流寫入stdout.log): API金鑰在場(opt.key, 或只給opt.env.ANTHROPIC_API_KEY; 2026-11-24 tdai4b起兩者同一路徑)時包串流遮蔽器,
@@ -497,9 +524,9 @@ async function dispatchClaude(prompt, opt = {}) {
     //須先於下方之尾段記錄包裝(其收原文、只供分類, 不外送)
     let flushStreams = maskKeys.length > 0 ? maskStreamCallbacks(optCli, maskKeys) : null
 
-    //輸出尾段記錄(僅API金鑰在場時): execCli失敗結果之stdout只留前500字元, stream-json之result事件在尾端會被截掉, 故另錄尾段供分類(不外送、不改變呼叫端回調所見)
+    //輸出尾段記錄(API金鑰在場或訂閱路徑): execCli失敗結果之stdout只留前500字元, stream-json之result事件在尾端會被截掉, 故另錄尾段供分類(不外送、不改變呼叫端回調所見)
     let tap = { stdout: createTail(TAP_STDOUT_CHARS), stderr: createTail(TAP_STDERR_CHARS) }
-    if (ckKey !== null) {
+    if (ckKey !== null || isSub) {
         for (let [name, t] of [['onStdout', tap.stdout], ['onStderr', tap.stderr]]) {
             let fn = get(optCli, name, null)
             optCli[name] = (chunk) => {
@@ -529,6 +556,16 @@ async function dispatchClaude(prompt, opt = {}) {
 
     //API金鑰在場(opt.key, 或只給opt.env.ANTHROPIC_API_KEY)時遮蔽結果中的金鑰(皆未給時結果原樣, 見檔頭【key之不外洩】)
     let out = maskKeys.length > 0 ? redactResult(r, maskKeys) : r
+
+    //訂閱路徑之一般執行失敗: 額度用盡者改標errorType 'quota', 帶failureDetail與可得之limitUntil(與dispatchOpencode之同名欄位同義);
+    //不帶failureKind: 遞補層對claude訂閱條目以額度帳(依帳號)略過, 帶'no-credit'會另加不分帳號之冷卻
+    if (isSub && out.ok !== true && out.errorType === 'exec') {
+        let hit = claudeLimitHitOf(tap.stdout.text(), tap.stderr.text())
+        if (hit !== null) {
+            let failureDetail = strTruncate(maskDiag(hit.detail, []).replace(/\s+/g, ' ').trim(), 400, { ellipsis: '…', inclusive: true })
+            out = { ...out, errorType: 'quota', failureDetail, ...(hit.until !== null ? { limitUntil: hit.until } : {}) }
+        }
+    }
 
     //API金鑰在場之失敗: 加failureKind細分類, 「沒額度」以REST交叉確認(成功結果與訂閱路徑不經此處)
     if (ckKey !== null && out.ok !== true) {

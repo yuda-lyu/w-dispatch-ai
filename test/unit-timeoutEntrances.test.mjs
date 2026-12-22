@@ -24,7 +24,7 @@ netGuard()
 // unit-timeoutEntrances.test.mjs — timeoutMs各入口之判定一致(2026-11-13 da-hy, 排程第438項; 帳本R-TIMEOUT-1、G17)
 //
 // 規格: timeoutMs為「可計算之正整數且不超過計時器上限2147483647」才採用, 其餘一律視為未給而用各入口自己之預設(轉接器與遞補層為全套件統一之300000), 不夾上限;
-// wsemi 1.9.59起execCli之timeoutMs亦以iseint之timer判定、超上限者改用它自己之預設120000, 本套件若原樣轉交(舊以castPintOr通過再轉交)則外層實際為120秒而非300秒,
+// wsemi 1.9.59起execCli之timeoutMs亦以iseint之timer判定、超上限者改用它自己之預設120000, 本套件若原樣轉交(舊以正整數判定通過再轉交)則外層實際為120秒而非300秒,
 // 且REST類入口之setTimeout(timeoutMs)遇超過上限之值會溢位為1毫秒(立即逾時)——入口須先判定。
 //
 // 四組觀察:

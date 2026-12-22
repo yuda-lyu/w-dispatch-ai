@@ -6,7 +6,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 // 【兩類宣告(輸入參數之檢測機制K1: 種類由程式碼宣告)】
 //   ①執行期之剩餘時間: dispatchAiFallback之budgetMs、createAiCaller之callAI逐次budgetMs、工作流(runFanout之整合段、runRolePipeline之各階段)
 //     扣除prompt等待後之預算——本函數之對象。值是「呼叫端此刻還剩多少時間」, 0或負代表已無時間, 不得當成不限;
-//   ②設定值: createAiCaller之建構budgetMs、呼叫端設定檔之席位budgetMs——非正整數依K3視為未給(不限), 不經本函數(沿用castPintOr)。
+//   ②設定值: createAiCaller之建構budgetMs、呼叫端設定檔之席位budgetMs——非正整數依K3視為未給(不限), 不經本函數(以getOptReader之rd.int讀, { min: 1 })。
 //
 // 【規則】有限數或數字字串(K7, 格式同dspec〈輸入參數之檢測機制〉§3.1, 由wsemi isenum判定)為有效:
 //   ≤0 → 0(已無時間: 遞補層不送出、回budget exhausted);
@@ -14,7 +14,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 //   超出安全整數(K6) → 不限(null);
 //   -Infinity → 0(負無限即已無時間; 原則1預設拒絕、原則3衝突收嚴);
 //   +Infinity、未給(undefined／null)、非數值(含NaN、'Infinity'、'0x10'等非十進位字串、物件) → 不限(null)。
-//   修前(castPintOr)之差異: 0、負、小數皆被當不限(探測P3～P5), +Infinity得1.797e308之有限數。
+//   修前(舊版以正整數判定, 原castPintOr)之差異: 0、負、小數皆被當不限(探測P3～P5), +Infinity得1.797e308之有限數。
 
 
 /**

@@ -4,7 +4,7 @@ import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
-import castPintOr from '../castPintOr.mjs'
+import { quietReader } from '../readOwnOpt.mjs'
 import castTimerMs from '../castTimerMs.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
 import redactText from '../redactText.mjs'
@@ -197,7 +197,7 @@ async function fetchQuotaJson(url, opt = {}) {
     let timeoutMs = castTimerMs(get(o, 'timeoutMs', null), dfQuotaTimeoutMs)
 
     //maxBodyBytes
-    let maxBodyBytes = castPintOr(get(o, 'maxBodyBytes', null), DEFAULT_MAX_BODY_BYTES)
+    let maxBodyBytes = quietReader(o).int('maxBodyBytes', DEFAULT_MAX_BODY_BYTES, { min: 1 })
 
     //redact
     let redact = get(o, 'redact', null)

@@ -34,7 +34,7 @@ README 行為變更新增第 79～84 條(標題「未發布（預計 1.0.109）�
 
 | 功能 | 帳本 | 測試 | 狀態 |
 |---|---|---|---|
-| 次數類 `castCountOr` | R-COUNT-1 | `test/unit-castCountOr.test.mjs`、`test/unit-countParams.test.mjs` | 完成 |
+| 次數類(`iseint` `count`;讀設定鍵走 `rd.int`,非設定鍵走 `castIntOr`;`keepDays` 無效即拒) | R-COUNT-1 | `test/unit-castCountOr.test.mjs`、`test/unit-castIntOr.test.mjs`、`test/unit-countParams.test.mjs`、`test/unit-createUsageCounter.test.mjs` | 完成 |
 | 安全相關純量 opt 給了無效即拒絕 | R-SAFEOPT-1 | `test/unit-safeOpts.test.mjs` | 完成 |
 | 守門兩來源取嚴、探針與排鎖受期限約束 | R-COOL-5 追加 | `test/unit-gateHintsMerge.test.mjs` | 完成 |
 | opencode `denied` 與 `continueLoopOnDeny` | R-OCDENY-1 | `test/unit-opencodeDeny.test.mjs` | 完成 |

@@ -1,6 +1,6 @@
 import isobj from 'wsemi/src/isobj.mjs'
 import getEnvValue from 'wsemi/src/getEnvValue.mjs'
-import castPintOr from './castPintOr.mjs'
+import castIntOr from './castIntOr.mjs'
 
 
 // outputTokenMax.mjs — opencode單次回應輸出上限(OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX)之決定與注入(2026-11-04 da78, Gitea #78; 帳本R-OCGO-4)
@@ -62,8 +62,8 @@ let DEFAULT_OUTPUT_TOKEN_MAX = 128000
  */
 function castOutputTokenMax(v) {
 
-    //判定即本套件之正整數正規化(castPintOr; iseint以安全整數判定且字串須無精度遺失, 故回傳值必為正之安全整數; 2026-12-15 da1221 DA5, 與舊自寫版對拍無差異)
-    return castPintOr(v, null)
+    //判定即本套件之正整數正規化(castIntOr; iseint以安全整數判定且字串須無精度遺失, 故回傳值必為正之安全整數; 2026-12-15 da1221 DA5, 與舊自寫版對拍無差異)
+    return castIntOr(v, null, { min: 1 })
 }
 
 

@@ -4,6 +4,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { errMsg } from './callUserFn.mjs'
+import { omitOwn } from './ownObj.mjs'
 
 
 // readOwnOpt.mjs — 對外入口之opt快照: 只讀一般物件之自有屬性、每鍵一次(內部模組; 2026-12-04排程第896項D23; 帳本R-OWNOPT-1; 2026-12-13排程第911項擴及全部派工入口與原始值、陣列)
@@ -47,6 +48,27 @@ let isRealArray = (v) => {
 
 
 /**
+ * 取設定鍵之靜默讀取器：對已取得之自有屬性快照(或以其值組成之物件)取wsemi getOptReader，供rd.int讀次數與毫秒類之鍵
+ *
+ * 讀取器不帶debug，故不提示：本套件之除錯提示只由readOwnOpt依GENERAL_FORMATS發出，整數類之鍵維持原本不提示之行為；
+ * 只讀快照，不重讀使用端之物件
+ *
+ * @param {Object} values 輸入自有屬性快照(readOwnOpt之o、snapOwn之結果或物件字面值)
+ * @returns {Function} 回傳wsemi getOptReader之讀取函數rd
+ * @example
+ *
+ * import { quietReader } from './src/readOwnOpt.mjs'
+ *
+ * console.log(quietReader({ a: ' 3 ', debug: true }).int('a', 0, { min: 1 }), quietReader({ a: 'x' }).int('a', 7, { min: 1 }))
+ * // => 3 7
+ *
+ */
+function quietReader(values) {
+    return getOptReader('w-dispatch-ai', omitOwn(values, ['debug']))
+}
+
+
+/**
  * 取opt之自有屬性快照
  *
  * @param {String} tag 輸入來源標籤字串
@@ -54,7 +76,8 @@ let isRealArray = (v) => {
  * @param {Array} keys 輸入本函數會讀取之鍵名字串陣列；只列於keys者為嚴格鍵(讀取拋錯即回錯誤，且不走opt.debug之除錯提示)
  * @param {Array} [general=[]] 輸入keys之中屬一般鍵者之字串陣列(讀取拋錯時視為未給；opt.debug為true且該鍵列於GENERAL_FORMATS者，給了而無效時另提示一則)，其餘為嚴格鍵，預設[]；只列於general而不在keys者，非all模式不讀取、all模式下若為opt之自有鍵則照一般鍵讀取
  * @param {Object} [options={}] 輸入選項物件，預設{}。options.all為true時另取opt之全部自有可列舉字串鍵(皆為嚴格鍵，general列名者除外)，且opt非一般物件即回錯誤(不論keys);options.lenient為true時原始值與陣列視為未給(舊行為，只給鍵不涉安全之入口)
- * @returns {Object} 回傳物件，內含o(無原型物件，只含有值(非undefined)之自有鍵)、err(opt給了而非一般物件、opt讀取拋錯、或任一嚴格鍵讀取拋錯時之訊息；否則空字串)與bad(''、'invalid'為opt非一般物件、'unreadable'為opt或嚴格鍵讀取拋錯)
+ * @returns {Object} 回傳物件，內含o(無原型物件，只含有值(非undefined)之自有鍵)、err(opt給了而非一般物件、opt讀取拋錯、或任一嚴格鍵讀取拋錯時之訊息；否則空字串)與bad(''、'invalid'為opt非一般物件、'unreadable'為opt或嚴格鍵讀取拋錯)；
+ *   另帶不可列舉之src(本次讀取所用之wsemi getOptReader讀取器，與本函數之讀取共用同一份快取、不重讀opt)，供須以嚴格讀取判定之鍵(如createUsageCounter之keepDays)使用
  * @example
  *
  * import readOwnOpt from './src/readOwnOpt.mjs'
@@ -76,12 +99,15 @@ function readOwnOpt(tag, opt, keys, general = [], options = {}) {
     let all = options.all === true
     let lenient = options.lenient === true
 
+    //done, 組回傳物件: src(原讀取器)設為不可列舉, 不改回傳物件之列舉形狀(o、err、bad)
+    let done = (r, src) => Object.defineProperty(r, 'src', { value: src })
+
     //undefined、null為未給(V4); lenient時原始值與陣列亦視為未給(只留給不涉安全之入口)
     if (opt === undefined || opt === null) {
-        return { o: Object.create(null), err: '', bad: '' }
+        return done({ o: Object.create(null), err: '', bad: '' }, getOptReader(tag))
     }
     if (lenient && ((!isfun(opt) && typeof opt !== 'object') || isRealArray(opt))) {
-        return { o: Object.create(null), err: '', bad: '' }
+        return done({ o: Object.create(null), err: '', bad: '' }, getOptReader(tag))
     }
 
     let rd = getOptReader(tag, opt)
@@ -126,10 +152,11 @@ function readOwnOpt(tag, opt, keys, general = [], options = {}) {
         }
     }
     catch (err) {
-        return { o: Object.create(null), err: errMsg(err), bad: rd.opt === 'invalid' ? 'invalid' : 'unreadable' }
+        return done({ o: Object.create(null), err: errMsg(err), bad: rd.opt === 'invalid' ? 'invalid' : 'unreadable' }, rd)
     }
-    return { o, err: '', bad: '' }
+    return done({ o, err: '', bad: '' }, rd)
 }
 
 
 export default readOwnOpt
+export { quietReader }

@@ -114,7 +114,7 @@ describe('budgetMs之兩類宣告(D11甲, da402 DA-7)', function() {
         })
 
         //prompt之等待上限＝min(timeoutMs, budgetMs)(帳本R-USERFN-1); 預算已為0(或取整為0)者不等待async之prompt(上限0, 以prompt逾時失敗)、不送出——
-        //修前0／小數為不限而照等照送; 本案亦令「工作流層改回castPintOr、只靠遞補層兜底」之寫法可被分辨(變異M20／M21)
+        //修前0／小數為不限而照等照送; 本案亦令「工作流層改回正整數判定、只靠遞補層兜底」之寫法可被分辨(變異M20／M21)
         it('runRolePipeline: 階段budgetMs為0.4且prompt為async → 不等待prompt(以prompt逾時失敗)、不送出', async function() {
             let model = 'ok:wf-rp3'
             let w = dispatchAiWkf({ providers: { m: rest('wf-rp3', model) } })

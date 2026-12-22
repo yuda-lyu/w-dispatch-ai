@@ -13,19 +13,17 @@ import { KIND_CLI } from './cliSpawnGate.mjs'
 import { resolveQuotaGate, isGoEntry, checkGoQuota, resolveGoKeyOrder, monthlyResetMsOf, orderGoKeys, orderWaitMsOf } from './goQuotaGate.mjs'
 import { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure } from './subQuotaGate.mjs'
 import getErrorResult from './getErrorResult.mjs'
-import castCountOr from './castCountOr.mjs'
-import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { BODY_NOT_JSON } from './describeNonJsonBody.mjs'
 import { callHookSync, awaitUserFn, readCallerObj, probeReadable, asText, REASON_UNREADABLE } from './callUserFn.mjs'
 import { readKey, readKeys, KEY_KINDS } from './readKeyOpt.mjs'
-import readOwnOpt from './readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { checkSafeOpts } from './readSafeOpt.mjs'
 import { baseErrorOf } from './failureDiag.mjs'
 import { failReasonOf, isTimeoutFail } from './failReason.mjs'
-import { coolCfgOf, normRec, isCoolingRec, sweepCooling, applyCool, incStreak, resetStreak } from './cooling.mjs'
+import { coolCfgOf, readCoolMaxMs, normRec, isCoolingRec, sweepCooling, applyCool, incStreak, resetStreak } from './cooling.mjs'
 import { isTimeoutLike } from './attemptDeadline.mjs'
 
 
@@ -111,12 +109,12 @@ import { isTimeoutLike } from './attemptDeadline.mjs'
 //   (2026-11-11 da402／di402, Gitea #130; 帳本R-COOL-2)紀錄改為{ at, n, reason }且加長: 有效視窗＝min(cooldownMs × cooldownGrowth^(n−1), cooldownMaxMs)
 //   (reason為'quota'〔整組沒額度〕或'budget'〔鏈首被封頂〕者恆為cooldownMs、不動n); n只在視窗外之觸發+1、每次呼叫每條目至多+1, 視窗內只更新at;
 //   讀到過期不刪(保留n), 久未觸發者(現在−at ≥ 有效視窗＋cooldownMaxMs)與畸形紀錄於重排前掃整表清除; 成交刪紀錄。cooldownGrowth預設1(視窗恆為cooldownMs, 排序同修前)、
-//   cooldownMaxMs預設24小時。cooled事件每次呼叫每條目至多一則, 帶本次有效視窗cooldownMs、n與reason('timeout'／'rate-limit'／'detect'／'quota'／'budget'／'streak'),
+//   cooldownMaxMs預設24小時, 給了而無效即回params(2026-12-22排程第1467項; 它決定紀錄之清除時機, 見cooling.mjs檔頭)。cooled事件每次呼叫每條目至多一則, 帶本次有效視窗cooldownMs、n與reason('timeout'／'rate-limit'／'detect'／'quota'／'budget'／'streak'),
 //   另帶布林renewed(2026-11-11 排程第421項): 寫入前該條目已在有效視窗內＝視窗內之重申(只更新at, n與reason不變)為true, 新建或視窗外之新觸發為false, 令只觀察之呼叫端不必自記事件即可分辨(條目層事件; scope 'key'之金鑰冷卻無此欄; 整組沒額度之事件於冷卻紀錄寫不進時同n不帶此欄)。
 //   寫法之單一來源為cooling.mjs(另匯出coolEntry／coolingOf／streakOf供呼叫端以同一規則寫讀); 金鑰層冷卻keyCooling不在此列, 維持固定視窗。
 //
 // 【持久連敗與環境歸因(2026-11-11 da402／di402; 帳本R-COOL-3)】coolAfterFails(正整數, 僅cooldownMs>0時有效)啟用時, 組盡(本組未成交而試完)且實際送出之嘗試數>0、
-//   各次errorType不全為'params'、非整組沒額度者, 該條目之持久連敗(store之failStreak[id] = { k, at })+1, 成交刪除; 達門檻即以reason 'streak'觸發冷卻
+//   各次errorType不全為'params'、非整組沒額度(含訂閱額度用盡且已記入額度帳者, 2026-12-22排程第1467項)者, 該條目之持久連敗(store之failStreak[id] = { k, at })+1, 成交刪除; 達門檻即以reason 'streak'觸發冷卻
 //   (cooled事件另帶streak、errorType〔本組最後一個計入之型別〕、keys、attempted), 觸發後不歸零(其後每次再敗皆重申); 同一次呼叫已有內建觸發之cooled者只累計不再發。
 //   連敗存於store, 每輪一個新行程之呼叫端亦能累計(修前之連敗計數在呼叫端行程記憶體, 每輪歸零)。
 //   envDown(呼叫端提供之async () => Boolean, 如本機斷網): 整鏈皆敗且有實際嘗試時於回傳前詢問一次(等待上限5秒, 不以剩餘預算封頂——整鏈結束時剩餘預算常 ≈ 0, 封頂則呼叫端之真實探測來不及回覆; 拋錯、reject、逾時、非true皆視為否),
@@ -684,8 +682,8 @@ function judgeBudgetCut(o) {
  * @param {Object} [opt.store=null] 輸入狀態持久化物件{get:()=>state,set:(state)=>{}}，state內含cursors(逐群組游標)與cooling(供應商冷卻紀錄{ at, n, reason }，僅cooldownMs>0時使用；舊格式之時間戳數字讀入視為n為1；修前版本讀到新格式會當過期而刪除，共用同一份store者須同一次升版)與failStreak(持久連敗{ k, at }，僅coolAfterFails>0時使用)與quota(額度帳，訂閱類條目額度用盡至某時刻之紀錄，見quotaGate；僅有紀錄時才出現)，省略代表用行程內記憶體(跨呼叫有效，重啟歸零)。get/set須為同步函數：get拋錯、回傳Promise或回傳不可讀之物件時本次以全新狀態執行且不回寫(不覆寫既有游標與冷卻)，set拋錯或回傳Promise皆靜默。假定單行程序列調用，並行請自行加鎖
  * @param {Number} [opt.cooldownMs=0] 輸入供應商冷卻視窗毫秒非負整數，>0啟用：條目(限有明給id者)遭遇限流(HTTP 429，僅api類可偵測；CLI類可經coolDetect注入判定)或逾時(TIMEOUT開頭)後，於冷卻視窗內之後續呼叫中被移至鏈尾——只降序不移除，前面全敗時仍會被嘗試，任一次成功立即解除；注意啟用時「providers順序即優先序」會被暫時重排，此即本機制之目的；預設0代表不啟用
  * @param {Number} [opt.cooldownGrowth=1] 輸入冷卻加長倍率(≥1之數字或數字字串)，條目於冷卻視窗外再觸發時n+1，有效視窗＝min(cooldownMs×cooldownGrowth^(n−1)，cooldownMaxMs)(整組沒額度與鏈首被封頂之冷卻為固定視窗cooldownMs、不動n)，非預期之值用1，預設1代表視窗恆為cooldownMs(同修前)
- * @param {Number} [opt.cooldownMaxMs=86400000] 輸入冷卻加長之上限毫秒正整數(小於cooldownMs取cooldownMs；久未觸發之紀錄於「有效視窗＋本值」後清除)，非預期之值用24小時，預設86400000
- * @param {Number} [opt.coolAfterFails=0] 輸入持久連敗門檻正整數(1至4294967295之整數或其十進位數字字串)，>0且cooldownMs>0時，條目組盡(實際送出之嘗試數>0、型別不全為params、非整組沒額度)即於store之failStreak累計，達門檻以reason 'streak'冷卻(觸發後不歸零，成交歸零)，非預期之值為0，預設0代表不計數
+ * @param {Number} [opt.cooldownMaxMs=86400000] 輸入冷卻加長之上限毫秒正整數(小於cooldownMs取cooldownMs；久未觸發之紀錄於「有效視窗＋本值」後清除)，給了而非正整數(數字或數字字串)或讀取拋錯即回errorType 'params'(不論cooldownMs有無給；不起任何條目、不讀寫store)，未給(undefined、null)用24小時，預設86400000
+ * @param {Number} [opt.coolAfterFails=0] 輸入持久連敗門檻正整數(1至4294967295之整數或其十進位數字字串)，>0且cooldownMs>0時，條目組盡(實際送出之嘗試數>0、型別不全為params、非整組沒額度、非已記入額度帳之訂閱額度用盡)即於store之failStreak累計，達門檻以reason 'streak'冷卻(觸發後不歸零，成交歸零)，非預期之值為0，預設0代表不計數
  * @param {Function} [opt.envDown=null] 輸入環境歸因函數async()=>Boolean(如本機斷網)，整鏈皆敗且有實際嘗試(不含未送出之參數失敗)時於回傳前詢問一次(上限5秒，不以剩餘預算封頂——環境歸因屬整鏈結束後之記帳，而有budgetMs時整鏈結束剩餘常≈0；拋錯、reject、逾時、非true皆視為否)，為true即本次之n遞增與連敗遞增不落定(以減去本次增量還原、冷卻時間戳保留、已被刪除之紀錄不復活)且結果帶envDown: true，預設null
  * @param {Function} [opt.coolDetect=null] 輸入冷卻觸發判定函數(r)=>Boolean，收完整失敗結果物件(含stdout、stderr、code、error)，回傳true即視同冷卻觸發(內建429／TIMEOUT／failureKind為rate-limit之觸發不受影響；優先序：內建先判、未命中才呼叫coolDetect，兩者為「或」疊加，coolDetect只能增加觸發、不能否決內建觸發；沒額度之金鑰冷卻不經coolDetect)——CLI類限流埋在stderr且各家字樣不同，簽章表由觀察到字樣的呼叫端維護，如(r)=>/FreeUsageLimitError/i.test(r.stderr||'')；僅cooldownMs>0時有效，回調須為同步函數，拋出例外或回傳Promise(承接其rejection)皆視同false；以字樣判定者宜先排除errorType為'validation'者(其stderr含驗證函數自身之訊息)，預設null
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入CLI類條目spawn前之機器級守門設定(false關閉；未給為預設：只對opencode啟用，claude、codex、antigravity預設不限；物件可覆寫maxCli、ramUsedMax、cpuMax、pollMs、gateWaitMaxMs等)，放頂層為各條目之共用預設、條目自帶者整個取代；守門等待計入budgetMs、可被shouldStop中止，見cliSpawnGate.mjs檔頭，預設undefined
@@ -750,11 +748,18 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
     //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者以params回報、不起任何嘗試(訊息不回顯其值);
     //其後之get與omit只見此自有鍵之快照(原型鏈上之providers、store、quotaGate、key等不再被讀到; 未列名而轉傳各條目之共用鍵亦取自有鍵, getter拋錯者同以params回報)
-    let ro = readOwnOpt('w-dispatch-ai dispatchAiFallback', opt, FALLBACK_KEYS, [], { all: true })
+    let ro = readOwnOpt('w-dispatch-ai dispatchAiFallback', opt, FALLBACK_KEYS, ['cooldownMaxMs'], { all: true })
     if (ro.err !== '') {
         return { ...getErrorResult(ro.err), tried: [] }
     }
     opt = ro.o
+
+    //cooldownMaxMs, 給了而無效(含讀取拋錯)即拒: 它決定冷卻紀錄何時被清掉(2026-12-22排程第1467項, 見cooling.mjs檔頭); 不論cooldownMs有無給皆檢,
+    //不起任何條目、不讀寫store。cooldownMaxMs列為readOwnOpt之一般鍵, 只為讓讀取拋錯者在此回同一固定訊息(而非'must be readable')
+    let maxMs = readCoolMaxMs(ro.src)
+    if (maxMs.err !== '') {
+        return { ...getErrorResult(maxMs.err), tried: [] }
+    }
 
     //providers, 濾除非物件條目; 可讀性先經probeReadable(帳本R-USERFN-4; wsemi 1.9.69起isarr/isobj對已撤銷之Proxy等不再拋錯而回false, 不可借其拋錯判不可讀):
     //陣列本身不可讀以params回報; 不可讀之條目不濾除(交readCallerObj判為不可讀, 於迴圈中以params失敗並留下歷程, 不悄悄消失), 可讀而非物件者才濾除
@@ -789,20 +794,23 @@ async function dispatchAiFallback(prompt, opt = {}) {
     let budgetMs = castBudgetMs(get(opt, 'budgetMs', null))
     let deadline = (budgetMs === null) ? null : Date.now() + budgetMs
 
+    //rd, 次數與毫秒類鍵之讀取器(快照上、不提示)
+    let rd = quietReader(opt)
+
     //minAttemptMs, 無效回退預設20000
-    let minAttemptMs = castPintOr(get(opt, 'minAttemptMs', null), DEFAULT_MIN_ATTEMPT_MS)
+    let minAttemptMs = rd.int('minAttemptMs', DEFAULT_MIN_ATTEMPT_MS, { min: 1 })
 
     //state與saveState, store須同時具get與set函數才視為有效, 否則用行程內記憶體
     let { state, saveState } = initState(get(opt, 'store', null))
 
     //cooldownMs, 無效視為0＝不啟用(現行行為零改變)
-    let cooldownMs = castPintOr(get(opt, 'cooldownMs', null), 0)
+    let cooldownMs = rd.int('cooldownMs', 0, { min: 1 })
 
-    //冷卻加長(Gitea #130): cooldownGrowth(≥1, 預設1＝視窗恆為cooldownMs)、cooldownMaxMs(預設24小時, 小於cooldownMs取cooldownMs); 非預期之值逐鍵改用預設(K3), 見cooling.mjs
+    //冷卻加長(Gitea #130): cooldownGrowth(≥1, 預設1＝視窗恆為cooldownMs)非預期之值用預設(K3); cooldownMaxMs(預設24小時, 小於cooldownMs取cooldownMs)給了而無效者已於上方拒收; 見cooling.mjs
     let coolCfg = coolCfgOf({ cooldownMs, cooldownGrowth: get(opt, 'cooldownGrowth', null), cooldownMaxMs: get(opt, 'cooldownMaxMs', null) })
 
     //coolAfterFails, 持久連敗之門檻(正整數), 無效視為0＝不計數; 僅cooldownMs>0時有效
-    let coolAfterFails = castCountOr(get(opt, 'coolAfterFails', null), 0, 1) //次數類: iseint count且至少1才採用(帳本R-COUNT-1)
+    let coolAfterFails = rd.int('coolAfterFails', 0, { use: 'count', min: 1 }) //次數類: iseint count且至少1才採用(帳本R-COUNT-1)
 
     //envDown, 呼叫端提供之環境歸因(async () => Boolean, 如本機斷網), 整鏈皆敗且有實際嘗試時於回傳前詢問一次; 非函數視為未給
     let envDown = get(opt, 'envDown', null)
@@ -1027,6 +1035,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
         }
         let noCreditIdx = new Set() //本組內已知沒額度之金鑰索引(本次嘗試失敗者，或本次呼叫內已知而略過者)
         let adapterQuota = false //本組之實際嘗試由轉接器回報額度用盡(errorType 'quota'、failureKind 'no-credit'; 見檔頭【轉接器回報之額度用盡】)
+        let ledgeredQuota = false //本組之嘗試為額度用盡(errorType 'quota')且已記入額度帳entry:<id>(訂閱claude; 2026-12-22排程第1467項): 由帳略過至重置時刻, 不另以持久連敗寫條目冷卻
         let skipGroup = false
         let groupStart = tried.length //本組於tried之起點, 供組盡事件取本組各次嘗試
         for (let a = 0; a < order.length && !skipGroup; a++) {
@@ -1275,6 +1284,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             if (sq !== null) {
                 let lt = learnQuotaFromFailure(sq, state, saveState, r, quotaUntilOf)
                 if (lt !== null) {
+                    ledgeredQuota = ledgeredQuota || r.errorType === 'quota'
                     emit({ type: 'quota-skip', providerId: id, keyIndex, keyId, windows: [], until: lt.until, cached: false, source: 'limit-text', error: lt.error })
                 }
             }
@@ -1417,9 +1427,9 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
         //持久連敗(見檔頭【持久連敗】; 帳本R-COOL-3): 組盡且實際送出之嘗試數>0、各次型別不全為params、非整組沒額度者+1(存於store, 跨行程累計);
         //達coolAfterFails即以reason 'streak'觸發冷卻(本次已有內建觸發之cooled者只累計不再發); 觸發後不歸零, 其後每次再敗皆重申
-        //轉接器回報額度用盡(adapterQuota)同整組沒額度, 不計連敗(額度用盡逐日發生, 計入會令其後之一般失敗被加長視窗)
+        //轉接器回報額度用盡(adapterQuota)同整組沒額度, 不計連敗(額度用盡逐日發生, 計入會令其後之一般失敗被加長視窗); 已記入額度帳之訂閱額度用盡(ledgeredQuota)同此
         let counted = att.map((t) => t.errorType).filter((t) => t !== 'params')
-        if (cooldownMs > 0 && coolAfterFails > 0 && idExplicit && att.length > 0 && counted.length > 0 && !quotaExhausted && !adapterQuota) {
+        if (cooldownMs > 0 && coolAfterFails > 0 && idExplicit && att.length > 0 && counted.length > 0 && !quotaExhausted && !adapterQuota && !ledgeredQuota) {
             let s = incStreak(state, id, Date.now())
             if (s !== null) {
                 incK.set(id, (incK.get(id) || 0) + 1)

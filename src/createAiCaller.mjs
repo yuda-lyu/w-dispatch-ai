@@ -3,11 +3,11 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from './dispatchAiFallback.mjs'
 import resolveCatalogue from './resolveCatalogue.mjs'
-import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
-import readOwnOpt from './readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { callHookSync } from './callUserFn.mjs'
+import { readCoolMaxMs } from './cooling.mjs'
 
 
 // createAiCaller.mjs — 原始遞補呼叫器: 設定轉dispatchAiFallback參數, 回「原始結果」(不解析、不加前綴)
@@ -63,7 +63,7 @@ import { callHookSync } from './callUserFn.mjs'
  * @param {Number} [opt.minAttemptMs=null] 輸入單次嘗試最低剩餘預算毫秒，預設null代表其預設
  * @param {Number} [opt.cooldownMs=null] 輸入供應商冷卻視窗毫秒，預設null代表不啟用
  * @param {Number} [opt.cooldownGrowth=null] 輸入冷卻加長倍率(≥1)，原樣交dispatchAiFallback(見其opt.cooldownGrowth)，預設null代表1(視窗恆為cooldownMs)
- * @param {Number} [opt.cooldownMaxMs=null] 輸入冷卻加長之上限毫秒，原樣交dispatchAiFallback，預設null代表24小時
+ * @param {Number} [opt.cooldownMaxMs=null] 輸入冷卻加長之上限毫秒正整數，原樣交dispatchAiFallback(給了而無效者其callAI回errorType 'params'、固定訊息'invalid opt.cooldownMaxMs: must be a positive integer'；讀取拋錯者建構時以同一訊息throw)，預設null代表24小時
  * @param {Number} [opt.coolAfterFails=null] 輸入持久連敗門檻正整數，原樣交dispatchAiFallback(見其opt.coolAfterFails)，預設null代表不計數
  * @param {Function} [opt.envDown=null] 輸入環境歸因函數async()=>Boolean(如本機斷網)，原樣交dispatchAiFallback(見其opt.envDown)，預設null
  * @param {Function} [opt.coolDetect=null] 輸入冷卻觸發判定函數(r)=>Boolean，預設null
@@ -116,11 +116,16 @@ function createAiCaller(opt = {}) {
 
     //opt, 只讀一般物件之自有屬性、每鍵一次(帳本R-OWNOPT-1, 2026-12-13第911項): undefined、null為未給; 原始值、陣列、類別實例、Object.create之物件與不可讀者throw(同步建構, 訊息不回顯其值);
     //其後之get只見此自有鍵之快照(原型鏈上之env、catalogue、spawnGate、quotaGate等不再被讀到; 修前原始值與陣列視為{}而改用內建目錄與預設金鑰來源)
-    let rown = readOwnOpt('w-dispatch-ai createAiCaller', opt, ['pick', 'env', 'envFile', 'catalogue', 'extraProviders', 'exes', 'patch', 'providerTimeouts', 'timeoutMs', 'maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf', 'goKeyOrder', 'onUsage', 'onEvent'])
+    let rown = readOwnOpt('w-dispatch-ai createAiCaller', opt, ['pick', 'env', 'envFile', 'catalogue', 'extraProviders', 'exes', 'patch', 'providerTimeouts', 'timeoutMs', 'maxRetries', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'coolDetect', 'cwd', 'store', 'spawnGate', 'quotaGate', 'quotaUntilOf', 'goKeyOrder', 'onUsage', 'onEvent'], ['cooldownMaxMs'])
     if (rown.err !== '') {
         throw new Error(`createAiCaller: ${rown.err}`)
     }
     opt = rown.o
+
+    //cooldownMaxMs讀取拋錯者於建構時以固定訊息拒收(2026-12-22排程第1467項; 列為一般鍵只為取此訊息); 給了而無效之值原樣轉傳, 由dispatchAiFallback以同一訊息回params
+    if (rown.src.status('cooldownMaxMs') === 'unreadable') {
+        throw new Error(`createAiCaller: ${readCoolMaxMs(rown.src).err}`)
+    }
 
     //resolved, 建構時解析一次
     let { resolved } = resolveCatalogue({
@@ -151,7 +156,7 @@ function createAiCaller(opt = {}) {
     }
 
     //建構budgetMs為「設定值」(主控裁示D11甲): 非正整數依K3視為未給(不限), 不交dispatchAiFallback(其budgetMs為執行期剩餘時間, 0或負即已無時間)
-    let budgetMsBase = castPintOr(get(base, 'budgetMs', null), null)
+    let budgetMsBase = quietReader(base).int('budgetMs', null, { min: 1 })
     if (budgetMsBase === null) {
         delete base.budgetMs
     }

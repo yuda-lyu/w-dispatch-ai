@@ -6,7 +6,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import nowDay2str from 'wsemi/src/nowDay2str.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import dtpick from 'wsemi/src/dtpick.mjs'
-import castCountOr from '../castCountOr.mjs'
+import castIntOr from '../castIntOr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
 import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
@@ -31,8 +31,10 @@ import { callHookSync, asText } from '../callUserFn.mjs'
 // 【keyOf決定計帳粒度】預設記到金鑰(keyId如'agnes:agnes-2.5-flash#0'),
 //   要記到條目改傳(ev)=>ev.providerId即可。
 //
-// 【本工廠為同步函數會throw】file與dir皆缺屬設定錯誤, 應於組裝期即失敗(fail fast),
+// 【本工廠為同步函數會throw】file與dir皆缺、keepDays給了而無效, 屬設定錯誤, 應於組裝期即失敗(fail fast),
 //   與dispatchAiWkf工廠同一約定; 執行期之記帳與查詢則不throw。
+// 【keepDays為何拒而不取預設】它決定寫檔時刪掉哪些較舊之日; 使用端想保留90天而寫錯格式時若默默改用14, 較舊之紀錄
+//   於下次寫入即被刪除且無訊息(dspec〈輸入參數之檢測機制〉§11之K3例外: 決定刪除或保留量; 2026-12-22 rd1458)。
 
 
 /**
@@ -50,7 +52,7 @@ import { callHookSync, asText } from '../callUserFn.mjs'
  * @param {String} [opt.dir=null] 輸入狀態目錄字串
  * @param {String} [opt.name='ai-usage.json'] 輸入用量檔名字串，預設'ai-usage.json'
  * @param {Function} [opt.getDate=系統日期] 輸入日期函數()=>'YYYY-MM-DD'，預設隨系統時區(排程環境建議注入時區錨定者)；須為同步函數且回傳非空字串或數值(拋錯、回傳Promise或其他型別時退用預設，不外拋)
- * @param {Number} [opt.keepDays=14] 輸入保留天數正整數(1至4294967295之整數或其十進位數字字串，Infinity、小數、'0x10'與超過上限者視為未給)，預設14
+ * @param {Number} [opt.keepDays=14] 輸入保留天數正整數(1至4294967295之整數或其十進位數字字串)，預設14；undefined、null為未給；給了而無效(0、負數、小數、Infinity、'0x10'、空字串、布林、物件、超過上限、讀取拋錯等)同步throw 'invalid opt.keepDays: must be an integer between 1 and 4294967295'(它決定刪除哪些舊日，不靜默改用預設)
  * @param {Function} [opt.keyOf=(ev)=>ev.keyId||ev.providerId] 輸入計帳鍵函數(ev)=>String，決定粒度(金鑰或條目)，須為同步函數(拋錯或回傳Promise時退用預設，不外拋；同步回傳非字串或空字串者不計數)，預設優先keyId
  * @returns {Object} 回傳計數器物件，內含onEvent(可直接餵dispatch之onEvent)、bump(手動累加)、today(今日統計)與file(用量檔路徑)
  * @example
@@ -62,10 +64,19 @@ import { callHookSync, asText } from '../callUserFn.mjs'
  * //console.log(usage.today())
  * // => { today: '2026-08-18', byKey: { 'agnes:agnes-2.5-flash#0': 3 }, total: 3 }
  *
+ * try {
+ *     createUsageCounter({ dir: './state', keepDays: '90d' })
+ * }
+ * catch (err) {
+ *     console.log(err.message)
+ * }
+ * // => invalid opt.keepDays: must be an integer between 1 and 4294967295
+ *
  */
 function createUsageCounter(opt = {}) {
     //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1; file、dir為寫入目標, 非一般物件或不可讀即throw)
-    let ro = readOwnOpt('w-dispatch-ai createUsageCounter', opt, ['file', 'dir', 'name', 'getDate', 'keepDays', 'keyOf'])
+    //keepDays列於general: 其讀取拋錯不在此回'must be readable', 改由下方strictInt以同一訊息拒收
+    let ro = readOwnOpt('w-dispatch-ai createUsageCounter', opt, ['file', 'dir', 'name', 'getDate', 'keepDays', 'keyOf'], ['keepDays'])
     if (ro.err !== '') {
         throw new Error(`createUsageCounter: ${ro.err}`)
     }
@@ -95,8 +106,8 @@ function createUsageCounter(opt = {}) {
         return usable ? v : nowDay2str()
     }
 
-    //keepDays, 次數類: iseint count且至少1才採用(用轉換值), 其餘視為未給用14(帳本R-COUNT-1)
-    let keepDays = castCountOr(get(opt, 'keepDays', null), 14, 1)
+    //keepDays, 次數類且至少1; 決定刪除哪些舊日, 故給了而無效(含讀取拋錯)即拋錯, 未給取14(帳本R-COUNT-1); 與readOwnOpt共用同一份讀取, 不重讀
+    let keepDays = ro.src.strictInt('keepDays', 14, { use: 'count', min: 1 }, 'an integer between 1 and 4294967295')
 
     let dfKeyOf = (ev) => get(ev, 'keyId', null) || get(ev, 'providerId', '')
     let keyOfIn = get(opt, 'keyOf', null)
@@ -120,7 +131,7 @@ function createUsageCounter(opt = {}) {
         if (!isestr(key)) {
             return
         }
-        n = castCountOr(n, 1) //累加量為次數類: iseint count(0～4294967295)才採用(用轉換值), 其餘(Infinity、字串'2x'、小數、負數)視為未給用1(修前不判型: 數字字串串接成'02'、Infinity寫檔變null; 帳本R-COUNT-1)
+        n = castIntOr(n, 1, { use: 'count', min: 0 }) //累加量為次數類: iseint count(0～4294967295)才採用(用轉換值), 其餘(Infinity、字串'2x'、小數、負數)視為未給用1(修前不判型: 數字字串串接成'02'、Infinity寫檔變null; 帳本R-COUNT-1)
         let raw = readAll()
         let today = getDate()
         let cur = isobj(raw[today]) ? raw[today] : {}

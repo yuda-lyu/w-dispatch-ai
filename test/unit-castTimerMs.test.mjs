@@ -68,14 +68,14 @@ describe('castTimerMs', function() {
 
 describe('src內timeoutMs判定站點之盤點(R-TIMEOUT-1)', function() {
 
-    //以ispint判定timeoutMs者(castPintOr(...timeoutMs...))不得存在: 一律castTimerMs
-    it('src內無「castPintOr(… timeoutMs …)」站點(舊判定: ispint通過後cint, 不排除Infinity／超過計時器上限／十六進位字串)', function() {
+    //以正整數判定timeoutMs者(castIntOr(…timeoutMs…)、rd.int('timeoutMs'…))不得存在: 不設計時器上限, 一律castTimerMs
+    it('src內無以正整數判定timeoutMs之站點(castIntOr(…timeoutMs…)、.int(\'timeoutMs\'…): 不排除超過計時器上限者)', function() {
         let hits = []
         for (let f of listSrc()) {
             let lines = fs.readFileSync(f, 'utf8').split(/\r?\n/)
             lines.forEach((ln, i) => {
                 let code = ln.replace(/\/\/.*$/, '') //略過註解
-                if (/castPintOr\([^)]*timeoutMs/.test(code)) {
+                if (/castIntOr\([^)]*timeoutMs|\.int\('timeoutMs'/.test(code)) {
                     hits.push(`${path.relative(SRC, f)}:${i + 1}`)
                 }
             })
@@ -85,7 +85,7 @@ describe('src內timeoutMs判定站點之盤點(R-TIMEOUT-1)', function() {
 
     //站點全集(以 castTimerMs( 呼叫計): 盤點時之基準, 新增或移除站點須先檢查再於帳本R-TIMEOUT-1登記並改此表
     //無行為測試之站點(工作流三站之validate等待、checkTruncation、filterOpencodeFree、opencodeGoUsage、getQuotaClaude／Codex): 以「該行之完整運算式」固定,
-    //只比站點數會被「保留一個無關之castTimerMs呼叫、實際改回castPintOr(raw, …)」繞過(外審#10)
+    //只比站點數會被「保留一個無關之castTimerMs呼叫、實際改回正整數判定(rd.int／castIntOr)」繞過(外審#10)
     it('無行為測試之8個站點: timeoutMs之讀取運算式逐行固定為castTimerMs(讀取, 預設)(改回舊判定即紅)', function() {
         let want = [
             ['checkTruncation.mjs', 'castTimerMs(timeoutMs, dfTimeoutMs)'],

@@ -5,8 +5,6 @@ import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
-import castCountOr from './castCountOr.mjs'
-import castPintOr from './castPintOr.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
@@ -14,7 +12,7 @@ import getErrorResult from './getErrorResult.mjs'
 import { readCallerObj, errMsg, errField, asText, REASON_NOT_SERIALIZABLE, REASON_HEADERS } from './callUserFn.mjs'
 import { checkReadObj } from './readSafeOpt.mjs'
 import { readKey } from './readKeyOpt.mjs'
-import readOwnOpt from './readOwnOpt.mjs'
+import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import redactText, { secretHeaderValues, redactApiKeyText, redactDeep } from './redactText.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { normalizeFinishReason, safeValidateAsync, judgeTruncated } from './checkTruncation.mjs'
@@ -507,10 +505,11 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
     let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
 
     //maxRetries, 次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1)
-    let maxRetries = castCountOr(get(opt, 'maxRetries', null), 0)
+    let rd = quietReader(opt)
+    let maxRetries = rd.int('maxRetries', 0, { use: 'count', min: 0 })
 
     //retryDelayMs
-    let retryDelayMs = castPintOr(get(opt, 'retryDelayMs', null), DEFAULT_RETRY_DELAY_MS)
+    let retryDelayMs = rd.int('retryDelayMs', DEFAULT_RETRY_DELAY_MS, { min: 1 })
 
     //validator
     let validator = buildOutputValidator(get(opt, 'validate', null))

@@ -25,7 +25,7 @@ import castTimerMs from './castTimerMs.mjs'
 //   ①額度帳(store.quota, 見quotaLedger.mjs): 該條目所屬家族或該條目本身在帳內且now<until → 直接略過(事件source 'ledger'), 不查、不派;
 //   ②否則以三家既有讀者(getQuotaClaude／getQuotaCodex／getQuotaAntigravity, 統一windows[]{label,usedPercent,resetAt,windowSeconds,scope})查用量(唯讀、不耗額度),
 //      任一視窗usedPercent為有效數字且≥門檻(預設95)即略過不派(事件source 'usage-api'), 並於重置時刻可解析時入帳(跨行程不再查詢直到重置);
-//   ③條目失敗後(afterFailure): 結果文字命中Claude Code官方額度訊息且帶重置時刻、或呼叫端注入之opt.quotaUntilOf回傳時刻 → 以entry:<id>入帳(事件source 'limit-text')。
+//   ③條目失敗後(afterFailure): claude失敗結果帶轉接器判定之limitUntil、結果文字命中Claude Code官方額度訊息且帶重置時刻、或呼叫端注入之opt.quotaUntilOf回傳時刻 → 以entry:<id>入帳(事件source 'limit-text')。
 //   為何不等撞額度才知道: 撞額度後的重試是空耗(Claude數秒、agy／codex可達逾時), 且滿額期間每輪每席皆重試; 用量讀者是唯讀的(OAuth usage API／codex app-server／agy -p "/usage")。
 //
 // 【帳號識別與定期重探(2026-11-09 Gitea #116)】帳(①)命中即略過、不查讀者, 使用端換訂閱帳號後新帳號之額度會被舊帳擋到重置時刻(最長8天), 故:
@@ -692,7 +692,7 @@ async function subGateDecide(sq, state, saveState) {
 
 
 /**
- * 條目失敗後學習重置時刻(CLI文字命中)：注入之quotaUntilOf優先，其次(僅claude)內建Claude Code官方額度字樣；有值即以entry:<id>入帳
+ * 條目失敗後學習重置時刻(CLI文字命中)：注入之quotaUntilOf優先，其次(僅claude)內建Claude Code官方額度字樣，再次(僅claude)結果之limitUntil(dispatchClaude判定)；有值即以entry:<id>入帳
  *
  * validation失敗(stdout為模型輸出)與索引式id(entryKey為null)不處理；永不拋錯
  *
@@ -720,6 +720,10 @@ function learnQuotaFromFailure(sq, state, saveState, r, quotaUntilOf) {
             //error取原始部分(baseErrorOf): CLI失敗之error可能已補上`: <stderr尾段>`(2026-11-08 da110), 該尾段是新增資訊, 不另當額度證據(stderr／stdout欄位照舊)
             let text = [baseErrorOf(get(r, 'error', null)), get(r, 'stderr', null), get(r, 'stdout', null)].filter(isestr).join('\n')
             untilMs = toMs(claudeLimitUntilOf(text, nowMs))
+        }
+        if (!Number.isFinite(untilMs) && sq.kind === 'claude') {
+            //轉接器已判定之重置時刻(dispatchClaude之limitUntil; 排程第1467項): stream-json／json輸出之訊息在末尾之result事件, 不在上列error尾段與stdout前500字元內
+            untilMs = toMs(get(r, 'limitUntil', null))
         }
         if (!Number.isFinite(untilMs) || untilMs <= nowMs) {
             return null

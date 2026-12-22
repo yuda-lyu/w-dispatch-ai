@@ -58,7 +58,9 @@ import { failReasonOf, isTimeoutFail } from './failReason.mjs'
 //                      2026-11-07起(Gitea #93)訂閱類條目〔claude無金鑰者、codex、antigravity〕用量達門檻、或額度帳(store.quota)記載重置前亦同形(另帶source 'usage-api'／'ledger'; 見subQuotaGate.mjs);
 //                      2026-11-15起(Gitea #156)CLI類之dispatchOpencode於主要請求之免費池用盡(`Free usage limit reached`)時亦回此類(樹狀終止子行程後, 帶failureKind 'no-credit'、failureDetail;
 //                      error保留execCli原生形狀加分類, 如`Exit code 1 [Free usage limit]: …`; 由dispatchOpencode直接給定, 非本函數推導; 見其檔頭【免費池用盡與免費層429】);
-//                      2026-11-16起(Gitea #158)訂閱(opencode-go)到頂(`OpenCode Go usage limit reached`)時同形(分類詞`[Go usage limit]`, 另帶limitScope 'key'與可解析時之limitWindow／limitResetsInMs／limitUntil)
+//                      2026-11-16起(Gitea #158)訂閱(opencode-go)到頂(`OpenCode Go usage limit reached`)時同形(分類詞`[Go usage limit]`, 另帶limitScope 'key'與可解析時之limitWindow／limitResetsInMs／limitUntil);
+//                      2026-12-22起(Gitea #390)dispatchClaude於訂閱路徑(未給key, 子行程亦收不到ANTHROPIC_API_KEY)之執行失敗判為訂閱額度用盡時亦回此類(此前為'exec'; 另帶failureDetail與可得時之limitUntil, 不帶failureKind;
+//                      由dispatchClaude直接給定, 非本函數推導; 判定見claudeLimitHit.mjs檔頭)
 //   'denied'           opencode之`ask`權限被自動拒絕而整個工作階段結束(離開碼仍為0; 僅dispatchOpencode; 2026-11-22起, 排程第454項, 判讀見opencodeDeny.mjs檔頭):
 //                      error以'PERMISSION_DENIED:'開頭, 另帶failureDetail(被拒之簽章行或工具)、deniedTool(事件流所見被拒之工具名, 無則空字串)、deniedRule(stderr所見之類別與樣式, 無則空字串);
 //                      屬規則決定(同規則下模型再發同樣之呼叫必被拒), 遞補層整組跳過、改派下一條目; 由dispatchOpencode直接給定, 非本函數推導;

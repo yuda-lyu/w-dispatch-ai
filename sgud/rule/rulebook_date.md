@@ -15,6 +15,7 @@
 | `src/wkf/createUsageCounter.mjs` 預設日期與退用日期 | 主機本機時區之今日 `YYYY-MM-DD` | 已套:`nowDay2str`(原自寫字串已刪) |
 | `src/claudeLimitUntil.mjs` `wallToUtc`(牆上時間＋IANA 時區 → 時刻;空窗、重疊、無效時區、不存在之日期) | IANA 時區換算 | 已套:`time2msTZ`(原 `zoneWall`、偏移二次迭代、牆上時間回驗、`isday` 前置判定已刪) |
 | `src/claudeLimitUntil.mjs` 粗算選年(牆上時間當 UTC;日超出當月者進位) | 曆法運算 | 已套:`addDay`＋`time2msTZ(…, 'UTC')`(原 `Date.UTC` 已刪) |
+| `src/claudeLimitUntil.mjs` `untilOfClock`(只有時刻之形;2026-12-22 dq1467) | 指定時區之「今日」與昨日、明日之牆上時間 | 已套:`date2dayTZ`＋`addDay`＋`wallToUtc`(`time2msTZ`),不自寫偏移推算 |
 | `src/claudeLimitUntil.mjs` `new Date(nowMs).getUTCFullYear()`、`padStart` | 讀現在之 UTC 年、組日時字串 | 刻意不套(讀欄位與字串組合,非曆法運算) |
 | `src/claudeLimitUntil.mjs` JSDoc 範例之 `Date.UTC` | 範例示意值 | 不適用 |
 | `src/describeNonJsonBody.mjs` `padStart` | 十六進位字串 | 不適用(非日期) |
