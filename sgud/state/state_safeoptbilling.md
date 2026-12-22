@@ -38,7 +38,7 @@
 | `dispatchAntigravity.mjs:275` | `model` | 無效→不帶 `--model` | agy 預設(1.4.0 實測 Gemini 4 Argon Medium,耗 Argon 額度) | 拒絕 | `readNameOpt` |
 | `dispatchAntigravity.mjs:280` | `effort` | 無效→不帶 `--effort` | agy 預設檔位 | 拒絕 | `readNameOpt` |
 | `dispatchOpencode.mjs:330` | `outputTokenMax` | 無效→呼叫端環境之值或預設 128000 | 單次輸出上限改變(CLI 原預設 32000,預設 128000 為其 4 倍) | 拒絕 | `readTokenMaxOpt` |
-| `dispatchApiAnthropic.mjs:463` | `effort` | 無效→不送 | API 依模型預設(Opus／Haiku 5.5 為 medium、Sonnet 5.5 為 high) | 拒絕 | `readEnumOpt` |
+| `dispatchApiAnthropic.mjs:463` | `effort` | 無效→不送 | API 依模型預設(2026-11-23 時 Opus／Haiku 5.5 為 medium、Sonnet 5.5 為 high;5.6 兩款皆 medium) | 拒絕 | `readEnumOpt` |
 | `dispatchApiTypesafeSystemone.mjs:327` | `model` | 無效→`jev-latest` | 官方預設模型 | 拒絕 | `readNameOpt` |
 | `dispatchApiAnthropic.mjs:477`、`dispatchApiOpenaiCompat.mjs:395`、`dispatchApiOpenaiResponses.mjs:445`、`dispatchApiTypesafeSystemone.mjs:348` | `body` | 非物件→`{}` | 呼叫端以 `body` 給之 `max_tokens`／`max_output_tokens`／`thinking`／`reasoning` 等被丟棄,改用預設 `max_tokens`(Anthropic 16000)或伺服器預設 | 拒絕 | `checkReadObj` |
 | `dispatchApiAnthropic.mjs:435` | `fetch` | 非函數→全域 `fetch` | 呼叫端要注入替身(零費用)卻發出真實請求 | 拒絕 | `readFunOpt` |

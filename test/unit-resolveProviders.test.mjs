@@ -88,7 +88,7 @@ describe('resolveProviders', function() {
     })
 
     it('Anthropic API金鑰條目(claude-api:與anthropic:共6條)只認ANTHROPIC_KEYS: 缺則全數skipped, 且不把ANTHROPIC_API_KEY當金鑰來源(避免使用端誤將Console金鑰載入全域而令Claude Code全面改用API計費)', function() {
-        let ids = ['claude-api:opus-5.5', 'claude-api:sonnet-5.5', 'claude-api:haiku-5.5', 'anthropic:opus-5.5', 'anthropic:sonnet-5.5', 'anthropic:haiku-5.5']
+        let ids = ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5']
         let envOnlyApiKey = { OPENCODE_KEYS: 'sk-1', AGNES_KEYS: 'sk-3', TYPESAFE_KEYS: 'apikey_5', ANTHROPIC_API_KEY: 'sk-ant-api03-MUST-NOT-BE-USED' }
         let a = resolveProviders(providersAll, { env: envOnlyApiKey })
         let b = resolveProviders(providersAll, { env: { ...envOnlyApiKey, ANTHROPIC_KEYS: ' sk-ant-api03-K1 , sk-ant-api03-K2,' } })

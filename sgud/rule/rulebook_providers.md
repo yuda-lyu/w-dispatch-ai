@@ -26,7 +26,7 @@
 | `src/providers.mjs` 檔頭之 `zen:laguna-s-2.1-free`(2026-09-22 移除;Zen 轉售,非 Poolside 官方端點) | 不動 | 刻意不套(不同供應商) |
 | `src/resolveProviders.mjs` JSDoc(條目數 37→35、`pick` 打錯字範例)與 `hints` 註解 | 改寫 | 已套 |
 | `src/splitKeys.mjs` 已知內建供應商列舉 | 移除 POOLSIDE | 已套 |
-| `src/dispatchAiFallback.mjs` `id` 命名規則範例(檔頭與 `opt.providers[].id` JSDoc) | 改用 `claude:sonnet`／`claude-api:sonnet-5.5`／`anthropic:sonnet-5.5` | 已套 |
+| `src/dispatchAiFallback.mjs` `id` 命名規則範例(檔頭與 `opt.providers[].id` JSDoc) | 改用 `claude:sonnet`／`claude-api:sonnet-5.6`／`anthropic:sonnet-5.6`(2026-11-21 時為 `-5.5`,2026-12-22 da1446 隨升版改) | 已套 |
 | `README.md` 行為變更第 10、44 條 | 保留,加註已移除並指向第 78 條 | 刻意不套(歷史紀錄) |
 | `README.md` 行為變更第 78 條 | 新增 | 已套 |
 | `README.md` `id` 命名規則表、`.env` 範例、`pick` 打錯字範例、量級感受、思考強度段、`max_tokens` 說明 | 改寫 | 已套 |

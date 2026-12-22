@@ -179,8 +179,8 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
 
         it('crossCheckBaseURL與crossCheckModel可改端點與模型', async function() {
             let f = mkFetch(REST_NOCREDIT)
-            await run({ key: KEY, fetch: f, crossCheckBaseURL: 'http://gateway.invalid/v1/', crossCheckModel: 'claude-sonnet-5-5' }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
-            assert.strict.deepEqual([f.calls[0].url, f.calls[0].body.model], ['http://gateway.invalid/v1/messages', 'claude-sonnet-5-5'])
+            await run({ key: KEY, fetch: f, crossCheckBaseURL: 'http://gateway.invalid/v1/', crossCheckModel: 'claude-sonnet-5-6' }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
+            assert.strict.deepEqual([f.calls[0].url, f.calls[0].body.model], ['http://gateway.invalid/v1/messages', 'claude-sonnet-5-6'])
         })
 
         it('crossCheck: false → 不做交叉確認(不呼叫fetch)，只憑CLI字樣判no-credit，crossCheck.done為false', async function() {

@@ -30,6 +30,10 @@ import zlib from 'zlib'
 //   refusal-partial — 200, 部分文字且stop_reason 'refusal'
 //   tool-use       — 200, stop_reason 'tool_use'
 //   pause-turn     — 200, stop_reason 'pause_turn'
+//   schema-fail    — 200, stop_reason 'schema_enforcement_failed', content為thinking加不合schema之部分文字(2026-12-22 da1446; 結構化輸出或strict工具之終止原因)
+//   schema-fail-empty — 同上但content僅thinking、無任何text區塊
+//   schema-fail-echo  — 同上且部分文字回顯x-api-key(測遮蔽)
+//   schema-fail-upper — 同schema-fail但stop_reason為大寫(正規化後同一終止原因)
 //   no-content     — 200但無content
 //   not-json / garbage-200 / slow / br-noheader — 同OpenAI相容假伺服器之對應行為
 //   err-400 / err-402 / err-403 / err-404 / err-413 / err-429 / err-500 / err-529 — 對應HTTP錯誤與官方error type
@@ -123,7 +127,7 @@ async function fakeServerForAnthropicTest() {
             //br-noheader, 客戶端明示identity才回原文, 否則回brotli本體且刻意不帶Content-Encoding
             let ae = String(req.headers['accept-encoding'] || '').trim().toLowerCase()
 
-            if (model === 'ok' || /^claude-(opus|sonnet|haiku)-5-5$/.test(model)) { //後者供內建條目(真實模型ID)之整合測試與主控實測腳本之離線乾跑
+            if (model === 'ok' || /^claude-(?:(?:opus|sonnet)-5-6|haiku-5-5)$/.test(model)) { //後者供內建條目(真實模型ID)之整合測試與主控實測腳本之離線乾跑
                 msg([thinking, { type: 'text', text: 'hello' }])
             }
             else if (model === 'multi-text') {
@@ -258,6 +262,18 @@ async function fakeServerForAnthropicTest() {
             }
             else if (model === 'pause-turn') {
                 msg([{ type: 'text', text: 'working' }], 'pause_turn')
+            }
+            else if (model === 'schema-fail') {
+                msg([thinking, { type: 'text', text: '{"name":"a","age":' }], 'schema_enforcement_failed')
+            }
+            else if (model === 'schema-fail-empty') {
+                msg([thinking], 'schema_enforcement_failed')
+            }
+            else if (model === 'schema-fail-echo') {
+                msg([{ type: 'text', text: `{"k":"${key}"}` }], 'schema_enforcement_failed')
+            }
+            else if (model === 'schema-fail-upper') {
+                msg([{ type: 'text', text: 'x' }], 'SCHEMA_ENFORCEMENT_FAILED')
             }
             else if (model === 'no-content') {
                 send(200, { id: 'msg_fake', type: 'message', role: 'assistant', model, stop_reason: 'end_turn', usage })

@@ -294,12 +294,12 @@ describe('dispatchClaude key(Anthropic API金鑰計費)', function() {
     })
 
     it('R03 key未給時完全不給key之呼叫(opt無key鍵)之argv與有key時相同(固定旗標、model、extraArgs不受key影響)', async function() {
-        let a = await withEnv(cleanParent(), () => run({ model: 'claude-opus-5-5' }, ['--effort', 'high']))
-        let b = await withEnv(cleanParent(), () => run({ model: 'claude-opus-5-5', key: KEY }, ['--effort', 'high']))
+        let a = await withEnv(cleanParent(), () => run({ model: 'claude-opus-5-6' }, ['--effort', 'high']))
+        let b = await withEnv(cleanParent(), () => run({ model: 'claude-opus-5-6', key: KEY }, ['--effort', 'high']))
         let o = [a.rep.args.filter((x) => !x.startsWith('--fake-report=')), b.rep.args.filter((x) => !x.startsWith('--fake-report='))]
         let oo = [
-            ['-p', '--dangerously-skip-permissions', '--model', 'claude-opus-5-5', '--effort', 'high'],
-            ['-p', '--dangerously-skip-permissions', '--model', 'claude-opus-5-5', '--effort', 'high'],
+            ['-p', '--dangerously-skip-permissions', '--model', 'claude-opus-5-6', '--effort', 'high'],
+            ['-p', '--dangerously-skip-permissions', '--model', 'claude-opus-5-6', '--effort', 'high'],
         ]
         assert.strict.deepEqual(o, oo)
     })

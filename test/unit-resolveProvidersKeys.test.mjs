@@ -80,8 +80,8 @@ describe('resolveProviders 之 *_KEYS 分隔符', function() {
     })
 
     it('多個條目共用同一變數只發一則warning，ids累加', function() {
-        let r = resolveProviders(providers, { env: { ANTHROPIC_KEYS: `${A};${B}` }, pick: ['anthropic:opus-5.5', 'anthropic:sonnet-5.5', 'claude-api:haiku-5.5'] })
-        assert.strict.deepEqual([r.warnings.length, r.warnings[0].ids], [1, ['anthropic:opus-5.5', 'anthropic:sonnet-5.5', 'claude-api:haiku-5.5']])
+        let r = resolveProviders(providers, { env: { ANTHROPIC_KEYS: `${A};${B}` }, pick: ['anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'claude-api:haiku-5.5'] })
+        assert.strict.deepEqual([r.warnings.length, r.warnings[0].ids], [1, ['anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'claude-api:haiku-5.5']])
     })
 
     it('不同變數各自一則warning', function() {

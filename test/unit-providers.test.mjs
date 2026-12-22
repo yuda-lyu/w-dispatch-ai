@@ -78,9 +78,9 @@ describe('providers', function() {
         assert.strict.deepEqual(r, rr)
     })
 
-    it('Anthropic API金鑰條目: claude-api:(CLI, 要工具)與anthropic:(REST, 純文字)各opus-5.5/sonnet-5.5/haiku-5.5, 全用完整模型ID、envVar為ANTHROPIC_KEYS(不得用ANTHROPIC_API_KEY)', function() {
+    it('Anthropic API金鑰條目: claude-api:(CLI, 要工具)與anthropic:(REST, 純文字)各opus-5.6/sonnet-5.6/haiku-5.5, 全用完整模型ID、envVar為ANTHROPIC_KEYS(不得用ANTHROPIC_API_KEY)', function() {
         //規格: README「Claude以API金鑰計費」——.env變數名ANTHROPIC_KEYS; 不得以ANTHROPIC_API_KEY當envVar, 以免使用端誤載入process.env而令Claude Code全面改用API計費
-        let models = { 'opus-5.5': 'claude-opus-5-5', 'sonnet-5.5': 'claude-sonnet-5-5', 'haiku-5.5': 'claude-haiku-5-5' }
+        let models = { 'opus-5.6': 'claude-opus-5-6', 'sonnet-5.6': 'claude-sonnet-5-6', 'haiku-5.5': 'claude-haiku-5-5' }
         let cli = providers.filter((p) => p.id.startsWith('claude-api:'))
         let rest = providers.filter((p) => p.id.startsWith('anthropic:'))
         let r = [
@@ -103,7 +103,7 @@ describe('providers', function() {
         let tail = providers.slice(n - 6).map((p) => p.id)
         let r = [tail, providers.slice(0, n - 6).some((p) => p.envVar === 'ANTHROPIC_KEYS')]
         let rr = [
-            ['claude-api:opus-5.5', 'claude-api:sonnet-5.5', 'claude-api:haiku-5.5', 'anthropic:opus-5.5', 'anthropic:sonnet-5.5', 'anthropic:haiku-5.5'],
+            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5'],
             false,
         ]
         assert.strict.deepEqual(r, rr)
@@ -177,7 +177,7 @@ describe('providers', function() {
                 return flagValues(p.extraArgs, '--variant').every((v) => v === 'high')
             }
             if (p.kind === 'api-anthropic') {
-                //Messages API之effort以output_config.effort表示(未給時Opus 5.5/Haiku 5.5之API預設為medium), 條目必明給high; 不得以thinking關閉
+                //Messages API之effort以output_config.effort表示(未給時Opus 5.6/Sonnet 5.6/Haiku 5.5之API預設皆為medium), 條目必明給high; 不得以thinking關閉
                 let th = p.body && p.body.thinking
                 return p.effort === 'high' && !(th && th.type === 'disabled')
             }

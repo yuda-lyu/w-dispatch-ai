@@ -15,8 +15,8 @@ netGuard()
 // 規格來源: README「dispatchApiAnthropic」、帳本R-ANTHROPIC-2(sgud/rule/rulebook.md)、
 //   官方Messages API(platform.claude.com/docs/en/api/errors、claude-api技能, 2026-10-24查證):
 //   POST /v1/messages; 標頭x-api-key與anthropic-version(2023-06-01); system為頂層欄位; max_tokens必填;
-//   thinking/effort: Opus 5.5/Sonnet 5.5/Haiku 5.5省略thinking即自適應思考, effort以output_config.effort表示, 無temperature/top_p/top_k;
-//   stop_reason: end_turn/stop_sequence/max_tokens/tool_use/pause_turn/refusal; 錯誤碼400/401/402/403/404/413/429/500/529。
+//   thinking/effort: Opus 5.6/Sonnet 5.6/Haiku 5.5省略thinking即自適應思考, effort以output_config.effort表示, 無temperature/top_p/top_k;
+//   stop_reason: end_turn/stop_sequence/max_tokens/tool_use/pause_turn/refusal/schema_enforcement_failed(5.6新增, 2026-12-22 da1446); 錯誤碼400/401/402/403/404/413/429/500/529。
 // 全部打本機假伺服器(test/tools/fakeServerForAnthropicTest.mjs), 不發出任何Anthropic請求。
 
 
@@ -91,7 +91,7 @@ describe('dispatchApiAnthropic', function() {
         assert.strict.deepEqual(o, oo)
     })
 
-    it('本體預設不含temperature、top_p、top_k、thinking、stream、tools、output_config(5.5系列移除取樣參數, thinking省略即自適應)', async function() {
+    it('本體預設不含temperature、top_p、top_k、thinking、stream、tools、output_config(Claude 5.5／5.6系列移除取樣參數, thinking省略即自適應)', async function() {
         await call('ok')
         let b = last().body
         let o = ['temperature', 'top_p', 'top_k', 'thinking', 'stream', 'tools', 'output_config', 'system', 'tool_choice'].map((k) => k in b)
@@ -249,6 +249,48 @@ describe('dispatchApiAnthropic', function() {
             [false, 'tool-unsupported', true],
             [false, 'incomplete', 'INCOMPLETE_RESPONSE: stop_reason=pause_turn', false],
         ]
+        assert.strict.deepEqual(o, oo)
+    })
+
+    //(2026-12-22 da1446) schema_enforcement_failed: Claude Opus 5.6／Sonnet 5.6新增之終止原因(HTTP 200), 結構化輸出或strict工具而模型未能產生合schema之內容。
+    //本轉接器不送schema, 但呼叫端可經opt.body帶入; 不合schema之輸出不可當成功——失敗形狀同pause_turn(INCOMPLETE_RESPONSE、errorType incomplete、非截斷), 不重試
+    let SCHEMA_ERR = 'INCOMPLETE_RESPONSE: stop_reason=schema_enforcement_failed'
+
+    it('stop_reason為schema_enforcement_failed且有部分文字: 失敗(INCOMPLETE_RESPONSE、errorType incomplete、非截斷), 部分文字置stdout、原始本體置stderr, maxRetries>0仍只送一次', async function() {
+        srv.requests.length = 0
+        let t = await call('schema-fail', { maxRetries: 2, retryDelayMs: 10, body: { output_config: { format: { type: 'json_schema', schema: {} } } } })
+        let o = [t.ok, t.errorType, t.error, t.code, t.finishReason, t.truncated, t.stdout, t.attempts, srv.requests.length, t.failureKind, t.usage.output_tokens, JSON.parse(t.stderr).stop_reason]
+        let oo = [false, 'incomplete', SCHEMA_ERR, 200, 'schema_enforcement_failed', false, '{"name":"a","age":', 1, 1, 'other', 7, 'schema_enforcement_failed']
+        assert.strict.deepEqual(o, oo)
+    })
+
+    it('stop_reason為schema_enforcement_failed且無任何text區塊: 同一失敗形狀(不是invalid-response), stdout為空, 不重試', async function() {
+        srv.requests.length = 0
+        let t = await call('schema-fail-empty', { maxRetries: 2, retryDelayMs: 10 })
+        let o = [t.ok, t.errorType, t.error, t.code, t.truncated, t.stdout, t.attempts, srv.requests.length]
+        let oo = [false, 'incomplete', SCHEMA_ERR, 200, false, '', 1, 1]
+        assert.strict.deepEqual(o, oo)
+    })
+
+    it('schema_enforcement_failed不受validate、acceptTruncated改判(validate不被呼叫); 大寫之stop_reason同樣辨識且不重試', async function() {
+        let seen = 0
+        let a = await call('schema-fail', {
+            validate: () => {
+                seen++
+                return true
+            },
+            acceptTruncated: true,
+        })
+        let b = await call('schema-fail-upper', { maxRetries: 2, retryDelayMs: 10 })
+        let o = [[a.ok, a.errorType, seen], [b.ok, b.errorType, b.error, b.attempts]]
+        let oo = [[false, 'incomplete', 0], [false, 'incomplete', SCHEMA_ERR, 1]]
+        assert.strict.deepEqual(o, oo)
+    })
+
+    it('schema_enforcement_failed之部分文字與本體回顯本次key時已遮蔽, 回傳物件整體不含key', async function() {
+        let t = await call('schema-fail-echo')
+        let o = [t.ok, t.stdout, t.stderr.includes(KEY), JSON.stringify(t).includes(KEY)]
+        let oo = [false, `{"k":"${MASK}"}`, false, false]
         assert.strict.deepEqual(o, oo)
     })
 
@@ -618,6 +660,18 @@ describe('dispatchApiAnthropic', function() {
             })
             let o = [r.ok, r.providerId, r.tried.map((t) => [t.providerId, t.outcome, t.errorType])]
             let oo = [true, 'anthropic:ok', [['anthropic:refuse', 'skip-group', 'refusal'], ['anthropic:ok', 'ok', undefined]]]
+            assert.strict.deepEqual(o, oo)
+        })
+
+        it('schema_enforcement_failed不當成功: 遞補層記為incomplete之失敗並遞補下一個條目(2026-12-22 da1446)', async function() {
+            let r = await dispatchAiFallback('abc', {
+                providers: [
+                    { id: 'anthropic:schema', kind: 'api-anthropic', baseURL: srv.url, model: 'schema-fail', keys: [KEY] },
+                    { id: 'anthropic:ok', kind: 'api-anthropic', baseURL: srv.url, model: 'ok', keys: [KEY] },
+                ],
+            })
+            let o = [r.ok, r.providerId, r.tried.map((t) => [t.providerId, t.errorType, t.outcome === 'ok'])]
+            let oo = [true, 'anthropic:ok', [['anthropic:schema', 'incomplete', false], ['anthropic:ok', undefined, true]]]
             assert.strict.deepEqual(o, oo)
         })
 

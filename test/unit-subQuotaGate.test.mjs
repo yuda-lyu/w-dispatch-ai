@@ -405,7 +405,7 @@ describe('agyGroupOf／itemsOf: 群組對應與視窗挑選', function() {
         let pick = (opt, raw = {}) => itemsOf(resolveSubQuotaGate(raw, { kind: 'claude', ...opt }, 0, 'c', true), ws).map((x) => x.percent)
         assert.strict.deepEqual(pick({ model: 'sonnet' }), [10])
         assert.strict.deepEqual(pick({ model: 'fable' }), [10, 20])
-        assert.strict.deepEqual(pick({ model: 'claude-opus-5-5' }), [10, 30])
+        assert.strict.deepEqual(pick({ model: 'claude-opus-5-6' }), [10, 30])
         assert.strict.deepEqual(pick({}), [10])
         assert.strict.deepEqual(pick({ model: 'gpt-5.3-codex-spark' }), [10, 40])
         let its = itemsOf(resolveSubQuotaGate({ claudeMax: 90, windowMax: { '7天': 50, '7天(Fable)': false } }, { kind: 'claude', model: 'fable' }, 0, 'c', true), ws)

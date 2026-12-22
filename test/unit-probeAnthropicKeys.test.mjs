@@ -71,8 +71,8 @@ describe('probeAnthropicKeys (金鑰探測)', function() {
 
     it('opt.model可改探測用模型', async function() {
         let calls = []
-        let r = await probeAnthropicKeys([K1], { fetch: fetchByKey({ [K1]: { status: 200, body: okBody } }, calls), model: 'claude-sonnet-5-5' })
-        assert.strict.deepEqual([calls[0].body.model, r.model], ['claude-sonnet-5-5', 'claude-sonnet-5-5'])
+        let r = await probeAnthropicKeys([K1], { fetch: fetchByKey({ [K1]: { status: 200, body: okBody } }, calls), model: 'claude-sonnet-5-6' })
+        assert.strict.deepEqual([calls[0].body.model, r.model], ['claude-sonnet-5-6', 'claude-sonnet-5-6'])
     })
 
     it('每把一個請求、依序、結果依輸入順序並帶序號與長度；summary為各kind把數', async function() {

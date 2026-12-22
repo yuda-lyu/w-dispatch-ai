@@ -115,6 +115,7 @@ let hashOf = (p) => crypto.createHash('sha256').update(JSON.stringify(canon(p)))
 //新增5條(dai1139b之4條＋dai1139c之muse-ember Go版)以外之原33條: 原為dai1139b之37條(以dai1139最終樹與現行逐條比對, 內容與相對順序同), 2026-12-13 dai1139c依主控裁示移除其中4條付費ocgo:(REMOVED_GO),
 //  餘33條之canonical JSON雜湊與相對順序未改一個字(表為dai1139b之HASH37去掉該4列)
 //註: 日後合法修改這33條(如依下架判準移除某條)時, 須依該次之任務書更新本表並於案名或註解寫明依據, 不得為過測試而改表
+//2026-12-22 da1446任務書(主控): Claude內建五條改名並換型號(Opus 5.5／Sonnet 5.5 → 5.6), 僅更新該五列之id與雜湊; 「除id與model外逐欄未動」另由unit-providersClaude56以改名前雜湊對照
 let HASH33 = [
     ['oc:agnes-ai/agnes-3.0-flash', '44f136113eb8'],
     ['oc:opencode/big-pickle', 'd7814d8fdaa3'],
@@ -135,7 +136,7 @@ let HASH33 = [
     ['agy:claude-sonnet-5-5-high', '9e393a6866b6'],
     ['agy:claude-opus-5-5-high', '957c99627ebe'],
     ['claude:sonnet', 'd1cbfa8cebdd'],
-    ['claude:opus-5.5', 'b1902bc89e3f'],
+    ['claude:opus-5.6', 'f690ca660c70'],
     ['codex:gpt-5.6-luna', '09dfdfb1a134'],
     ['codex:gpt-6.2-sol', '34a789df4f27'],
     ['codex:gpt-6.1-terra', '31acb4174c7b'],
@@ -143,11 +144,11 @@ let HASH33 = [
     ['typesafe:jev-latest', '981037207978'],
     ['zen:jev-1.13-free', 'c8d6e7f7ea7c'],
     ['agnes:agnes-3.0-flash', '90e07ae08c8a'],
-    ['claude-api:opus-5.5', '7f56890cfb25'],
-    ['claude-api:sonnet-5.5', 'a6392cd0d6c1'],
+    ['claude-api:opus-5.6', '28fc403aa7ce'],
+    ['claude-api:sonnet-5.6', '1ebd1c498f3e'],
     ['claude-api:haiku-5.5', 'ed2ca176b7b0'],
-    ['anthropic:opus-5.5', '32fc8018f077'],
-    ['anthropic:sonnet-5.5', '15ca3b7f86e9'],
+    ['anthropic:opus-5.6', '9241bf745055'],
+    ['anthropic:sonnet-5.6', 'd34245fc02e6'],
     ['anthropic:haiku-5.5', '1d043cefa7ee'],
 ]
 

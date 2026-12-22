@@ -745,8 +745,9 @@ let CLAUDE_READONLY = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
 //           (@ai-sdk/openai-compatible轉為此欄), 與oc:版同參數。agnes接受此欄但同日兩題各兩輪推理token無一致差異,
 //           視為未生效故不帶(其預設即會思考, usage可見推理token)。原poolside之思考為開關(chat_template_kwargs.enable_thinking)
 //           而非檔位, 同日由關改開(該條已於2026-11-21移除, 實測見該日漂移紀錄末句); jev(systemone)為決策模型無此概念。
-//  anthropic: REST(kind api-anthropic)  條目欄位effort(轉為body.output_config.effort, 2026-10-24): 未給時API依模型預設——Opus 5.5與Haiku 5.5為medium(非high)、
-//           Sonnet 5.5為high——故三條皆明給EFFORT; 三模型皆為自適應思考(省略thinking即開), Opus 5.5不可關閉, 條目不送thinking也不得以disabled關閉(上方測試守門)。
+//  anthropic: REST(kind api-anthropic)  條目欄位effort(轉為body.output_config.effort, 2026-10-24): 未給時API依模型預設——Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium(非high;
+//           Sonnet 5.5時期為high)——故三條皆明給EFFORT; 三模型皆為自適應思考(省略thinking即開), Opus 5.6與Sonnet 5.6不可關閉(disabled、budget_tokens、between_tools皆回400),
+//           條目不送thinking也不得以disabled關閉(上方測試守門)。
 //           claude-api:(CLI)同claude:條目以--effort表示。
 //  agy      以模型slug之檔位表示(gemini-3.8-flash-high、gemini-4-hydrogen-high、gemini-4-argon-high、claude-sonnet-5-5-high、claude-opus-5-5-high), 不另帶--effort
 //           (與slug檔位不一致時agy報conflicts)。各模型可選檔位因模型而異(2026-10-16: Gemini 4 Argon與3.8 Flash皆為low/medium/high, 無xhigh/max; 2026-11-13: Gemini 4 Hydrogen為low/medium/high/xhigh, 本目錄取high),
@@ -1227,7 +1228,7 @@ let providers = [
     //agy之Claude兩條(2026-10-03新增, 使用者指示): agy 1.2.16之`agy models`已列claude-sonnet-5-5與claude-opus-5-5各low/medium/high,
     //取-high符合EFFORT(agy以slug檔位表示); high即agy對此兩模型開放之上限——`agy -p /effort --model <slug> --output-format json`
     //之available為["low","medium","high"], 硬帶--effort xhigh/max回「has no "max" effort (available: low, medium, high)」(同日實測)。
-    //與下方claude:條目為同模型之不同路徑(id規則②, 屬不同供應商): 走Google帳號之agy額度
+    //與下方claude:條目為不同之供應路徑(id規則②, 屬不同供應商; 2026-12-22起claude:群為5.6, agy 1.6.1之型錄仍只有5.5): 走Google帳號之agy額度
     //(`/usage`之「Claude and GPT models」群組, 有5小時與7天窗口, 與Gemini群組分開, 亦與Claude Code之Anthropic訂閱無關),
     //額度池與故障域獨立, claude:路徑受限時仍可遞補。同日實測(防寫與addDirs同agy:gemini條目): --log-file日誌確認送往後端之
     //模型label為「Claude Sonnet 5.5 (High)」/「Claude Opus 5.5 (High)」(--output-format json不帶模型名); 要求寫檔皆被擋未落地;
@@ -1257,21 +1258,24 @@ let providers = [
     //2026-12-15 lh1252(使用者指示補上luna新版與haiku訂閱版): claude:haiku-5.5置claude群最末(較弱者在後, 同claude-api:之opus → sonnet → haiku);
     //  codex:gpt-6-luna置codex群最前、gpt-5.6-luna之前(R-CODEX-1②: luna維持群組最前、新版在舊版前); 既有各條之內容與相對次序不動
     {
-        id: 'claude:sonnet', //當前為5.5
+        id: 'claude:sonnet', //當前為5.6
         model: 'sonnet',
         kind: 'claude',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
         //官方2026-09-28發布Sonnet 5.5; 2026-09-30於Claude Code 2.1.285以modelUsage實測別名已指向claude-sonnet-5-5。
-        //用別名則新版Sonnet發布即自動切換(與opus-5.5寫全名之取捨見該條)
+        //2026-12-21發布Sonnet 5.6; 2026-12-22於Claude Code 2.1.354以modelUsage實測別名已指向claude-sonnet-5-6。
+        //用別名則新版Sonnet發布即自動切換(與opus-5.6寫全名之取捨見該條)
     },
     {
-        id: 'claude:opus-5.5',
-        model: 'claude-opus-5-5',
+        id: 'claude:opus-5.6',
+        model: 'claude-opus-5-6',
         kind: 'claude',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
         //2026-09-23新增Opus 5.5(官方2026-09-22發布, API id claude-opus-5-5): Claude Code 2.1.280實測4.9~5.1s,
         //以--output-format json之modelUsage確認實際服務模型為claude-opus-5-5。
-        //刻意寫全名而非別名'opus': 別名當下雖同樣指向5.5(同日實測), 但日後新版Opus發布時會無聲切換,
+        //2026-12-22(da1446)換為Opus 5.6(官方2026-12-21發布, API id claude-opus-5-6): Claude Code 2.1.354以--output-format json之modelUsage
+        //確認claude-opus-5-6之服務模型相符(別名'opus'同日亦指向5.6)。
+        //刻意寫全名而非別名'opus': 別名當下雖同樣指向所寫版本, 但日後新版Opus發布時會無聲切換,
         //全名可令條目行為固定。註: 走訂閱登入態, Opus之單次耗用額度高於Sonnet, 故排在sonnet之後
     },
     {
@@ -1279,7 +1283,7 @@ let providers = [
         model: 'claude-haiku-5-5',
         kind: 'claude',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
-        //2026-12-15新增Haiku 5.5之訂閱登入態版(使用者指示; 原只有API計費之claude-api:haiku-5.5、anthropic:haiku-5.5): 欄位比照claude:opus-5.5, 寫全名之理由同該條。
+        //2026-12-15新增Haiku 5.5之訂閱登入態版(使用者指示; 原只有API計費之claude-api:haiku-5.5、anthropic:haiku-5.5): 欄位比照claude:opus-5.6, 寫全名之理由同該條。
         //〔本機 lh1252〕(Claude Code 2.1.347, 經dispatchAiFallback、本條目設定、quotaGate:false, 工作夾為自成git之空夾): 簡答4.4s回OK、推理題2.6s答對、讀中文檔3.2s正確、
         //要求寫檔7.6s未落地(Write未開放); 另加--output-format json以modelUsage確認實際服務模型為claude-haiku-5-5
     },
@@ -1389,21 +1393,22 @@ let providers = [
     //claude-api:三條(2026-10-24新增, 使用者指示): Claude Code CLI + Anthropic Console之API金鑰計費(與上方claude:訂閱條目同CLI、不同計費路徑, 故為不同供應商)。
     //key由resolveProviders自.env的ANTHROPIC_KEYS展開、dispatchAiFallback逐把注入, dispatchClaude只放進該次子進程環境並移除其他憑證變數與繼承之父Claude Code session連結變數(於Claude Code工作階段內呼叫時, 否則子claude沿用父登入而無視key; 見該檔檔頭);
     //防寫白名單與強度同claude:條目(CLAUDE_READONLY、CLAUDE_EFFORT)。模型寫完整ID(API計費下別名隨CLI版本漂移, 固定ID令計費與行為可預期)。
-    //官方定價(claude-api技能快取, 2026-10-06)每百萬token: Opus 5.5 $4/$20、Sonnet 5.5 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。
+    //官方定價(官方文件pricing頁, 2026-12-22)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。
     //驗證確實走API金鑰: extraArgs加['--output-format','stream-json','--verbose'], 首個system/init事件之apiKeySource須為'ANTHROPIC_API_KEY'。
     //限流/額度不足(2026-10-25起): 帶key之CLI失敗結果加failureKind(stream-json之assistant.error／api_error_status與Claude Code 2.1.302內嵌字樣; 字樣除「Credit balance is too low」外未實測),
     //cooldownMs>0時限流不需coolDetect即冷卻(failureKind為rate-limit); 「沒額度」須經REST交叉確認(見dispatchClaude.mjs檔頭), REST成功則判env-error(呼叫方式或環境錯誤)而非沒額度。
     //--effort high於opus/sonnet/haiku三模型是否皆被Claude Code 2.1.302接受: 本檔撰寫時未發真實請求實測, 由主控實測回填。
+    //2026-12-22(da1446)換為5.6: Claude Code 2.1.354訂閱登入以modelUsage確認claude-opus-5-6、claude-sonnet-5-6(另帶--effort xhigh)之服務模型相符; API金鑰計費路徑未重測。
     {
-        id: 'claude-api:opus-5.5',
-        model: 'claude-opus-5-5',
+        id: 'claude-api:opus-5.6',
+        model: 'claude-opus-5-6',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
     },
     {
-        id: 'claude-api:sonnet-5.5',
-        model: 'claude-sonnet-5-5',
+        id: 'claude-api:sonnet-5.6',
+        model: 'claude-sonnet-5-6',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
@@ -1417,27 +1422,28 @@ let providers = [
     },
     //anthropic:三條(2026-10-24新增, 使用者指示): REST直呼Anthropic Messages API(POST https://api.anthropic.com/v1/messages), 純文字生成、以Console之API金鑰計費。
     //envVar ANTHROPIC_KEYS(同claude-api:條目; 勿用ANTHROPIC_API_KEY, 理由見檔頭【Anthropic API金鑰條目】)。置於清單末端: 全取遞補時最後才耗用API額度。
-    //協定與各模型限制(完整見dispatchApiAnthropic.mjs檔頭【思考與effort】): 皆自適應思考(省略thinking即開, 條目不送thinking)、effort明給high(Opus 5.5與Haiku 5.5之API預設為medium)、
-    //無temperature/top_p/top_k、思考token計入max_tokens(預設16000; 長輸出請於條目或呼叫層覆寫body.max_tokens)。stop_reason處置: max_tokens截斷預設失敗、refusal失敗且整組跳過。
+    //協定與各模型限制(完整見dispatchApiAnthropic.mjs檔頭【思考與effort】): 皆自適應思考(省略thinking即開, 條目不送thinking)、effort明給high(Opus 5.6、Sonnet 5.6與Haiku 5.5之API預設皆為medium)、
+    //無temperature/top_p/top_k、思考token計入max_tokens(預設16000; 長輸出請於條目或呼叫層覆寫body.max_tokens)。stop_reason處置: max_tokens截斷預設失敗、refusal失敗且整組跳過、schema_enforcement_failed失敗(不重試)。
     //限流/額度(官方錯誤碼; 2026-10-25起以failureKind細分類): 429 rate_limit_error(限流)由遞補層內建冷卻觸發並換下一把; 月花費上限之429(error_code enforced_spend_limit_reached)、
     //402 billing_error、400自設花費上限、400「Your credit balance is too low to access the Anthropic API」(第三方回報)皆為no-credit: 換下一把且本次呼叫內同一把不再用於其他官方端點條目、全部金鑰皆沒額度才標quotaExhausted;
     //401 authentication_error、403 permission_error換下一把不冷卻; 400「prompt is too long」與413為context-too-long: 立即結束整個呼叫; 連線失敗/逾時/504為network: 不換金鑰。
-    //定價(claude-api技能快取, 2026-10-06)每百萬token: Opus 5.5 $4/$20、Sonnet 5.5 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。本檔撰寫時未發真實請求, 實測由主控回填。
+    //定價(官方文件pricing頁, 2026-12-22)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。本檔撰寫時未發真實請求, 實測由主控回填。
     {
-        id: 'anthropic:opus-5.5',
-        model: 'claude-opus-5-5',
+        id: 'anthropic:opus-5.6',
+        model: 'claude-opus-5-6',
         kind: 'api-anthropic',
         envVar: 'ANTHROPIC_KEYS',
         effort: EFFORT,
-        //Opus 5.5: 思考不可關閉(disabled與budget_tokens皆400), effort預設medium故明給high; 1M脈絡、輸出上限128K
+        //Opus 5.6: 思考恆開、只收省略thinking或{type:'adaptive'}(disabled與budget_tokens皆400), effort預設medium故明給high; 1M脈絡、輸出上限128K;
+        //須組織允許30天資料保留, 不符者API回400(具零保留資格之組織另計)
     },
     {
-        id: 'anthropic:sonnet-5.5',
-        model: 'claude-sonnet-5-5',
+        id: 'anthropic:sonnet-5.6',
+        model: 'claude-sonnet-5-6',
         kind: 'api-anthropic',
         envVar: 'ANTHROPIC_KEYS',
         effort: EFFORT,
-        //Sonnet 5.5: thinking disabled回400(關思考須用between_tools, 本條目不關); effort預設high(各級重新校準, 與Sonnet 5不同)
+        //Sonnet 5.6: 思考只收省略thinking或{type:'adaptive'}(disabled、budget_tokens與between_tools皆400, between_tools於5.5可用); effort預設medium(5.5為high)故明給high; 1M脈絡、輸出上限128K
     },
     {
         id: 'anthropic:haiku-5.5',

@@ -136,3 +136,8 @@
 - **README 標題守門只在全套才現形**:行為變更各條之標題寫「未發布」者須帶「預計 1.0.N」(`unit-readmeVersions`,排程第 345 項);只跑 `unit-providers*` 子集看不到,首輪全套才紅(本輪標題曾寫「1.0.160 之後」).新增 README 行為變更條目後先單跑 `unit-readmeVersions`.另:文件所列「受影響之測試檔」以 `git status` 為準,不以掃描命中數代替(本輪曾誤記 14 個,實改 11 個).
 - **重疊執行會製造無關失敗**:以 `TaskStop` 停掉背景之「連跑多輪」迴圈後隨即重跑,最終樹第 1 輪出現 2 個與本案無關之失敗(`unit-codexRefsClean` S1;`unit-createAiCaller` 之 `onUsage` 對 `createUsageCounter` 計數 6 對 3,恰為兩倍).二者都用固定之 `test/_tmp/<名>/`(計數器又用固定日期);同檔兩行程並行實測 6 回合有 5 回合重現失敗,單獨連跑 20 次與其後連續 3 輪皆綠.**推定**成因為前一輪被停掉之 mocha 工作者仍在跑(只看到日誌停止成長,但日誌由外層寫、看不到子行程,事後無法直接證明).重跑前須以行程命令列(非日誌)確認本套件已無存活之 mocha／worker;失敗輪不計入「連續全綠」,整輪重算.
 - **update-pks 之對應**:`w-package-tools` 1.1.40 → 1.1.41(devDependency,只被 `toolg/` 建置腳本用;新增 vue／node polyfill 包裝與跨磁碟機之 sourcemap 路徑處理,本套件之 `gDistRollup.mjs` 皆未用到),`compare-closure`／`check-imports` 無使用端引用落空(60 個 specifier 全數可匯入);被擋之安裝腳本 `@parcel/watcher` 本次未重裝、載入正常.
+
+## 2026-12-22 da1446:內建 Claude 條目升版(Opus／Sonnet 5.5 → 5.6)與 `schema_enforcement_failed`
+
+- **升版內建型號要改之處**:`src/providers.mjs` 條目與費率／`effort` 預設註解、`dispatchApiAnthropic` 檔頭與 JSDoc、`dispatchAiFallback`／`dispatchClaude` 範例、README(表、範例、行為變更紀錄)、`rulebook_anthropic.md`,以及**測試中之 id 字面**(16 個既有檔)與 `unit-providersFreeStandingRule` 之 `HASH33` 五列指紋(雜湊含 id、model,改名即變;欄位不變之證明另寫在 `unit-providersClaude56`:新條目映回舊 id／model 後雜湊等於舊值).改測試前先 Grep `opus-5\.5|sonnet-5\.5|claude-(opus|sonnet)-5-5`,逐處分「現行字面／歷史紀錄／agy slug」(agy 型錄尚無 5.6,不動).
+- **「比照 `pause_turn`」不等於行為一致**:`pause_turn` 實際於 `maxRetries > 0` 時會重試(假伺服器 `maxRetries: 2` 送 3 次),新分支另在 `isFinal` 明列才不重試;參考既有分支時以實跑確認其重試與遞補行為,不只看失敗形狀.

@@ -68,7 +68,7 @@ describe('內建Anthropic條目整合(resolveProviders → dispatchAiFallback)',
     }
 
     let env = { ANTHROPIC_KEYS: ` ${K1} , ${K2},` }
-    let models = { 'opus-5.5': 'claude-opus-5-5', 'sonnet-5.5': 'claude-sonnet-5-5', 'haiku-5.5': 'claude-haiku-5-5' }
+    let models = { 'opus-5.6': 'claude-opus-5-6', 'sonnet-5.6': 'claude-sonnet-5-6', 'haiku-5.5': 'claude-haiku-5-5' }
 
     it('anthropic:三條: 以展開之金鑰、完整模型ID、effort high、x-api-key與anthropic-version送出請求(第1把金鑰先用, 成功後游標前進)', async function() {
         let rp = resolveProviders(providersAll, {

@@ -12,7 +12,7 @@ netGuard()
 
 //規格(lh1252, 2026-12-15, 使用者指示「w-dispatch-ai內似乎沒內建gpt luna、claude haiku, 若是再補上」):
 //  S1 新增codex:gpt-6-luna, 欄位比照codex:gpt-5.6-luna(唯讀沙箱、強度high、無envVar), 置codex群最前(帳本R-CODEX-1②: luna維持群組最前、新版在舊版前);
-//  S2 新增claude:haiku-5.5(訂閱登入態), 欄位比照claude:opus-5.5(只開讀類工具、強度high、無envVar), 置claude群最末;
+//  S2 新增claude:haiku-5.5(訂閱登入態), 欄位比照claude:opus-5.6(只開讀類工具、強度high、無envVar), 置claude群最末(2026-12-22 da1446: opus-5.5改名opus-5.6);
 //  S3 既有各條之內容與相對次序不變(內容雜湊見unit-providersFreeStandingRule); API計費之兩條haiku保留;
 //  S4 pick指名者展開為條目(不入missing、不入skipped), 經遞補層轉成之命令列正確。
 //本檔只用假CLI(回聲argv), 不呼叫任何AI服務; 真CLI之實跑紀錄見providers.mjs各條註解。
@@ -45,19 +45,19 @@ describe('providers: codex:gpt-6-luna與claude:haiku-5.5(lh1252)', function() {
         assert.strict.deepEqual(strip(e), strip(get('codex:gpt-5.6-luna')[0]))
     })
 
-    it('S2 claude:haiku-5.5存在且唯一; 除id與model外之欄位與claude:opus-5.5深相等(無envVar, 即訂閱登入態); API計費之兩條haiku仍在', function() {
+    it('S2 claude:haiku-5.5存在且唯一; 除id與model外之欄位與claude:opus-5.6深相等(無envVar, 即訂閱登入態); API計費之兩條haiku仍在', function() {
         let e = get(HAIKU)[0] || {}
         assert.strict.deepEqual([get(HAIKU).length, e.kind, e.model, 'envVar' in e], [1, 'claude', 'claude-haiku-5-5', false])
-        assert.strict.deepEqual(strip(e), strip(get('claude:opus-5.5')[0]))
+        assert.strict.deepEqual(strip(e), strip(get('claude:opus-5.6')[0]))
         assert.strict.deepEqual(['claude-api:haiku-5.5', 'anthropic:haiku-5.5'].map((id) => get(id).map((p) => [p.model, p.envVar])), [[['claude-haiku-5-5', 'ANTHROPIC_KEYS']], [['claude-haiku-5-5', 'ANTHROPIC_KEYS']]])
     })
 
-    it('S1、S2 位置: claude群為sonnet、opus-5.5、haiku-5.5, 緊接codex群為gpt-6-luna、gpt-5.6-luna、gpt-6.2-sol、gpt-6.1-terra、gpt-6.1-sol', function() {
+    it('S1、S2 位置: claude群為sonnet、opus-5.6、haiku-5.5, 緊接codex群為gpt-6-luna、gpt-5.6-luna、gpt-6.2-sol、gpt-6.1-terra、gpt-6.1-sol', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf('claude:sonnet')
         assert.strict.deepEqual(ids.slice(i, i + 9), [
             'claude:sonnet',
-            'claude:opus-5.5',
+            'claude:opus-5.6',
             HAIKU,
             LUNA6,
             'codex:gpt-5.6-luna',

@@ -209,22 +209,22 @@ describe('resolveCatalogue', function() {
     // 規格句: 逾時patch與呼叫端opt.patch逐id淺合併且後者優先
     it('呼叫端patch與逾時patch逐id淺合併，呼叫端優先；patch其他欄位一併生效', function() {
         let r = resolveCatalogue({
-            pick: ['claude:sonnet', 'claude:opus-5.5'],
+            pick: ['claude:sonnet', 'claude:opus-5.6'],
             timeoutMs: 300000,
             providerTimeouts: { 'claude:sonnet': 360000 },
-            patch: { 'claude:sonnet': { timeoutMs: 111, effort: 'high' }, 'claude:opus-5.5': { model: 'opus-x' } },
+            patch: { 'claude:sonnet': { timeoutMs: 111, effort: 'high' }, 'claude:opus-5.6': { model: 'opus-x' } },
         })
         let t = r.resolved.table
         assert.strict.equal(t['claude:sonnet'].timeoutMs, 111) //呼叫端優先
         assert.strict.equal(t['claude:sonnet'].effort, 'high')
-        assert.strict.equal(t['claude:opus-5.5'].timeoutMs, 300000) //patch未給timeoutMs者保留逾時三層結果
-        assert.strict.equal(t['claude:opus-5.5'].model, 'opus-x')
+        assert.strict.equal(t['claude:opus-5.6'].timeoutMs, 300000) //patch未給timeoutMs者保留逾時三層結果
+        assert.strict.equal(t['claude:opus-5.6'].model, 'opus-x')
     })
 
     //(2026-11-23 tdai2 改寫: 修前斷言「patch非物件整份略過」; patch可覆寫任意欄位(含model), 給了而非物件改為同步throw、不略過——帳本R-SAFEOPT-1規則11;
     // 2026-11-23 tdai2b 再改寫: patch內逐id之非物件值(原仍略過)亦同步throw, undefined、null為未給該id; 細案見unit-patchCatalogueConfig P1)
     it('patch內各id之值為undefined、null(未給該id)照舊; 給了而非一般物件同步throw; patch本身給了而非物件同步throw(未給照舊)', function() {
-        let a = resolveCatalogue({ pick: ['claude:sonnet'], timeoutMs: 5, patch: { 'claude:sonnet': undefined, 'claude:opus-5.5': null } })
+        let a = resolveCatalogue({ pick: ['claude:sonnet'], timeoutMs: 5, patch: { 'claude:sonnet': undefined, 'claude:opus-5.6': null } })
         assert.strict.equal(a.resolved.table['claude:sonnet'].timeoutMs, 5)
         assert.strict.throws(() => resolveCatalogue({ pick: ['claude:sonnet'], timeoutMs: 5, patch: { 'claude:sonnet': 'bad' } }), /^Error: patch values must be objects when given \(1 invalid, first got string\)/)
         assert.strict.throws(() => resolveCatalogue({ pick: ['claude:sonnet'], timeoutMs: 5, patch: 'bad' }), /^Error: patch must be an object when given/)

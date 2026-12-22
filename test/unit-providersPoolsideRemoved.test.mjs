@@ -96,8 +96,8 @@ describe('providers: 內建條目不含poolside(2026-11-21移除laguna兩條目)
         let r = [runs, ids[iLastAgnes + 1], ids.slice(-6)]
         let rr = [
             ['oc', 'ocgo', 'agy', 'claude', 'codex', 'typesafe', 'zen', 'agnes', 'claude-api', 'anthropic'],
-            'claude-api:opus-5.5',
-            ['claude-api:opus-5.5', 'claude-api:sonnet-5.5', 'claude-api:haiku-5.5', 'anthropic:opus-5.5', 'anthropic:sonnet-5.5', 'anthropic:haiku-5.5'],
+            'claude-api:opus-5.6',
+            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5'],
         ]
         assert.strict.deepEqual(r, rr)
     })
@@ -190,7 +190,7 @@ describe('文件同步: providers.mjs檔頭漂移紀錄與README(2026-11-21)', f
 
     it('src/dispatchAiFallback.mjs之id命名規則範例不以已移除之laguna／poolside條目為例(改用仍存在之條目)', function() {
         let s = read('src/dispatchAiFallback.mjs')
-        assert.strict.deepEqual([/laguna|poolside/i.test(s), s.includes('\'claude:sonnet\' / \'claude-api:sonnet-5.5\' / \'anthropic:sonnet-5.5\'')], [false, true])
+        assert.strict.deepEqual([/laguna|poolside/i.test(s), s.includes('\'claude:sonnet\' / \'claude-api:sonnet-5.6\' / \'anthropic:sonnet-5.6\'')], [false, true])
     })
 
     it('README: 行為變更第78條載明移除之兩個id、依據(兩個版本代號)、37 → 35、pick落入missing、patch無作用、POOLSIDE_KEYS已無內建條目使用、自訂條目不受影響', function() {
