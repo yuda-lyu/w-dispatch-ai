@@ -82,9 +82,11 @@ import retryRestCall from './retryRestCall.mjs'
 //   output_config: { effort }(effort選項)。不送stream(非串流, 見下)、不送tools、不送temperature/top_p/top_k。
 //
 // 【思考與effort(各模型限制; providers.mjs之anthropic:條目引用)】
-//   claude-opus-5-5 / claude-sonnet-5-5 / claude-haiku-5-5皆為自適應思考: 省略thinking欄位即開啟, 故本轉接器預設不送thinking。
-//   - Opus 5.5: 思考不可關閉——thinking:{type:'disabled'}與{type:'enabled',budget_tokens}在任何effort下皆回400; effort為唯一調節手段, API預設medium(非high), 故條目明給high。
-//   - Sonnet 5.5: thinking:{type:'disabled'}回400(關思考須用{type:'between_tools'}, 僅effort high以下可用); API預設effort high。
+//   claude-opus-5-6 / claude-sonnet-5-6 / claude-haiku-5-5皆為自適應思考: 省略thinking欄位即開啟, 故本轉接器預設不送thinking。
+//   - Opus 5.6: 思考恆開、不可關閉——只收省略thinking或{type:'adaptive'}; effort為唯一調節手段, API預設medium(非high), 故條目明給high。
+//     另須組織允許30天資料保留, 不符者API回400(具零保留資格之組織另計)。
+//   - Sonnet 5.6: 同Opus 5.6只收省略thinking或{type:'adaptive'}; {type:'disabled'}、{type:'enabled',budget_tokens}與{type:'between_tools'}(Sonnet 5.5可用)皆回400;
+//     API預設effort medium(Sonnet 5.5為high), 故條目明給high。
 //   - Haiku 5.5: 預設自適應思考; {type:'disabled'}僅effort low~high可用(xhigh/max回400); API預設effort medium。
 //   - 三者皆已移除temperature/top_p/top_k(非預設值回400), 本轉接器不送; 亦不支援assistant預填(prefill, 回400)。
 //   - 思考預設display為omitted(thinking區塊的thinking字串為空, 僅signature), 思考token計入max_tokens且不另列於usage——
@@ -102,6 +104,9 @@ import retryRestCall from './retryRestCall.mjs'
 //                stop_details置stderr; 不重試, 遞補層視為與金鑰無關而整組跳過(同請求換金鑰必然再被拒); 由遞補鏈下一個條目接手
 //   tool_use     本轉接器不支援工具, TOOL_CALLS_UNSUPPORTED(errorType tool-unsupported), 同其他REST轉接器
 //   pause_turn   僅伺服器工具會出現(本轉接器不送工具), 保守視為未完成: INCOMPLETE_RESPONSE(errorType incomplete, 非截斷)
+//   schema_enforcement_failed   Claude Opus 5.6／Sonnet 5.6之結構化輸出或strict工具(本轉接器不送, 呼叫端可經opt.body帶入)而模型未能產生合schema之內容(HTTP 200):
+//                不可當成功, 同pause_turn之失敗形狀(INCOMPLETE_RESPONSE、errorType incomplete、非截斷, 部分文字置stdout、原始本體置stderr), 不重試;
+//                不受validate與acceptTruncated改判。遞補層同pause_turn(換組內下一把金鑰, 用盡後接下一個條目)
 //   結果之finishReason為stop_reason小寫原值(end_turn、max_tokens、refusal…), truncated僅max_tokens為true。
 //
 // 【HTTP錯誤(皆errorType http、code為狀態碼、error為'HTTP &lt;碼>', 原始本體置stderr, 另帶apiErrorType取自error.type)】
@@ -135,8 +140,9 @@ let ANTHROPIC_VERSION = '2023-06-01'
 let DEFAULT_MAX_TOKENS = 16000
 let DEFAULT_TIMEOUT_MS = dfTimeoutMs //全套件統一預設300000
 let DEFAULT_RETRY_DELAY_MS = 5000
+let STOP_SCHEMA_FAILED = 'schema_enforcement_failed' //結構化輸出／strict工具之終止原因(見檔頭【stop_reason處置】)
 
-//effort有效值(Opus 5.5 / Sonnet 5.5 / Haiku 5.5皆支援五檔)為ANTHROPIC_EFFORTS(readSafeOpt.mjs, 轉接器與遞補層共用之單一來源); 給了而不在其內者以params回報(規則11)
+//effort有效值(low/medium/high/xhigh/max)為ANTHROPIC_EFFORTS(readSafeOpt.mjs, 轉接器與遞補層共用之單一來源); 給了而不在其內者以params回報(規則11)
 
 //非機密之標頭(其值出現在錯誤本體中不應被遮蔽): 版本與beta旗標; Content-Type與Accept-Encoding已由secretHeaderValues排除
 let PUBLIC_HEADERS = ['anthropic-version', 'anthropic-beta']
@@ -331,13 +337,14 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
         })
     }
 
-    //pause_turn, 僅伺服器工具會出現(本轉接器不送工具), 保守視為未完成
-    if (finishReason === 'pause_turn') {
+    //pause_turn(僅伺服器工具會出現, 本轉接器不送工具)保守視為未完成;
+    //schema_enforcement_failed(呼叫端經opt.body帶結構化輸出或strict工具而模型未能產生合schema之內容)不可當成功, 同一失敗形狀
+    if (finishReason === 'pause_turn' || finishReason === STOP_SCHEMA_FAILED) {
         return mkResult({
             stdout: strTruncate(red(text), 500, optTruncate),
             stderr: strTruncate(red(txt), 500, optTruncate),
             code: res.status,
-            error: 'INCOMPLETE_RESPONSE: stop_reason=pause_turn',
+            error: `INCOMPLETE_RESPONSE: stop_reason=${finishReason}`,
             errorType: 'incomplete',
             usage,
             ...fin,
@@ -417,7 +424,7 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
  * 免安裝CLI、免預先登入，給key＋model即可呼叫；僅供純文字生成(素材已在prompt內之任務)——
  * 需要讀本機檔案、grep、執行指令等工具能力時，請改用CLI類kind(claude，並給key以API金鑰計費)；
  * 思考與effort依各模型現行規則(見檔頭【思考與effort】)：預設不送thinking(自適應思考)，effort以output_config.effort送出；
- * stop_reason之處置見檔頭：max_tokens預設失敗(截斷)、refusal失敗且遞補層整組跳過、tool_use不支援；
+ * stop_reason之處置見檔頭：max_tokens預設失敗(截斷)、refusal失敗且遞補層整組跳過、tool_use不支援、pause_turn與schema_enforcement_failed失敗(incomplete、非截斷)；
  * 錯誤依HTTP狀態碼分流：4xx(429除外)為客戶端錯誤不重試，429/5xx(含529)/網路錯誤/逾時依maxRetries線性退避重試；
  * key只置於x-api-key標頭，錯誤路徑之任何文字皆遮蔽key與sk-ant-樣式；
  * 結果結構與逾時/驗證失敗之error字樣對齊execCli，可直接作為dispatchAi與dispatchAiFallback之kind('api-anthropic')使用；
@@ -425,11 +432,11 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
  *
  * @param {String} prompt 輸入提示詞字串，作為user訊息置於HTTP body
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
- * @param {String} opt.model 輸入模型ID字串，例如'claude-opus-5-5'、'claude-sonnet-5-5'、'claude-haiku-5-5'(完整ID，不加日期後綴)；Messages API無預設模型故必填
+ * @param {String} opt.model 輸入模型ID字串，例如'claude-opus-5-6'、'claude-sonnet-5-6'、'claude-haiku-5-5'(完整ID，不加日期後綴)；Messages API無預設模型故必填
  * @param {String} [opt.key=''] 輸入Anthropic API金鑰字串(sk-ant-…)，置於x-api-key標頭，未給(undefined、null、'')代表不帶認證標頭(僅供不需金鑰之閘道；直連官方端點會回401)；給了非字串之值回params且不送請求(帳本R-KEYOPT-1)
  * @param {String} [opt.baseURL='https://api.anthropic.com'] 輸入API基底網址字串(不含/v1，尾端/v1會被去除)，將於尾端接上/v1/messages，未給(undefined、null)用官方端點，給了而非非空字串(含'')以params回報、不送請求(不退回官方端點使金鑰改送官方；排程第553項)
  * @param {String} [opt.system=''] 輸入system提示詞字串，置於頂層system欄位(非messages內之角色)，預設''代表不帶
- * @param {String} [opt.effort=''] 輸入思考強度字串，'low'、'medium'、'high'、'xhigh'、'max'之一，以output_config.effort送出，預設''代表不送(由API依模型決定：Opus 5.5與Haiku 5.5為medium，Sonnet 5.5為high)；未給(undefined、null、'')才不送，給了而不在五個值內以params回報、不送請求(不改用API預設檔位；影響計費之opt，帳本R-SAFEOPT-1規則11)
+ * @param {String} [opt.effort=''] 輸入思考強度字串，'low'、'medium'、'high'、'xhigh'、'max'之一，以output_config.effort送出，預設''代表不送(由API依模型決定：Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium)；未給(undefined、null、'')才不送，給了而不在五個值內以params回報、不送請求(不改用API預設檔位；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {Object} [opt.body={}] 輸入額外請求本體物件(如max_tokens、thinking、output_config、fallbacks)，將併入預設body(同名鍵以此為準)，預設{}。預設body為{ model, max_tokens: 16000, messages, system?, output_config? }。未給(undefined、null)為空物件，給了而非一般物件(字串、數字、陣列等)以params回報、不送請求(不略過而用預設max_tokens；帳本R-SAFEOPT-1規則11)。注意本轉接器不支援工具，帶入tools而模型回tool_use時一律以TOOL_CALLS_UNSUPPORTED回報失敗，需要工具請改用CLI類kind
  * @param {Object} [opt.headers={}] 輸入額外請求標頭物件，同名鍵(不分大小寫)覆寫預設標頭而不重複送出；預設標頭含'anthropic-version: 2023-06-01'與'Accept-Encoding: identity'，預設{}
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將中止請求(含回應串流讀取)，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
@@ -637,6 +644,11 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
                 return true
             }
 
+            //schema_enforcement_failed為模型端對該schema之產出失敗, 同一請求重送即再次計費, 不重試(2026-12-22 da1446)
+            if (r.finishReason === STOP_SCHEMA_FAILED) {
+                return true
+            }
+
             //沒額度(含月花費上限之429，該情形無retry-after且持續失敗)與脈絡過長皆為決定性(2026-10-25外審#6)
             if (r.failureKind === 'no-credit' || r.failureKind === 'context-too-long') {
                 return true
@@ -665,7 +677,7 @@ export default dispatchApiAnthropic
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 20 2026 17:07:52 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 22 2026 10:04:39 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
