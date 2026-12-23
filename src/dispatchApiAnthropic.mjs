@@ -3,7 +3,7 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
@@ -19,6 +19,7 @@ import describeNonJsonBody from './describeNonJsonBody.mjs'
 import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
 import { readAttemptHints } from './attemptDeadline.mjs'
 import retryRestCall from './retryRestCall.mjs'
+import mergeHeaders from './mergeHeaders.mjs'
 
 
 // dispatchApiAnthropic.mjs — 以fetch直呼Anthropic Messages API(POST /v1/messages), 以Console之API金鑰計費
@@ -33,13 +34,14 @@ import retryRestCall from './retryRestCall.mjs'
 //   output_config: { effort }(effort選項)。不送stream(非串流, 見下)、不送tools、不送temperature/top_p/top_k。
 //
 // 【思考與effort(各模型限制; providers.mjs之anthropic:條目引用)】
-//   claude-opus-5-6 / claude-sonnet-5-6 / claude-haiku-5-5皆為自適應思考: 省略thinking欄位即開啟, 故本轉接器預設不送thinking。
+//   claude-opus-5-6 / claude-sonnet-5-6 / claude-haiku-5-5 / claude-fable-5-2皆為自適應思考: 省略thinking欄位即開啟, 故本轉接器預設不送thinking。
 //   - Opus 5.6: 思考恆開、不可關閉——只收省略thinking或{type:'adaptive'}; effort為唯一調節手段, API預設medium(非high), 故條目明給high。
 //     另須組織允許30天資料保留, 不符者API回400(具零保留資格之組織另計)。
 //   - Sonnet 5.6: 同Opus 5.6只收省略thinking或{type:'adaptive'}; {type:'disabled'}、{type:'enabled',budget_tokens}與{type:'between_tools'}(Sonnet 5.5可用)皆回400;
 //     API預設effort medium(Sonnet 5.5為high), 故條目明給high。
 //   - Haiku 5.5: 預設自適應思考; {type:'disabled'}僅effort low~high可用(xhigh/max回400); API預設effort medium。
-//   - 三者皆已移除temperature/top_p/top_k(非預設值回400), 本轉接器不送; 亦不支援assistant預填(prefill, 回400)。
+//   - Fable 5.2: 同Opus 5.6只收省略thinking或{type:'adaptive'}, 亦須允許30天資料保留; API預設effort為high(與上列三者不同)。
+//   - 四者皆已移除temperature/top_p/top_k(非預設值回400), 本轉接器不送; 亦不支援assistant預填(prefill, 回400)。
 //   - 思考預設display為omitted(thinking區塊的thinking字串為空, 僅signature), 思考token計入max_tokens且不另列於usage——
 //     故max_tokens須為思考與回覆預留空間; 預設16000(非串流之安全上限量級: 官方SDK對預期逾10分鐘之非串流請求拒絕送出, 約對應max_tokens>21333;
 //     本轉接器不串流, 需要更大輸出請改用批次或自行串流, 或確認網路對長連線的閒置容忍)。
@@ -387,7 +389,7 @@ async function callOnce(url, headers, bodyText, timeoutMs, validator, acceptTrun
  * @param {String} [opt.key=''] 輸入Anthropic API金鑰字串(sk-ant-…)，置於x-api-key標頭，未給(undefined、null、'')代表不帶認證標頭(僅供不需金鑰之閘道；直連官方端點會回401)；給了非字串之值回params且不送請求(帳本R-KEYOPT-1)
  * @param {String} [opt.baseURL='https://api.anthropic.com'] 輸入API基底網址字串(不含/v1，尾端/v1會被去除)，將於尾端接上/v1/messages，未給(undefined、null)用官方端點，給了而非非空字串(含'')以params回報、不送請求(不退回官方端點使金鑰改送官方；排程第553項)
  * @param {String} [opt.system=''] 輸入system提示詞字串，置於頂層system欄位(非messages內之角色)，預設''代表不帶
- * @param {String} [opt.effort=''] 輸入思考強度字串，'low'、'medium'、'high'、'xhigh'、'max'之一，以output_config.effort送出，預設''代表不送(由API依模型決定：Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium)；未給(undefined、null、'')才不送，給了而不在五個值內以params回報、不送請求(不改用API預設檔位；影響計費之opt，帳本R-SAFEOPT-1規則11)
+ * @param {String} [opt.effort=''] 輸入思考強度字串，'low'、'medium'、'high'、'xhigh'、'max'之一，以output_config.effort送出，預設''代表不送(由API依模型決定：Opus 5.6、Sonnet 5.6與Haiku 5.5為medium、Fable 5.2為high)；未給(undefined、null、'')才不送，給了而不在五個值內以params回報、不送請求(不改用API預設檔位；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {Object} [opt.body={}] 輸入額外請求本體物件(如max_tokens、thinking、output_config、fallbacks)，將併入預設body(同名鍵以此為準)，預設{}。預設body為{ model, max_tokens: 16000, messages, system?, output_config? }。未給(undefined、null)為空物件，給了而非一般物件(字串、數字、陣列等)以params回報、不送請求(不略過而用預設max_tokens；帳本R-SAFEOPT-1規則11)。注意本轉接器不支援工具，帶入tools而模型回tool_use時一律以TOOL_CALLS_UNSUPPORTED回報失敗，需要工具請改用CLI類kind
  * @param {Object} [opt.headers={}] 輸入額外請求標頭物件，同名鍵(不分大小寫)覆寫預設標頭而不重複送出；預設標頭含'anthropic-version: 2023-06-01'與'Accept-Encoding: identity'，預設{}
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將中止請求(含回應串流讀取)，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
@@ -511,7 +513,7 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //maxRetries, 次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1)
     let rd = quietReader(opt)
@@ -537,19 +539,11 @@ async function dispatchApiAnthropic(prompt, opt = {}) {
     body = { ...body, ...bodyExtra }
 
     //headers, 預設標頭之後併入headersExtra(同名鍵不分大小寫覆寫: fetch對大小寫不同的同名標頭會合併成逗號串, 金鑰與版本不可被合併)
-    let headers = { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity', 'anthropic-version': ANTHROPIC_VERSION }
-    if (isestr(key)) {
-        headers['x-api-key'] = key
-    }
-    for (let k of Object.keys(headersExtra)) {
-        let lk = k.toLowerCase()
-        for (let hk of Object.keys(headers)) {
-            if (hk.toLowerCase() === lk) {
-                delete headers[hk]
-            }
-        }
-        headers[k] = headersExtra[k]
-    }
+    let headers = mergeHeaders(
+        { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity', 'anthropic-version': ANTHROPIC_VERSION },
+        isestr(key) ? { 'x-api-key': key } : {},
+        headersExtra,
+    )
 
     //body, 送出前序列化一次(BigInt、循環參照、toJSON或getter拋錯等以params回報), 重試共用同一字串
     let bodyText = ''

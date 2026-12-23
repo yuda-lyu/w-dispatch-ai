@@ -16,7 +16,7 @@ import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import cliSpawnGate, { DEFAULT_MIN_ATTEMPT_MS } from './cliSpawnGate.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { judgeTruncated } from './checkTruncation.mjs'
 import { awaitUserFn, callHookSync, validateNote } from './callUserFn.mjs'
@@ -266,7 +266,7 @@ async function runExecCli(exe, args, opt0 = {}) {
     //validator, 規則字串與自訂函式皆由本層判定; 無有效規則則不驗證
     //timeoutMs, 兩路(有無validate)同一預設: 1～2147483647之整數才採用, 無效(含超過計時器上限)回退全套件統一之dfTimeoutMs(四家轉接器皆已正規化後傳入, 此為直呼本函數時之一致性;
     //判定同wsemi execCli(1.9.59起iseint之timer), 但無效時用本套件之預設而非execCli自有之120000, 不夾上限; 帳本R-TIMEOUT-1)
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfTimeoutMs)
 
     //spawnGate／spawnGateKind為本層自用鍵(不轉傳execCli): 每次spawn前經cliSpawnGate守門(見cliSpawnGate.mjs); kind未給(直呼本函數)則不守門
     //spawnGateHints為遞補層傳入之提示({ shouldStop, deadlineAt, minAttemptMs }, 見dispatchAiFallback), 令預設情形下守門等待亦可被中止、計入budgetMs
@@ -346,7 +346,7 @@ async function runExecCli(exe, args, opt0 = {}) {
         let ed = effDeadline()
         return { aborted: get(g, 'aborted', false) === true, tmo: ran ? capByDeadline(ed) : timeoutMs, callerBound: ran && hints !== null && ed.callerBound, ed }
     }
-    //輸出尾端擷取與機密值名單(失敗診斷用, 見檔頭【失敗診斷與成功欄位】): 擷取器於每次spawn重置, 故取到的是最後一次嘗試之輸出
+    //輸出尾端擷取與機密值名單(失敗診斷用, 見檔頭【失敗診斷與成功欄位】): 擷取器於每次嘗試開始時重置, 故取到的是最後一次嘗試之輸出
     let cap = createTailCapture()
     let diagSecrets = (Array.isArray(get(opt, 'diagSecrets', null)) ? opt.diagSecrets : []).filter((v) => isestr(v))
 
@@ -390,7 +390,7 @@ async function runExecCli(exe, args, opt0 = {}) {
         }
         catch {}
     }
-    let trDelayMs = castTimerMs(get(trObj, 'delayMs', null), TRANSIENT_RETRY_DEFAULTS.delayMs) //交wsemi delay(計時器): 超過2147483647者無效(wsemi delay對其改用10毫秒)
+    let trDelayMs = readTimerMs(trObj, 'delayMs', TRANSIENT_RETRY_DEFAULTS.delayMs) //交wsemi delay(計時器): 超過2147483647者無效(wsemi delay對其改用10毫秒)
     let trFastMs = quietReader(trObj).int('fastMs', TRANSIENT_RETRY_DEFAULTS.fastMs, { min: 1 })
     let trOn = sgKind === TRANSIENT_KIND
     let trTrace = getTrace(snapOwn({ onTrace: get(opt, 'onTrace', null) })) //觀察回調: 與execCli共用同一opt.onTrace(凍結事件、同步、拋錯忽略、未給時為null); 無原型之交接物件
@@ -573,11 +573,11 @@ async function runExecCli(exe, args, opt0 = {}) {
     }
     let userTrace = get(base, 'onTrace', null)
 
-    //觀察回調: 擷取器於每次spawn重置、記下done之reason(有驗證且有期限之接管據以沿用execCli之不重試判準); 其餘事件原樣交呼叫端,
+    //觀察回調: 擷取器於每次嘗試開始(attempt; 含同步起不來而無spawn事件者)重置、記下done之reason(有驗證且有期限之接管據以沿用execCli之不重試判準); 其餘事件原樣交呼叫端,
     //唯經重試接縫中止時execCli之done之reason為'stopped', 對應回修前之'exhausted'(見檔頭【重試接縫】⑤)
     base.onTrace = (ev) => {
         let t = get(ev, 'type', '')
-        if (t === 'spawn') {
+        if (t === 'attempt') {
             cap.reset() //新一次嘗試(含execCli內部重試)開始, 前次輸出不混入尾段
         }
         if (t === 'done') {

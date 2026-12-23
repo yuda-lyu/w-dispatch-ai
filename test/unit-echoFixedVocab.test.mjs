@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import { readDirsOpt, checkSafeOpts } from '../src/readSafeOpt.mjs'
 import { readKeys } from '../src/readKeyOpt.mjs'
@@ -9,7 +10,6 @@ import logAiOutcome from '../src/wkf/logAiOutcome.mjs'
 import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import cliSpawnGate, { createGateState } from '../src/cliSpawnGate.mjs'
 import { redactApiKeyText } from '../src/redactText.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -230,6 +230,7 @@ describe('E8 記錄接收函數之成員查找(logAiOutcome)', function() {
         let hits = []
         for (let n of names) {
             assert.ok(!Object.hasOwn(Object.prototype, n), `Object.prototype already has ${n}`)
+            // eslint-disable-next-line no-extend-native -- 刻意污染原型以驗防護, finally內還原
             Object.defineProperty(Object.prototype, n, { value: (m) => hits.push([n, m]), configurable: true, writable: true, enumerable: false })
         }
         try {
@@ -271,6 +272,7 @@ describe('E8 記錄接收函數之成員查找(logAiOutcome)', function() {
             constructor() {
                 this.lines = []
             }
+
             info(m) {
                 this.lines.push(m)
             }

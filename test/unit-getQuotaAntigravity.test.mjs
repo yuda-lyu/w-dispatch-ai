@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import crypto from 'crypto'
 import fs from 'fs'
@@ -6,7 +7,6 @@ import { fileURLToPath } from 'url'
 import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

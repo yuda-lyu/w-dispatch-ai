@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
@@ -35,8 +35,8 @@ let entrySrc = (id) => {
     if (i < 0) {
         return ''
     }
-    let j = providersSrc.indexOf('id: \'', i + 10)
-    return providersSrc.slice(i, j < 0 ? undefined : j)
+    let m = /^[\s\S]*?\r?\n {4}\},\r?\n/.exec(providersSrc.slice(i)) //至該條目之結尾括號(原始檔可為CRLF或LF); 不含下一條目之前置註解
+    return m === null ? '' : m[0]
 }
 
 //註記: 本機實測了什麼(以「〔本機實測〕」與「本機未實測」標示); 依任務書〈必要之測試〉實呼金絲雀之範圍

@@ -1,6 +1,7 @@
 # 規則帳本(類型:safeopt 安全相關純量 opt)
 
 > 2026-11-22 tdai1(排程第 553 項)立.類型說明:影響安全或計費之純量 opt「給了而無效即拒絕」之判定單一來源 `readSafeOpt`(R-SAFEOPT-1);金鑰型 opt(`key`／`keys`)之同類規則見 `rulebook_keyopt.md` R-KEYOPT-1(`readKeyOpt.mjs`;2026-11-25 起自 `rulebook_anthropic.md` 抽出);規則 11 之本文(2026-11-25 起)見 `rulebook_safeoptbilling.md`.主檔索引見 `sgud/rule/rulebook.md`.
+> 2026-12-23 da1472:同一原則擴及「連到哪裡、寫到哪裡、用哪個來源之金鑰、查哪個帳號」之設定(額度讀者之端點與開關、狀態檔路徑、`envFile`、條目 `envVar`、`email` 等),規則與站點全集見 `rulebook_da1472.md` R-TARGETOPT-1.
 > 來源:跨套件規格〈輸入參數之檢測機制〉§11〈安全相關 opt 為 K3 之例外〉(使用者 2026-11-16「W-08、W-09:照建議」:影響演算法、校驗、是否連網、下載來源、取哪些檔之 opt 給了而無效即拒絕〔fail-closed〕,不改用預設;2026-11-17 影響下單數量或金額者視同)、K9(訊息不回顯輸入值);dai492i2 報告 R4(codex `sandbox`、claude／agy `skipPermissions`、agy `addDirs`、REST `baseURL`、各家 `exe`／`cwd`)與 R5(A3、B2、C1、A5、A7);主控裁示(排程第 553 項):照辦.
 
 ## R-SAFEOPT-1 影響安全或計費之純量 opt 給了而無效即以 `params` 拒絕,不退回較寬或官方之預設
@@ -56,6 +57,7 @@
 ### 對應測試
 
 - `test/unit-safeOpts.test.mjs`(28 案:CLI 四家 `exe`／`cwd` 各 2、`sandbox`、`skipPermissions`×2、`addDirs`、REST 四家 `baseURL`＋探測／用量之 `baseURL`、A3 與額度讀者路徑各案、B2、C1、A5 兩案〔不可讀設定、`length` 非合法長度與逾 10000 把〕、A7 兩案、`checkSafeOpts` 一案等);假 CLI、全域 `fetch` 換為記錄替身、額度讀者指向空之暫存目錄,**不呼叫任何外部服務**;`before` 把 PATH 換成移除真 CLI(claude、opencode、codex、agy)資料夾者、`after` 還原(修前之無效 `exe` 會退回 PATH 上之真 CLI;自包含,不依賴外部包裝).
+- 讀取器之回傳形狀:`test/unit-readSafeOptShape.test.mjs`(2026-12-23 da1472c;`readSafeOpt` 之各讀取器與 `readKeys` 對「未給、有效、無效、不可讀」逐一比對整個回傳物件——多數呼叫端只取 `err` 或 `value` 其一,少一欄時各入口之行為案看不出來).
 - 修前紅:HEAD 快照(`git archive HEAD`)上 28 案中 26 failing／2 passing(後者為 `OpenaiCompat`／`Responses` 之 `baseURL` 保持案;`checkSafeOpts` 案於案內動態匯入新模組).
 - 既有三案因契約改變而改寫(舊斷言「給了而無效退回預設」):`test/unit-dispatchCodex.test.mjs`「sandbox…」、`test/unit-dispatchClaude.test.mjs`「skipPermissions…」、`test/unit-opencodeGoUsage.test.mjs`「baseURL…」;其餘既有案未因本規則而改.
 

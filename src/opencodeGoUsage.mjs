@@ -2,7 +2,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import redactText from './redactText.mjs'
 import fetchQuotaJson from './quota/fetchQuotaJson.mjs'
@@ -197,7 +197,7 @@ async function run(opt, t0, setKey) {
     let url = baseURL.replace(/\/+$/, '') + '/usage'
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //GET＋Bearer, 端點只認Authorization: Bearer; redact令對端回顯之金鑰不入錯誤訊息
     let r = await fetchQuotaJson(url, {

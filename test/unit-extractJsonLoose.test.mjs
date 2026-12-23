@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

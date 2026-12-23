@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAiFallback, * as fallbackNs from '../src/dispatchAiFallback.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -76,6 +76,15 @@ describe('dispatchAiFallback 封頂逾時(budget-cut)與提前返回(da402 DA-1�
                 judgeBudgetCut({ ...base, appliedTimeoutMs: null }),
             ]
             assert.strict.deepEqual(r, [true, false, false, false, false, true, false])
+        })
+
+        it('四個毫秒值任一不是有限數字(含數字字串、NaN、Infinity、未給)皆不判為budget-cut', function() {
+            let base = { timeoutLike: true, cutByDeadline: true, remainingMs: 1, entryTimeoutMs: 3000, appliedTimeoutMs: 100, minAttemptMs: 200 }
+            assert.strict.deepEqual(fallbackNs.judgeBudgetCut(base), true)
+            for (let k of ['remainingMs', 'entryTimeoutMs', 'appliedTimeoutMs', 'minAttemptMs']) {
+                let bads = [String(base[k]), NaN, Infinity, -Infinity, null, undefined]
+                assert.strict.deepEqual(bads.map((v) => fallbackNs.judgeBudgetCut({ ...base, [k]: v })), Array(6).fill(false), k)
+            }
         })
 
     })

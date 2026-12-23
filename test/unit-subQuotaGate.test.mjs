@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import claudeLimitUntilOf from '../src/claudeLimitUntil.mjs'
 import { judgeWindowItems, cachedQuery } from '../src/quotaJudge.mjs'
@@ -6,7 +7,6 @@ import { resolveSubQuotaGate, agyGroupOf, itemsOf, toSnapshot, learnQuotaFromFai
 import * as subQuotaGateNs from '../src/subQuotaGate.mjs'
 import { judgeGoUsage, createQuotaGateState, stateOf } from '../src/goQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -541,6 +541,16 @@ describe('subGateDecide／learnQuotaFromFailure: 直呼(假讀者)', function() 
             saves++
         })
         assert.strict.deepEqual([d2.blocked, d2.source, d2.cached, n], [true, 'ledger', true, 1])
+    })
+
+    it('走帳之判定物件: 帳內視窗逐欄整理(name非字串為空字串; percent非數字、resetsAt非字串為null; limited恆false), 訊息依整理後者列出', async function() {
+        let state = { quota: { claude: { until: iso(T + D), at: iso(T), source: 'usage-api', windows: [{ name: '7天', percent: 96, resetsAt: iso(T + D), limited: true }, { name: 5, percent: '96', resetsAt: 7 }, {}] } } }
+        let d = await subGateDecide(mkSq(() => {
+            throw new Error('走帳不應呼叫讀者')
+        }), state, () => {})
+        let none = { name: '', percent: null, resetsAt: null, limited: false }
+        assert.strict.deepEqual([d.source, d.windows], ['ledger', [{ name: '7天', percent: 96, resetsAt: iso(T + D), limited: false }, none, none]])
+        assert.strict.deepEqual(/\((.*)\); entry skipped$/.exec(d.error)[1], 'usage-api: 7天 96%,  rate-limited,  rate-limited')
     })
 
     it('learnQuotaFromFailure: 索引式id(entryKey null)、validation失敗、無時刻、時刻已過 → null; saveState僅在入帳時呼叫', function() {

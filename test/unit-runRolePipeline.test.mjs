@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import runRolePipeline from '../src/wkf/runRolePipeline.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

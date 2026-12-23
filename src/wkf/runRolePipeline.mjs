@@ -5,7 +5,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import callAiWithFallback from './callAiWithFallback.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
-import castTimerMs from '../castTimerMs.mjs'
+import readTimerMs from '../readTimerMs.mjs'
 import castBudgetMs from '../castBudgetMs.mjs'
 import dfTimeoutMs from '../dfTimeoutMs.mjs'
 import { awaitUserFn, readCallerObj, asText } from '../callUserFn.mjs'
@@ -134,7 +134,7 @@ async function runRolePipeline(opt = {}) {
         //拋錯、reject以'stage[id].prompt threw: 訊息'、逾時以'stage[id].prompt did not settle within Ns'回報
         let stageOpt = mergeOwn(callOpt, overrides) //2026-12-14 dai1158 第1158項②: 階段規格之undefined視為未給、不蓋掉callOpt(含defaults)之值; 無原型
         let stageBudget = castBudgetMs(get(stageOpt, 'budgetMs', null)) //執行期之剩餘時間(主控裁示D11甲): ≤0為已無時間、小數向下取整, 未給或非數值為不限
-        let stageTo = castTimerMs(get(stageOpt, 'timeoutMs', null), dfTimeoutMs)
+        let stageTo = readTimerMs(stageOpt, 'timeoutMs', dfTimeoutMs)
         let tp = Date.now()
         let pr = await awaitUserFn(() => promptFn({ input, prev, results, index: i }), stageBudget === null ? stageTo : Math.min(stageTo, stageBudget))
         if (pr.state !== 'value') {

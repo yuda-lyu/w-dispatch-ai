@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import readOwnOpt from '../src/readOwnOpt.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
@@ -9,7 +10,6 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import opencodeGoUsage from '../src/opencodeGoUsage.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -71,8 +71,18 @@ describe('readOwnOpt自身之契約(S1、S5)', function() {
     it('S1 全部自有鍵模式: 一般物件之每個自有鍵(含keys首位與列名之外者)之getter只被讀一次(V11), 取得之快照含全部自有鍵', function() {
         let n = { a: 0, z: 0 }
         let src = {}
-        Object.defineProperty(src, 'a', { enumerable: true, get() { n.a++; return 'A' } })
-        Object.defineProperty(src, 'z', { enumerable: true, get() { n.z++; return 'Z' } })
+        Object.defineProperty(src, 'a', {
+            enumerable: true,
+            get() {
+                n.a++; return 'A'
+            }
+        })
+        Object.defineProperty(src, 'z', {
+            enumerable: true,
+            get() {
+                n.z++; return 'Z'
+            }
+        })
         let r = readOwnOpt('w-dispatch-ai demo', src, ['a'], [], { all: true })
         assert.strict.deepEqual([n, r.err, r.bad, { ...r.o }], [{ a: 1, z: 1 }, '', '', { a: 'A', z: 'Z' }])
     })
@@ -107,8 +117,18 @@ describe('readOwnOpt自身之契約(S1、S5)', function() {
         let funLog = (m) => {
             logs.push(String(m))
         }
-        let bad = { debug: true, funLog, get a() { throw new Error('boom') } }
-        let px = new Proxy({ debug: true, funLog }, { ownKeys() { throw new Error('boom') } })
+        let bad = {
+            debug: true,
+            funLog,
+            get a() {
+                throw new Error('boom')
+            }
+        }
+        let px = new Proxy({ debug: true, funLog }, {
+            ownKeys() {
+                throw new Error('boom')
+            }
+        })
         let rows = [
             readOwnOpt('w-dispatch-ai demo', bad, ['a'], []),
             readOwnOpt('w-dispatch-ai demo', bad, ['a'], ['a']),

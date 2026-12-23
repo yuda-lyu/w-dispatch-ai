@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,7 +9,6 @@ import shaTag from '../src/shaTag.mjs'
 import { keyFingerprint } from '../src/dispatchAiFallback.mjs'
 import { fingerprint } from '../src/goQuotaGate.mjs'
 import { resolveSubQuotaGate, accountIdOf } from '../src/subQuotaGate.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

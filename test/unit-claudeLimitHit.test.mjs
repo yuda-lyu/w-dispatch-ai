@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import claudeLimitHitOf from '../src/claudeLimitHit.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

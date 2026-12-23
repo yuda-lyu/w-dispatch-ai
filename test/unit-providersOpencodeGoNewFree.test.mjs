@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
@@ -7,7 +8,6 @@ import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

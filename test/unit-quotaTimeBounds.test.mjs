@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -7,7 +8,6 @@ import toQuotaLabel from '../src/quota/toQuotaLabel.mjs'
 import fromCodexUsageHttp from '../src/quota/fromCodexUsageHttp.mjs'
 import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

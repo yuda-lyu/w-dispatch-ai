@@ -1,6 +1,7 @@
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isbol from 'wsemi/src/isbol.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import { errMsg } from './callUserFn.mjs'
@@ -30,7 +31,7 @@ let GENERAL_FORMATS = {
     userAgent: { check: (v) => isestr(v), desc: 'a non-empty string' },
     originator: { check: (v) => isestr(v), desc: 'a non-empty string' },
     providerTimeouts: { check: (v) => isobj(v), desc: 'an object of id to timeout milliseconds' },
-    splitSemicolon: { check: (v) => typeof v === 'boolean', desc: 'a boolean' },
+    splitSemicolon: { check: isbol, desc: 'a boolean' },
     stamp: { check: (v) => isfun(v), desc: 'a function' },
     onReject: { check: (v) => isfun(v), desc: 'a function' },
 }

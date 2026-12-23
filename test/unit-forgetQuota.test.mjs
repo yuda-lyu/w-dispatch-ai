@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import forgetQuota from '../src/forgetQuota.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import assert from 'assert'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

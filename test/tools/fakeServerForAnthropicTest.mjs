@@ -127,7 +127,7 @@ async function fakeServerForAnthropicTest() {
             //br-noheader, 客戶端明示identity才回原文, 否則回brotli本體且刻意不帶Content-Encoding
             let ae = String(req.headers['accept-encoding'] || '').trim().toLowerCase()
 
-            if (model === 'ok' || /^claude-(?:(?:opus|sonnet)-5-6|haiku-5-5)$/.test(model)) { //後者供內建條目(真實模型ID)之整合測試與主控實測腳本之離線乾跑
+            if (model === 'ok' || /^claude-(?:(?:opus|sonnet)-5-6|haiku-5-5|fable-5-2)$/.test(model)) { //後者供內建條目(真實模型ID)之整合測試與主控實測腳本之離線乾跑
                 msg([thinking, { type: 'text', text: 'hello' }])
             }
             else if (model === 'multi-text') {

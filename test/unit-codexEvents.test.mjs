@@ -1,9 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import dispatchCodex from '../src/dispatchCodex.mjs'
+import parseCodexEvents from '../src/parseCodexEvents.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -137,6 +138,15 @@ describe('codex --json 時結果保留命令事件(排程第448項③)', functio
     it('S4 非JSON行、未知類型、非物件行略過; 事件流僅含非命令事件者commands為空陣列(仍帶raw)', async function() {
         let r = await call('noise', {}, ['--json'])
         assert.strict.deepEqual([r.ok, r.commands, r.raw.includes('not json at all')], [true, [], true])
+    })
+
+    it('S4 命令完成事件之欄位型別: exit_code只收有限數字(數字字串、null、缺漏等為null); id、command、status、輸出非字串者為空字串', function() {
+        let of = (...items) => parseCodexEvents(items.map((item) => JSON.stringify({ type: 'item.completed', item: { type: 'command_execution', ...item } })).join('\n')).commands
+        assert.strict.deepEqual(of({ exit_code: 0 }, { exit_code: -1 }, { exit_code: '1' }, { exit_code: null }, {}, { exit_code: [1] }).map((c) => c.exitCode), [0, -1, null, null, null, null])
+        //JSON可寫出超出範圍之數字(1e999轉為Infinity)
+        assert.strict.deepEqual(parseCodexEvents('{"type":"item.completed","item":{"type":"command_execution","exit_code":1e999}}').commands[0].exitCode, null)
+        assert.strict.deepEqual(of({ id: 1, command: ['a'], status: {}, aggregated_output: 5, exit_code: 2 }), [{ id: '', command: '', exitCode: 2, status: '', output: '', outputTruncated: false }])
+        assert.strict.deepEqual([parseCodexEvents(''), parseCodexEvents(undefined)], [{ hasEvents: false, commands: [] }, { hasEvents: false, commands: [] }])
     })
 
     it('S5 重試(execCli依maxRetries內部重試, 輸出累積在同一份stdout): commands只取最後一次嘗試(以thread.started為界), raw為累積全文; 呼叫端自給之onStdout照常收到全部輸出(兩次嘗試之文字皆經過)', async function() {

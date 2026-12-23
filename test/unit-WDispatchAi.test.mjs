@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import keys from 'lodash-es/keys.js'
 import map from 'lodash-es/map.js'
@@ -27,7 +28,6 @@ import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mj
 import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

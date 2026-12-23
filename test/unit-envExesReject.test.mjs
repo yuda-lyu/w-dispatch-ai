@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 /* eslint-disable no-new-wrappers */
 import fs from 'fs'
@@ -16,7 +17,6 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

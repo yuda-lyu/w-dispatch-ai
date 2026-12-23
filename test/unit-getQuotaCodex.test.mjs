@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -5,7 +6,6 @@ import assert from 'assert'
 import getQuotaCodex from '../src/quota/getQuotaCodex.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

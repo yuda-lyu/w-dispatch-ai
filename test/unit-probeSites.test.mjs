@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAiFallback, { keysAreActualAuth, isOfficialAnthropicEntry, initState } from '../src/dispatchAiFallback.mjs'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
@@ -9,7 +10,6 @@ import providersAll from '../src/providers.mjs'
 import callAiWithFallback, { buildChain } from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { revoked } from './tools/userFnFormsForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

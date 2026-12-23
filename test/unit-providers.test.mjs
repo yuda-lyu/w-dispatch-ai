@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import keys from 'lodash-es/keys.js'
 import providers from '../src/providers.mjs'
 import adapters from '../src/adapters.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -78,9 +78,9 @@ describe('providers', function() {
         assert.strict.deepEqual(r, rr)
     })
 
-    it('Anthropic API金鑰條目: claude-api:(CLI, 要工具)與anthropic:(REST, 純文字)各opus-5.6/sonnet-5.6/haiku-5.5, 全用完整模型ID、envVar為ANTHROPIC_KEYS(不得用ANTHROPIC_API_KEY)', function() {
+    it('Anthropic API金鑰條目: claude-api:(CLI, 要工具)與anthropic:(REST, 純文字)各opus-5.6/sonnet-5.6/haiku-5.5/fable-5.2, 全用完整模型ID、envVar為ANTHROPIC_KEYS(不得用ANTHROPIC_API_KEY)', function() {
         //規格: README「Claude以API金鑰計費」——.env變數名ANTHROPIC_KEYS; 不得以ANTHROPIC_API_KEY當envVar, 以免使用端誤載入process.env而令Claude Code全面改用API計費
-        let models = { 'opus-5.6': 'claude-opus-5-6', 'sonnet-5.6': 'claude-sonnet-5-6', 'haiku-5.5': 'claude-haiku-5-5' }
+        let models = { 'opus-5.6': 'claude-opus-5-6', 'sonnet-5.6': 'claude-sonnet-5-6', 'haiku-5.5': 'claude-haiku-5-5', 'fable-5.2': 'claude-fable-5-2' }
         let cli = providers.filter((p) => p.id.startsWith('claude-api:'))
         let rest = providers.filter((p) => p.id.startsWith('anthropic:'))
         let r = [
@@ -98,12 +98,12 @@ describe('providers', function() {
         assert.strict.deepEqual(r, rr)
     })
 
-    it('Anthropic API金鑰條目為計費條目: 六條集中於清單末端(先claude-api:後anthropic:), 全取遞補時最後才耗用API額度, 不先於訂閱與免費條目', function() {
+    it('Anthropic API金鑰條目為計費條目: 八條集中於清單末端(先claude-api:後anthropic:), 全取遞補時最後才耗用API額度, 不先於訂閱與免費條目', function() {
         let n = providers.length
-        let tail = providers.slice(n - 6).map((p) => p.id)
-        let r = [tail, providers.slice(0, n - 6).some((p) => p.envVar === 'ANTHROPIC_KEYS')]
+        let tail = providers.slice(n - 8).map((p) => p.id)
+        let r = [tail, providers.slice(0, n - 8).some((p) => p.envVar === 'ANTHROPIC_KEYS')]
         let rr = [
-            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5'],
+            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'claude-api:fable-5.2', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5', 'anthropic:fable-5.2'],
             false,
         ]
         assert.strict.deepEqual(r, rr)

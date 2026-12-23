@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import crypto from 'crypto'
 import providersAll from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -89,13 +89,13 @@ describe('內建Claude條目: Opus 5.6／Sonnet 5.6(2026-12-22 da1446)', functio
         assert.strict.deepEqual(got, Object.entries(HASH_BEFORE))
     })
 
-    it('次序不變: claude群為sonnet → opus-5.6 → haiku-5.5; 目錄末六條依序為claude-api三條與anthropic三條(各為opus → sonnet → haiku); 目錄共41條', function() {
+    it('次序不變: claude群為sonnet → opus-5.6 → haiku-5.5(其後接2026-12-23 da1472新增之fable-5.2); 目錄末八條依序為claude-api四條與anthropic四條(各為opus → sonnet → haiku → fable); 目錄共42條', function() {
         assert.strict.deepEqual(
-            [ids.filter((i) => i.startsWith('claude:')), ids.slice(-6), ids.length],
+            [ids.filter((i) => i.startsWith('claude:')), ids.slice(-8), ids.length],
             [
-                ['claude:sonnet', 'claude:opus-5.6', 'claude:haiku-5.5'],
-                ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5'],
-                41,
+                ['claude:sonnet', 'claude:opus-5.6', 'claude:haiku-5.5', 'claude:fable-5.2'],
+                ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'claude-api:fable-5.2', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5', 'anthropic:fable-5.2'],
+                42,
             ],
         )
     })

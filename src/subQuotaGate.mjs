@@ -3,6 +3,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import shaTag from './shaTag.mjs'
 import getQuotaClaude from './quota/getQuotaClaude.mjs'
@@ -16,7 +17,8 @@ import claudeLimitUntilOf from './claudeLimitUntil.mjs'
 import { awaitUserFn, callHookSync, readCallerObj } from './callUserFn.mjs'
 import { ownRead } from './ownObj.mjs'
 import { baseErrorOf } from './failureDiag.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import { TIMER_RULE } from './castTimerMs.mjs'
+import { envKeyOf } from './envOf.mjs'
 
 
 // subQuotaGate.mjs — 訂閱類條目(claude無金鑰者、codex、antigravity)之用量門檻(內部模組, 由dispatchAiFallback於選到該條目、呼叫轉接器前使用; Gitea #93; 帳本R-SPAWNGATE-6)
@@ -156,7 +158,7 @@ function envStrOf(env, key) {
         if (env === null || typeof env !== 'object') {
             return null
         }
-        let d = Object.getOwnPropertyDescriptor(env, key)
+        let d = Object.getOwnPropertyDescriptor(env, envKeyOf(env, key) ?? key)
         return (d !== undefined && Object.hasOwn(d, 'value') && isestr(d.value)) ? d.value : null
     }
     catch {
@@ -250,7 +252,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     let dirTag = cfgDir !== null ? `@${shaTag(cfgDir, 256, 8)}` : '' //cfgDir經envStrOf(isestr)恆非空
 
     //o與windowMax皆為使用端物件之淺層副本, 數值鍵以wsemi getOptReader讀取: 非有效數字(含超出範圍)取預設, 有效者轉為數值(opt.debug為true時另警告)
-    let ro = getOptReader('w-dispatch-ai quotaGate', o)
+    let ro = getOptReader('w-dispatch-ai', o, { name: 'opt.quotaGate' })
     let maxOf = (key) => (ro.read(key) === false ? null : ro.num(key, DEFAULT_MAX_PERCENT, { gt: 0, max: 100 }))
     let ms = (key, d) => ro.num(key, d, { use: 'timer', gt: 0 })
 
@@ -258,7 +260,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     let windowMax = Object.create(null) //無原型(查某視窗label之門檻以Object.hasOwn判, 不讀繼承鍵)
     let wm = readCallerObj(o.windowMax, 'windowMax')
     if (wm.ok && isobj(wm.value)) {
-        let rw = getOptReader('w-dispatch-ai quotaGate.windowMax', wm.value)
+        let rw = getOptReader('w-dispatch-ai', wm.value, { name: 'opt.quotaGate.windowMax' })
         for (let k of Object.keys(wm.value)) {
             if (rw.read(k) === false) {
                 windowMax[k] = null
@@ -284,7 +286,7 @@ function resolveSubQuotaGate(raw, attemptOpt, nk, id, idExplicit) {
     //讀者選項
     let isAgy = family === 'antigravity'
     //讀者逾時: 與讀者(getQuotaClaude／Codex／Antigravity)同判定(1～2147483647之整數), 免閘門採小數而讀者改用自己之預設(帳本R-TIMEOUT-1)
-    let timeoutMs = isAgy ? castTimerMs(o.antigravityTimeoutMs, DEFAULT_AGY_TIMEOUT_MS) : castTimerMs(o.timeoutMs, DEFAULT_TIMEOUT_MS)
+    let timeoutMs = isAgy ? ro.int('antigravityTimeoutMs', DEFAULT_AGY_TIMEOUT_MS, TIMER_RULE) : ro.int('timeoutMs', DEFAULT_TIMEOUT_MS, TIMER_RULE)
     let readerOpt = { timeoutMs }
     if (family === 'claude') {
         readerOpt.profileFallback = false //只要額度, 不多打profile端點
@@ -636,7 +638,7 @@ async function subGateDecide(sq, state, saveState) {
             v = { keep: true } //verifyLedgerHit不reject, 此為最後防線: 失敗維持帳(失敗不擋亦不解擋)
         }
         if (v.keep) {
-            let ws = f.hit.windows.map((w) => ({ name: isestr(w.name) ? w.name : '', percent: typeof w.percent === 'number' ? w.percent : null, resetsAt: isestr(w.resetsAt) ? w.resetsAt : null, limited: false }))
+            let ws = f.hit.windows.map((w) => ({ name: isestr(w.name) ? w.name : '', percent: isnbr(w.percent) ? w.percent : null, resetsAt: isestr(w.resetsAt) ? w.resetsAt : null, limited: false }))
             let why = ws.length > 0 ? `: ${descOf(ws)}` : ''
             return {
                 blocked: true,

@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_HTTP } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
@@ -132,7 +132,7 @@ describe('dispatchApiAnthropic', function() {
         let bad = []
         for (let effort of ['ultra', 5, {}, 'LOW', ' low']) {
             let t = await call('ok', { effort })
-            bad.push([t.ok, t.errorType, t.attempts, /^effort must be one of low, medium, high, xhigh, max/.test(String(t.error))])
+            bad.push([t.ok, t.errorType, t.attempts, t.error === 'invalid opt.effort: must be one of \'low\', \'medium\', \'high\', \'xhigh\', \'max\''])
         }
         assert.strict.deepEqual(bad, [1, 2, 3, 4, 5].map(() => [false, 'params', 0, true]))
         assert.strict.equal(srv.requests.length, n) //不送請求

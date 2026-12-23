@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import parseJsonArray from '../src/wkf/parseJsonArray.mjs'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

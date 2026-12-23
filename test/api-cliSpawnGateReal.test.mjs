@@ -1,6 +1,6 @@
+import netGuard, { withOsLoad } from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import cliSpawnGate, { createCountCli, createGateState } from '../src/cliSpawnGate.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -70,10 +70,10 @@ describe('cliSpawnGate之預設探針(真實tasklist／ps)', function() {
 
     it('預設RAM與CPU取樣皆回0~1之數值(門檻設為1使其不擋), 首次CPU取樣付約1秒', async function() {
         let events = []
-        let r = await cliSpawnGate({
+        let r = await withOsLoad('real', () => cliSpawnGate({
             kind: 'opencode',
             spawnGate: { maxCli: false, ramUsedMax: 1, cpuMax: 1, state: createGateState(), onTrace: (e) => events.push(e) },
-        })
+        }))
         if (events.some((e) => e.type === 'probe-fail' && e.reason === 'timeout')) {
             console.log('[略過] CPU／RAM取樣前提不成立: 逾8秒未回(本機負載)')
             this.skip()

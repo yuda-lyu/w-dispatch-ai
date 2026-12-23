@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +10,6 @@ import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mj
 import providersAll from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForCallerTest from './tools/fakeServerForCallerTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

@@ -1,5 +1,7 @@
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 // quotaLedger.mjs — 額度帳(store.quota)之讀寫(內部模組; 訂閱類用量門檻subQuotaGate.mjs使用; Gitea #93; 帳本R-SPAWNGATE-6)
@@ -36,10 +38,10 @@ function toMs(v) {
     if (v instanceof Date) {
         return v.getTime()
     }
-    if (typeof v === 'number') {
+    if (isnbr(v)) {
         return Number.isFinite(v) ? v : NaN
     }
-    if (typeof v === 'string' && v.trim() !== '') {
+    if (isstr(v) && v.trim() !== '') {
         return Date.parse(v)
     }
     return NaN

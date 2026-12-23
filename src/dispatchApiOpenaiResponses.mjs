@@ -5,7 +5,7 @@ import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getErrorResult from './getErrorResult.mjs'
@@ -19,6 +19,7 @@ import { normalizeFinishReason, safeValidateAsync, judgeTruncated } from './chec
 import describeNonJsonBody from './describeNonJsonBody.mjs'
 import { readAttemptHints } from './attemptDeadline.mjs'
 import retryRestCall from './retryRestCall.mjs'
+import mergeHeaders from './mergeHeaders.mjs'
 
 
 // dispatchApiOpenaiResponses.mjs — 以fetch直呼OpenAI Responses API(/responses)
@@ -502,7 +503,7 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //maxRetries, 次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1)
     let rd = quietReader(opt)
@@ -528,7 +529,11 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
     body = { ...body, ...bodyExtra }
 
     //headers, Accept-Encoding預設identity(防伺服器壓縮卻漏標Content-Encoding, 見檔頭), headersExtra同名鍵可覆寫
-    let headers = { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity', ...headersExtra }
+    let headers = mergeHeaders(
+        { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity' },
+        headersExtra,
+        isestr(key) ? { 'Authorization': `Bearer ${key}` } : {}, //key有給者優先於headersExtra自帶之Authorization
+    )
 
     //body, 送出前序列化一次(BigInt、循環參照、toJSON或getter拋錯等以params回報; 此前於callOnce內拋錯而歸fetch, 逐把空耗),
     //重試共用同一字串, 不再執行呼叫端之toJSON/getter
@@ -538,9 +543,6 @@ async function dispatchApiOpenaiResponses(prompt, opt = {}) {
     }
     catch {
         return getErrorResult(redEarly(`body is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`)) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
-    }
-    if (isestr(key)) {
-        headers['Authorization'] = `Bearer ${key}`
     }
 
     //headers之值, 物化為字串(同fetch之轉換: undefined→'undefined'、數值→字串)且只讀一次; 轉換拋錯以params回報;

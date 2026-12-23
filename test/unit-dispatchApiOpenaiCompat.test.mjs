@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchApiOpenaiCompat from '../src/dispatchApiOpenaiCompat.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
@@ -6,7 +7,6 @@ import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import salvageTruncatedArray from '../src/wkf/salvageTruncatedArray.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

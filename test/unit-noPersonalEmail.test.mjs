@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { findPersonalEmailLines, scanPersonalEmails } from './tools/personalEmailScanForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

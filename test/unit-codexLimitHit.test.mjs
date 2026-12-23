@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import codexLimitHitOf, { zoneOfChild } from '../src/codexLimitHit.mjs'
 import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from '../src/createTail.mjs'
@@ -5,7 +6,6 @@ import dispatchCodex from '../src/dispatchCodex.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

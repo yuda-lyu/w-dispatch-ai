@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import redactText, { secretHeaderValues, maskApiKeys, redactApiKeyText, redactDeep, createStreamRedactor, API_KEY_PATTERN, DIAG_PATTERNS } from '../src/redactText.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -362,7 +362,32 @@ describe('redactText', function() {
         assert.strict.deepEqual([out.top, s.includes(K2), typeof cur, depthSeen <= 66, typeof cur === 'string' && cur.includes('***')], ['***', false, 'string', true, true])
     })
 
-    it('S9 機密值之JSON跳脫形(2026-11-25 t628獨立複審L1): 含引號、反斜線、換行之機密值於JSON文字內已被跳脫, 兩種形態皆遮蔽(精確家族與診斷家族、非串流與串流)', function() {
+    it('S10 redactDeep: 深度上限恰為64層——64層巢狀之物件照走訪(仍為物件), 第65層起為字串', function() {
+        let K2 = 'DEEPSECRET-0123456789'
+        //nest(n), n層巢狀物件(最外層為第1層), 最內層之屬性值為機密值
+        let nest = (n) => {
+            let o = K2
+            for (let i = 0; i < n; i++) {
+                o = { n: o }
+            }
+            return o
+        }
+        //layers, 自外而內數仍為物件之層數, 與其後之值
+        let layers = (x) => {
+            let k = 0
+            while (x !== null && typeof x === 'object') {
+                x = x.n
+                k++
+            }
+            return [k, x]
+        }
+        assert.strict.deepEqual(
+            [layers(redactDeep(nest(63), [K2])), layers(redactDeep(nest(64), [K2])), layers(redactDeep(nest(65), [K2]))],
+            [[63, '***'], [64, '***'], [64, '{"n":"***"}']],
+        )
+    })
+
+    it('S9 機密值之JSON跳脫形(2026-11-25 t628獨立複審L1):含引號、反斜線、換行之機密值於JSON文字內已被跳脫, 兩種形態皆遮蔽(精確家族與診斷家族、非串流與串流)', function() {
         let SP = 'LEAK"quo\\te\nline-0123456789' //含引號、反斜線與換行
         let jsonText = JSON.stringify({ msg: `bad ${SP}`, n: 1 })
         let raw = `raw ${SP} end`

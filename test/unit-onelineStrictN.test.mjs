@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import path from 'path'
 import { spawnSync } from 'child_process'
@@ -7,7 +8,6 @@ import { oneline } from '../src/wkf/logAiOutcome.mjs'
 import { maskApiKeys } from '../src/redactText.mjs'
 import strictStrTruncate, { getState } from './tools/strictStrTruncateForTest.mjs'
 import { N_CASES, RAW, FLAT, expectedOf } from './tools/onelineCasesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

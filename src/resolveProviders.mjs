@@ -7,10 +7,11 @@ import strFindSimilar from 'wsemi/src/strFindSimilar.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import splitKeys from './splitKeys.mjs'
 import { readKeys } from './readKeyOpt.mjs'
+import { envKeyOf } from './envOf.mjs'
 import { assertReadable } from './callUserFn.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { snapOwn, mergeOwn, omitOwn, ownRead } from './ownObj.mjs'
-import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSafeOpt.mjs'
+import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt, readStrOpt } from './readSafeOpt.mjs'
 
 
 // resolveProviders.mjs — 把providers定義檔展開為可直接使用的條目
@@ -64,7 +65,7 @@ import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt } from './readSaf
  * //全取: envVar展開為keys, 缺環境變數者列入skipped
  * let { providers, table, skipped } = resolveProviders(providersAll, { env })
  * console.log(providers.length, skipped)
- * // => 41 [] (設.env已備齊各條目之envVar; 內建條目共41條〔含5條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)
+ * // => 42 [] (設.env已備齊各條目之envVar; 內建條目共42條〔含5條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)
  *
  * //pick打錯字時, missing附拼寫提示hints(最接近之可用id)
  * let rm = resolveProviders(providersAll, { env, pick: ['agnes/agnes-3.0-flash'] })
@@ -137,6 +138,7 @@ function resolveProviders(providers, opt = {}) {
 
     //providersRaw, 各條目物化為「只含自有鍵、無原型」之快照(dai1158: 條目為呼叫端物件, 其後以get讀id、envVar、keys、kind、exe時不得讀到被污染之繼承鍵; 每鍵只讀一次, getter不重複執行)
     let providersRaw = isarr(providers) ? providers.filter(isobj).map(snapOwn) : []
+    let rawIndex = isarr(providers) ? providers.flatMap((p, i) => (isobj(p) ? [i] : [])) : [] //各快照於providers之原索引(錯誤訊息用)
 
     //pick, 依id自選並依pick順序回傳
     let pick = get(opt, 'pick', null)
@@ -177,6 +179,11 @@ function resolveProviders(providers, opt = {}) {
         //keys判定與dispatchAiFallback同源(readKeys): 未給(undefined、null、[]、元素全為空)才依envVar展開; 給了而無效者不以環境變數之金鑰取代
         //(修前isearr判「已自帶」: 字串、物件等非陣列之無效keys被環境變數靜默取代, 原指定之金鑰意圖遭換掉), 留待遞補層以params拒絕
         let rk = readKeys(get(entry, 'keys', null))
+
+        //keys未給而envVar給了無效(數字、空字串等)同步throw: 修前視同未給而無金鑰通過, CLI類即改用登入態(帳本R-TARGETOPT-1); 已自帶keys者envVar不被使用, 不判
+        if (rk.err === '' && rk.keys.length === 0 && readStrOpt(envVar, 'envVar').err !== '') {
+            throw new Error(`invalid providers[${rawIndex[providersRaw.indexOf(entry)]}].envVar: must be a non-empty string`)
+        }
         if (!isestr(envVar) || rk.err !== '' || rk.keys.length > 0) {
             out.push(omitOwn(entry, ['envVar']))
             continue
@@ -184,7 +191,7 @@ function resolveProviders(providers, opt = {}) {
 
         //envVar → keys, 變數值以逗號分隔多把; 名稱以_KEYS結尾者(複數形＝清單)遇分號時視同逗號並發warning(見splitKeys.mjs檔頭), 其餘變數名只認逗號
         let isList = /_KEYS$/i.test(envVar)
-        let raw = ownRead(env, envVar, '') //只讀env自有之變數(dai1158: env為呼叫端物件, 未設之變數不得讀到Object.prototype上被污染之同名鍵而換掉金鑰來源); getter只讀一次
+        let raw = ownRead(env, envKeyOf(env, envVar) ?? envVar, '') //只讀env自有之變數(dai1158: env為呼叫端物件, 未設之變數不得讀到Object.prototype上被污染之同名鍵而換掉金鑰來源); getter只讀一次
         if (raw !== undefined && !isstr(raw)) {
 
             //所取之變數值須為字串(undefined為缺值): 數字等修前被String()轉成金鑰、null被當缺值而停用條目(規則11); 存取器(getter)於此才讀(讀一次), 訊息不含值與變數名

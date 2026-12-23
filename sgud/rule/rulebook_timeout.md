@@ -24,6 +24,10 @@
    - `budgetMs`:「執行期剩餘時間」,`castBudgetMs`(R-CALLER-1-6、D11 甲);建構值以 `rd.int(…, { min: 1 })`(規則 6).
    - **次數／索引類(非毫秒;2026-11-22 排程第 446 項已一次改為 `iseint` 判定,見 `rulebook_count.md` R-COUNT-1;下列為原清單,保留供對照)**:`maxRetries`(REST 四家、`runExecCli` 以 `isp0int`＋`cint`:`Infinity`→1.8e308 近乎無限重試)、`keepDays`、`maxLengths`、`minCandidates`、`parseIndexList` 之 `min`／`max`／`topN`、遞補層之 `cursor`(索引)與舊式冷卻時間戳 `ts`、內部結果值 `appliedTimeoutMs`.
 
+> **2026-12-23 da1472 改寫讀法(判定不變)**:值在設定物件之鍵上者改經 `src/readTimerMs.mjs`(`rd.int(鍵, 預設, TIMER_RULE)`,規則 `TIMER_RULE` 與 `castTimerMs` 同源);值不在鍵上者(條目自帶之值、具名參數、內部結果值)才用 `castTimerMs`.現行站點:`castTimerMs` 5 檔 6 站(`budgetFor` 1、`checkTruncation` 1、`dispatchAiFallback` 1、`readOwnOpt` 1、`resolveCatalogue` 2)、`readTimerMs` 23 檔 25 站(下表其餘各檔;`dispatchAiFallback`、`runExecCli` 各 2)、額度閘 2 檔 3 站直接以其讀取器之 `rd.int(鍵, 預設, TIMER_RULE)` 讀(令 `debug` 提示帶完整路徑).下表為改寫前之站點與預設值,預設值仍有效.`test/unit-castTimerMs.test.mjs` 以兩張表固定現行站點.
+>
+> **具名之例外**:`attemptDeadline.mjs` 之 `entryTimeoutMs` 只用於與剩餘時間比較、不交給計時器,故以正整數判定(`{ min: 1 }`)而不設計時器上限;該檔之 `COMPARE_ONLY` 清單登記之,掃描樣式不放寬,例外須恰用到一次.
+
 ### 站點全集(34 站點,28 檔;含規則 6 之 5 個新增站點;2026-11-22 排程第 446 項於 `dispatchAiFallback.mjs` 增 `appliedTimeoutMs` 一站,由 2 變 3;2026-12-14 dai1158 第 989 項於 `readOwnOpt.mjs` 增 debug 提示之有效性判斷一站)
 
 `Grep "castTimerMs\(" src` 排除 `castTimerMs.mjs` 自身後逐檔計數(`test/unit-castTimerMs.test.mjs`「站點全集」固定此表;新增站點須先檢查再改此表與本表).規則 6(`{ min: 1 }` 之其餘毫秒)之站點不在此表(其盤點見 `rulebook_count.md` 之 `rd.int`／`castIntOr` 站點):`minAttemptMs`(`dispatchAiFallback`、`runExecCli`、`attemptDeadline`)、`cooldownMs`／`cooldownMaxMs`／`coolAfterFails`、`cooling.mjs` 四處、REST 四家與 `runExecCli` 之 `retryDelayMs`、`transientRetry.fastMs`、`createAiCaller` 之 `budgetMs` 建構值、`fetchQuotaJson` 之 `maxBodyBytes`:

@@ -1,6 +1,7 @@
-import assert from 'assert'
-import { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence, parseJsonLines } from '../src/failureKind.mjs'
 import netGuard from './tools/netGuardForTest.mjs'
+import assert from 'assert'
+import { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence } from '../src/failureKind.mjs'
+import parseJsonLines, { parseJsonLine } from '../src/parseJsonLines.mjs'
 
 netGuard()
 
@@ -135,6 +136,8 @@ describe('parseJsonLines／collectCliEvidence', function() {
     it('只取以{開頭且可解析為物件之行', function() {
         let r = parseJsonLines('not json\n{"a":1}\n  {"b":2}  \n{bad\n[1,2]\n')
         assert.strict.deepEqual(r, [{ a: 1 }, { b: 2 }])
+        assert.strict.deepEqual([parseJsonLines('{"a":1}\r\n\r\n{"b":2}\r\n'), parseJsonLines(''), parseJsonLines(null), parseJsonLines(5)], [[{ a: 1 }, { b: 2 }], [], [], []])
+        assert.strict.deepEqual(['{"a":1}', ' {"a":1} ', '[1]', '1', 'null', '"s"', 'x', ''].map(parseJsonLine), [{ a: 1 }, { a: 1 }, null, null, null, null, null, null])
     })
 
     it('stream-json: 取is_error之result(含api_error_status、errors)與帶error欄位之assistant事件(列舉值與文字區塊)', function() {
@@ -146,6 +149,12 @@ describe('parseJsonLines／collectCliEvidence', function() {
         ].join('\n')
         let r = collectCliEvidence(out, '')
         assert.strict.deepEqual(r, { status: 400, assistantErrors: ['billing_error'], texts: ['Credit balance is too low', 'Credit balance is too low'], structured: true })
+    })
+
+    it('api_error_status只認大於0之數值: 0、負數、數字字串、null、物件皆視為無狀態碼(status為0)', function() {
+        let of = (st) => collectCliEvidence(JSON.stringify({ type: 'result', is_error: true, api_error_status: st, result: 'opaque' }), '').status
+        assert.strict.deepEqual([1, 429].map(of), [1, 429])
+        assert.strict.deepEqual([0, -0.5, -1, '429', null, {}].map(of), [0, 0, 0, 0, 0, 0])
     })
 
     it('純文字: stdout末行以錯誤訊息開頭且夠短才採信，過長(模型輸出)不收集；stdout有證據時不混入stderr，無證據時取stderr末三行', function() {

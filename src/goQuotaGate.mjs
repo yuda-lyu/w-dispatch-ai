@@ -8,7 +8,7 @@ import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
 import { awaitUserFn, readCallerObj } from './callUserFn.mjs'
 import { ownRead } from './ownObj.mjs'
 import shaTag from './shaTag.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import { TIMER_RULE } from './castTimerMs.mjs'
 
 
 // goQuotaGate.mjs — OpenCode Go用量冷卻之判定(內部模組, 由dispatchAiFallback於選到Go條目之某把金鑰前呼叫; Gitea #67第2節; 帳本R-SPAWNGATE-2)
@@ -98,7 +98,7 @@ function resolveQuotaGate(raw) {
         }
     }
     //o為使用端物件之淺層副本(或{}), 以wsemi getOptReader讀數值鍵: 非有效數字(含超出範圍)取預設, 有效者轉為數值(opt.debug為true時另警告)
-    let rd = getOptReader('w-dispatch-ai quotaGate', o)
+    let rd = getOptReader('w-dispatch-ai', o, { name: 'opt.quotaGate' })
 
     //門檻: false關閉該視窗; 0~100之有效數字(不含0); 其餘取預設
     let max = {}
@@ -108,7 +108,7 @@ function resolveQuotaGate(raw) {
     return {
         max,
         cacheMs: rd.num('cacheMs', DEFAULT_CACHE_MS, { use: 'timer', gt: 0 }),
-        timeoutMs: castTimerMs(o.timeoutMs, DEFAULT_TIMEOUT_MS), //讀者逾時: 與讀者(opencodeGoUsage)同判定(1～2147483647之整數), 免閘門採小數而讀者改用自己之預設(帳本R-TIMEOUT-1)
+        timeoutMs: rd.int('timeoutMs', DEFAULT_TIMEOUT_MS, TIMER_RULE), //讀者逾時: 與讀者(opencodeGoUsage)同判定(1～2147483647之整數), 免閘門採小數而讀者改用自己之預設(帳本R-TIMEOUT-1)
         usage: isfun(o.usage) ? o.usage : null,
         now: isfun(o.now) ? o.now : Date.now,
         state: isobj(o.state) && ownRead(o.state, 'cache', null) instanceof Map ? o.state : null, //state為呼叫端物件: cache只認自有鍵

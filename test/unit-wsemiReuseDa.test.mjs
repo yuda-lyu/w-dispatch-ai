@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import os from 'os'
@@ -8,7 +9,6 @@ import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import readEnvFile from '../src/readEnvFile.mjs'
 import { listCodexRefs, removeNewCodexRefs } from '../src/cleanCodexRefs.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -92,7 +92,7 @@ describe('改用wsemi既有函數之三站(暫存檔名、.env讀檔、git子行
 
         let fake = null
         let rec = path.join(FD, 'agy-paths.txt')
-        let savedRec = undefined
+        let savedRec
 
         before(function() {
             fake = createFakeCli('fake-agy-tmpname', AGY)

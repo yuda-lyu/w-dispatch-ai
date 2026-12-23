@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { coolEntry, coolingOf, streakOf, coolCfgOf } from '../src/cooling.mjs'
 import wi from '../src/WDispatchAi.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

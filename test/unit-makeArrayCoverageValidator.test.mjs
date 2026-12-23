@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

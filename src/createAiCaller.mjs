@@ -3,7 +3,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import dispatchAiFallback from './dispatchAiFallback.mjs'
 import resolveCatalogue from './resolveCatalogue.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
 import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { callHookSync } from './callUserFn.mjs'
@@ -51,7 +51,7 @@ import { readCoolMaxMs } from './cooling.mjs'
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列(順序即遞補優先序)，預設null代表全取內建目錄(含計費條目，通常應明給pick)
  * @param {Object} [opt.env=null] 輸入金鑰來源物件，與envFile二擇一，預設null；給了而非物件(字串、數字、陣列等)或不可讀者建構時同步throw(經resolveCatalogue，不改讀envFile／process.env)
- * @param {String} [opt.envFile=null] 輸入.env檔路徑字串，預設null(皆無時用process.env)
+ * @param {String} [opt.envFile=null] 輸入.env檔路徑字串，預設null(皆無時用process.env)；給了而非非空字串或含NUL字元者建構時同步throw(經resolveCatalogue，不改用process.env之金鑰)
  * @param {Array} [opt.catalogue=內建目錄] 輸入條目物件陣列，未給(undefined、null)用內建目錄，給了而非陣列同步throw(見resolveCatalogue)
  * @param {Array} [opt.extraProviders=[]] 輸入安裝方自帶條目陣列(各須含id；新id追加、同id逐欄覆蓋)，預設[]
  * @param {Object} [opt.exes=null] 輸入kind對執行檔絕對路徑之物件，預設null；給了而非物件或不可讀者建構時同步throw(不略過)
@@ -206,7 +206,7 @@ function createAiCaller(opt = {}) {
 
         //逐次設定: timeoutMs(有效正整數)、budgetMs(有效正整數, 與建構值取小)、validate(有給)、acceptTruncated(僅布林時透傳)、onEvent
         let callOpt = { providers, ...base }
-        let timeoutMs = castTimerMs(get(co, 'timeoutMs', null), null)
+        let timeoutMs = readTimerMs(co, 'timeoutMs', null)
         if (timeoutMs !== null) {
             callOpt.timeoutMs = timeoutMs
         }

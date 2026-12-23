@@ -3,6 +3,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import trim from 'wsemi/src/trim.mjs'
+import { parseJsonLine } from './parseJsonLines.mjs'
 import { normalizeFinishReason, TRUNCATION_REASONS } from './checkTruncation.mjs'
 
 
@@ -110,14 +111,8 @@ function parseOpencodeEvents(text, opt = {}) {
         if (s.trim() === '') {
             continue
         }
-        let ev = null
-        try {
-            ev = JSON.parse(s)
-        }
-        catch {
-            ev = null
-        }
-        rows.push({ s, ev: (isobj(ev) && isestr(get(ev, 'type', ''))) ? ev : null })
+        let ev = parseJsonLine(s)
+        rows.push({ s, ev: isestr(get(ev, 'type', '')) ? ev : null })
     }
 
     //lastSessionOnly: 同一串流含多次嘗試(重試各開新session)時, 只取最後一個session之事件

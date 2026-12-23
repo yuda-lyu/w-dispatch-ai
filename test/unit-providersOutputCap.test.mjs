@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import { castOutputTokenMax } from '../src/outputTokenMax.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

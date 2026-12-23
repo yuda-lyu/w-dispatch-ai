@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import keys from 'lodash-es/keys.js'
 import dispatchAiWkf from '../src/dispatchAiWkf.mjs'
 import { NO_SIDE_EFFECT } from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

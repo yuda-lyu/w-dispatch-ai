@@ -13,14 +13,14 @@
 //   typesafe:＝REST直呼之決策模型(非文字生成, 須給questions, 見該條註解)
 //   同一模型之CLI版與REST版屬不同供應商(能力與故障域不同; 額度池多半也不同), 故各為一條。
 //   例外: claude-api:(CLI)與anthropic:(REST)同用ANTHROPIC_KEYS、共享同一Console額度與帳務, 僅游標與冷卻狀態按條目id各自獨立——
-//   一條遇429冷卻不會自動冷卻其他五條, 全取時同批金鑰可能被六條逐條重探(計費), 建議以pick自選。
+//   一條遇429冷卻不會自動冷卻其他七條, 全取時同批金鑰可能被八條逐條重探(計費), 建議以pick自選。
 //
-// 【Anthropic API金鑰條目(claude-api:與anthropic:共6條, 2026-10-24新增)】計費條目, 集中於清單末端(全取遞補時最後才輪到, 先CLI後REST):
-//   - 金鑰一律放.env的ANTHROPIC_KEYS(逗號分隔多把), 經readEnvFile讀入、resolveProviders依envVar展開; 缺則該6條自動skipped。
+// 【Anthropic API金鑰條目(claude-api:與anthropic:共8條, 2026-10-24新增六條、2026-12-23加Fable 5.2兩條)】計費條目, 集中於清單末端(全取遞補時最後才輪到, 先CLI後REST):
+//   - 金鑰一律放.env的ANTHROPIC_KEYS(逗號分隔多把), 經readEnvFile讀入、resolveProviders依envVar展開; 缺則該8條自動skipped。
 //     「不得」用ANTHROPIC_API_KEY當.env變數名或設為全域環境變數: Claude Code在-p模式「一律使用」它, 本機全部Claude Code(含claude:訂閱條目與使用者自己的工作階段)會因而改走API計費;
 //     本檔條目刻意只認ANTHROPIC_KEYS, 金鑰只在該次呼叫由dispatchClaude注入子進程環境(見dispatchClaude.mjs檔頭)。
 //   - 要工具(讀檔、grep)用claude-api:(CLI, 防寫白名單同claude:條目); 純文字用anthropic:(REST, 免CLI, 天然無寫檔能力)。
-//   - 限流與額度(2026-10-25起): 六條皆由轉接器對失敗結果加failureKind細分類(沒額度/脈絡過長/限流/過載/金鑰無效/無權限/網路/呼叫方式或環境錯誤/其他),
+//   - 限流與額度(2026-10-25起): 八條皆由轉接器對失敗結果加failureKind細分類(沒額度/脈絡過長/限流/過載/金鑰無效/無權限/網路/呼叫方式或環境錯誤/其他),
 //     遞補層(dispatchAiFallback)據以處置——沒額度換下一把且本次呼叫內claude-api:與anthropic:共用額度池故同一把不重複試、脈絡過長立即結束整個呼叫、網路不換金鑰;
 //     CLI稱沒額度者以同金鑰REST極小請求交叉確認(成功則為環境錯誤而非沒額度)。判準、依據與未實測者見README「Claude以API金鑰計費」之「失敗細分類 failureKind」。
 //   - 確認「確實走API金鑰」: CLI類以`--output-format stream-json --verbose`之首個system/init事件apiKeySource須為'ANTHROPIC_API_KEY'(必要條件, 充分條件另核對Console用量); REST類以回應之usage與Console用量。
@@ -670,6 +670,14 @@
 //       〔CLI型錄〕(注入已訂閱金鑰)release 2026-12-09、推理、context 1048576、輸出270000、可輸入文字／圖片／影片／PDF、檔位minimal至max; 脈絡長度引同名oc:版(總token 1,029,714答對、伺服器實際上限1,048,570), Go路徑本身未測; dai1139當日兩把金鑰皆回「Model access is disabled」而與dai1139c之差異原因未查明。
 //       官方Go頁〈Privacy〉原文(2026-12-13讀取): 「Muse Ember 1.1 Free: Free for a limited time. No data training: your prompts and completions are not used to train models. Data is retained for 30 days. Availability is limited to regions permitted by Meta’s Geographic Use Policy.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
 //       原條目欄位: model opencode-go/muse-ember-1.1-free、provider opencode-go、envVar OPENCODE_GO_KEYS、detectTruncation true、OC_READONLY、OC_EFFORT(不帶outputTokenMax)。日後官方Go型錄重列免費款且實測可通時, 依收錄檢核重收即可。
+//   2026-12-23 da1472之agy下架與Claude補收(排程第1472項; 未呼叫任何模型; 帳本R-AGY-1、R-ANTHROPIC-3):
+//     ①移除agy:gemini-3.8-flash-high、agy:gemini-4-argon-high: 兩模型已自Antigravity下架(agy 1.6.1之`agy models`自2026-12-19起不列gemini-3.8-flash-*與gemini-4-argon-*)。原條目欄位皆為addDirs['.']、skipPermissions false、readOnly true, model同id去掉「agy:」。
+//       pick指名舊id者列入missing(附hints)、patch指名者無作用(未知條目之現行規則); 仍在用舊版agy而型錄仍列者以extraProviders自帶。subQuotaGate之群組對應規則(含gemini-4-argon*之候選)不動, 自帶條目照用。
+//     ②新增claude:fable-5.2、claude-api:fable-5.2、anthropic:fable-5.2(model claude-fable-5-2): 官方模型頁列為現行版而目錄原缺。欄位比照同群opus條目; 各置於其群最末(單價為同群最高, 全取遞補時最後才試), 既有條目之相對次序零改動。
+//       官方文件(platform.claude.com之模型、定價、effort、thinking各頁, 2026-12-23讀): 脈絡1M tokens、最大輸出128K tokens、每百萬token $8/$40; effort可用low～max而API預設為high; thinking只收省略或{type:'adaptive'}。
+//       使用此型號須允許30天資料保留: 官方〈data retention〉「Covered Models require 30-day data retention unless your organization qualifies to use them with zero data retention.」, 採標準保留之API組織已符合; 不符者API回400 invalid_request_error。
+//       訂閱登入態(claude:)可用: 2026-12-23以Claude Code訂閱實際呼叫一次成功(回報contextWindow 1000000、maxOutputTokens 128000, 與官方頁一致); API金鑰兩條路未發真實請求。Opus 5.6、Sonnet 5.6、Haiku 5.5已於先前收錄, 不動。
+//     ③條數: 內建providers 41 → 42條(agy: 8 → 6; claude:、claude-api:、anthropic:各3 → 4; 未設OPENCODE_GO_KEYS者36 → 37條)。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -745,12 +753,12 @@ let CLAUDE_READONLY = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
 //           (@ai-sdk/openai-compatible轉為此欄), 與oc:版同參數。agnes接受此欄但同日兩題各兩輪推理token無一致差異,
 //           視為未生效故不帶(其預設即會思考, usage可見推理token)。原poolside之思考為開關(chat_template_kwargs.enable_thinking)
 //           而非檔位, 同日由關改開(該條已於2026-11-21移除, 實測見該日漂移紀錄末句); jev(systemone)為決策模型無此概念。
-//  anthropic: REST(kind api-anthropic)  條目欄位effort(轉為body.output_config.effort, 2026-10-24): 未給時API依模型預設——Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium(非high;
-//           Sonnet 5.5時期為high)——故三條皆明給EFFORT; 三模型皆為自適應思考(省略thinking即開), Opus 5.6與Sonnet 5.6不可關閉(disabled、budget_tokens、between_tools皆回400),
+//  anthropic: REST(kind api-anthropic)  條目欄位effort(轉為body.output_config.effort, 2026-10-24): 未給時API依模型預設——Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium(非high; Fable 5.2為high;
+//           Sonnet 5.5時期為high)——故各條皆明給EFFORT; 各模型皆為自適應思考(省略thinking即開), Opus 5.6、Sonnet 5.6與Fable 5.2不可關閉(disabled、budget_tokens、between_tools皆回400),
 //           條目不送thinking也不得以disabled關閉(上方測試守門)。
 //           claude-api:(CLI)同claude:條目以--effort表示。
-//  agy      以模型slug之檔位表示(gemini-3.8-flash-high、gemini-4-hydrogen-high、gemini-4-argon-high、claude-sonnet-5-5-high、claude-opus-5-5-high), 不另帶--effort
-//           (與slug檔位不一致時agy報conflicts)。各模型可選檔位因模型而異(2026-10-16: Gemini 4 Argon與3.8 Flash皆為low/medium/high, 無xhigh/max; 2026-11-13: Gemini 4 Hydrogen為low/medium/high/xhigh, 本目錄取high),
+//  agy      以模型slug之檔位表示(gemini-4-hydrogen-high、gemini-4-neon-high、gemini-4-carbon-high、gemini-helium-high、claude-sonnet-5-5-high、claude-opus-5-5-high), 不另帶--effort
+//           (與slug檔位不一致時agy報conflicts)。各模型可選檔位因模型而異(2026-11-13: Gemini 4 Hydrogen為low/medium/high/xhigh; 2026-11-30: Neon同、Carbon為low/medium/high; 2026-12-19: Helium為low/medium/high/xhigh; 本目錄取high),
 //           以`agy -p /effort --model <slug> --output-format json`之available查(不耗額度; Git Bash下須加MSYS_NO_PATHCONV=1,
 //           否則/effort被改寫成路徑而當成提示詞送出)。
 //  注意: 條目覆寫extraArgs時須一併帶上本常數(與防寫常數), 否則回退各CLI之預設強度(codex條目之防寫為獨立之sandbox欄位, 不在extraArgs, 覆寫時只需帶強度)。
@@ -1117,29 +1125,10 @@ let providers = [
         //要送更長輸入者以patch把outputTokenMax調低: 同一輸入(總token 1,008,991, 型錄上限之96.2%)以outputTokenMax 32000答對21.5s。條目不預設調低(同oc:opencode/muse-ember-1.1-free之不另設; 1M級之92萬已足, 且調低即縮小單次輸出; 曾同理處置之ocgo:opencode-go/muse-ember-1.1-free已於2026-12-17 da1295移除)。
         //REST對照不適用(Go路徑須訂閱金鑰與x-opencode-session標頭, 本目錄不收REST類Go條目, 見檔頭【OpenCode Go】段)。位置: 依R-OCFREE-2⑦接在ocgo:群最末(新收條目不重排既有條目); 本批僅此1條新收, 依實測之速度與正確性本可排前, 但既有5條之相對順序不動。
     },
-    {
-        id: 'agy:gemini-3.8-flash-high',
-        model: 'gemini-3.8-flash-high', //2026-09-03自3.7升版(agy 1.1.25): 實測12.5s vs 3.7之62.2s, 讀檔14.6s vs 57.6s
-        kind: 'antigravity',
-        addDirs: ['.'],
-        //提示詞傳法不另給(預設auto): 不超過30000字元走--print、超過走stdin之stream-json(需agy>=1.1.15, 2026-11-07 Gitea #94); 30000字元之命令列上限已不是硬上限, 僅明給promptVia:'argv'時仍適用
-        //保留CLI權限閘門(條目自帶防寫, 與其餘三家CLI條目一致): canary實測(2026-08-15)
-        //無此鎖時要求建檔會真的落地(12.5s); false之下寫入被擋且不卡逾時(6.4s正常返回)、
-        //唯讀工具照常(8.0s讀檔答對)。注意被擋時agy回ok:true且stdout為空(非報錯; agy 1.4.0起stderr帶
-        //「jetski: no output produced — a tool required the "write_file" permission ...」說明, 仍以空輸出判別),
-        //工作流層無害(空回覆過不了validate而自動遞補); 需要寫入能力請於條目覆寫skipPermissions為true並把readOnly覆寫為false
-        //【真防寫(2026-11-24 tdai3, 排程第445項, 帳本R-AGY-5)】上述「防寫」只擋工作區外之寫入: agy 1.5.7本機實測(1.5.12重測Hydrogen同), 要求寫到工作區(addDirs['.']＝cwd)內之檔,
-        //Hydrogen、3.8、Argon皆放行落地(官方〈Agent permissions〉頁: write_file與工作區內之shell指令預設為Ask而「工作區內自動允許」)。
-        //故本條目(及其餘agy條目)另帶readOnly:true, 轉接器加`--settings`內聯permissions.deny[write_file(*), command(*)](本次工作階段限定、不存檔):
-        //1.5.12本機實測(經dispatchAntigravity, 各1次): Hydrogen、Argon、3.8要求寫入工作區內out.txt皆被擋(模型回Permission denied…Matches user-configured deny rule)而未落地,
-        //Hydrogen讀取工作區內檔案照常; 被擋時回ok:true且stdout為模型之說明文字(非空)。只deny write_file時模型改用shell繞過而落地(Hydrogen實測), 故command(*)缺一不可。
-        skipPermissions: false,
-        readOnly: true,
-    },
     //agy之Gemini 4 Hydrogen(2026-11-13新增, 來源: 使用端建議, Gitea #137): 使用端稱Gemini 4 Hydrogen於2026-11-13推出、Google以之取代Flash品牌(使用端轉述, 本套件無官方出處);
-    //agy 1.5.7之`agy models`列gemini-4-hydrogen-low/medium/high/xhigh(顯示名Gemini 4 Hydrogen (Low/Medium/High/XHigh)), 3.8 Flash三條仍在列(尚未下架);
+    //agy 1.5.7之`agy models`列gemini-4-hydrogen-low/medium/high/xhigh(顯示名Gemini 4 Hydrogen (Low/Medium/High/XHigh)), 當時3.8 Flash三條仍在列;
     //`/effort`之available為["low","medium","high","xhigh"]、current為high(〔提出端〕查)。取-high與其餘agy條目同檔位(EFFORT); xhigh為本模型另有之檔位, 不收(未實測, 需要者以extraProviders自帶)。
-    //排在3.8之後、Argon之前; 不取代也不刪除3.8(下游以id引用; 3.8實際下架時另案移除)。防寫與addDirs同3.8條目。
+    //置agy群最前(原排在3.8之後、Argon之前; 該兩條已自Antigravity下架而於2026-12-23移除, 見檔頭2026-12-23 da1472紀錄)。防寫之說明見本條目內, 其餘agy條目同。
     //額度池: `/usage`於agy 1.5.7仍只有「Gemini Models」「Claude and GPT models」「Gemini 4 Argon」三群組、無Hydrogen專屬群組; subQuotaGate之agyGroupOf依規則(gemini-*)歸「Gemini Models」、
     //不歸Argon(unit-subQuotaGate固定此例, 規則未改)。
     //〔提出端〕(使用端, 2026-11-13, agy 1.5.7, 同形extraProviders條目經resolveCatalogue＋dispatchAiFallback; 本機未重現其題組):
@@ -1149,7 +1138,7 @@ let providers = [
     //①resolveCatalogue回1條、skipped 0、model／skipPermissions／addDirs如上; `agy models`列四個hydrogen slug; `/effort`之available為["low","medium","high","xhigh"]、current為high。
     //②簡答「請只回覆兩個字：完成」共5次皆ok、stdout「完成」(5.9s、4.5s、8.7s、8.0s、6.0s; agy耗時起伏大, 不可據以比較快慢)。
     //③寫檔金絲雀(skipPermissions:false, 與3.8、Argon同條件各1次對照): 要求寫到「工作區(addDirs['.']＝cwd)外」之絕對路徑 → 三者皆被擋(ok:true、stdout空、stderr帶「write_file」permission「auto-denied」說明、檔案未落地);
-    //要求寫到工作區內(cwd)之檔 → 三者皆放行而落地(agy 1.5.7之行為, 非Hydrogen特有; 即skipPermissions:false之「防寫」只擋工作區外之寫入; 2026-11-24起由readOnly:true補上真防寫, 見agy:gemini-3.8-flash-high條目註解與帳本R-AGY-5)。
+    //要求寫到工作區內(cwd)之檔 → 三者皆放行而落地(agy 1.5.7之行為, 非Hydrogen特有; 即skipPermissions:false之「防寫」只擋工作區外之寫入; 2026-11-24起由readOnly:true補上真防寫, 見本條目內【真防寫】與帳本R-AGY-5)。
     //④額度前後對照(只呼叫Hydrogen 4次, 前後各讀兩次/usage): 「Gemini 4 Argon」7天窗口1.01→1.01→1.01(不動); 「Gemini Models」5小時窗口7.51→8.09(+0.58)、7天窗口讀數跳動(前41.06／40.3、後40.36／40.46, 跳動幅度大於4次之增量, 無法判別);
     //無Hydrogen專屬群組; 同帳號他行程之用量可能混入(單次對照, 僅作量級與歸屬之參考, 不可精算單次耗用)。
     {
@@ -1157,39 +1146,29 @@ let providers = [
         model: 'gemini-4-hydrogen-high',
         kind: 'antigravity',
         addDirs: ['.'],
+        //提示詞傳法不另給(預設auto): 不超過30000字元走--print、超過走stdin之stream-json(需agy>=1.1.15, 2026-11-07 Gitea #94); 30000字元之命令列上限已不是硬上限, 僅明給promptVia:'argv'時仍適用
+        //保留CLI權限閘門(條目自帶防寫, 與其餘三家CLI條目一致): canary實測(2026-08-15, 當時之agy Gemini條目)
+        //無此鎖時要求建檔會真的落地(12.5s); false之下寫入被擋且不卡逾時(6.4s正常返回)、
+        //唯讀工具照常(8.0s讀檔答對)。注意被擋時agy回ok:true且stdout為空(非報錯; agy 1.4.0起stderr帶
+        //「jetski: no output produced — a tool required the "write_file" permission ...」說明, 仍以空輸出判別),
+        //工作流層無害(空回覆過不了validate而自動遞補); 需要寫入能力請於條目覆寫skipPermissions為true並把readOnly覆寫為false
+        //【真防寫(2026-11-24 tdai3, 排程第445項, 帳本R-AGY-5)】上述「防寫」只擋工作區外之寫入: agy 1.5.7本機實測(1.5.12重測本模型同), 要求寫到工作區(addDirs['.']＝cwd)內之檔,
+        //本模型與當時之3.8、Argon皆放行落地(官方〈Agent permissions〉頁: write_file與工作區內之shell指令預設為Ask而「工作區內自動允許」)。
+        //故本條目(及其餘agy條目)另帶readOnly:true, 轉接器加`--settings`內聯permissions.deny[write_file(*), command(*)](本次工作階段限定、不存檔):
+        //1.5.12本機實測(經dispatchAntigravity, 三模型各1次): 要求寫入工作區內out.txt皆被擋(模型回Permission denied…Matches user-configured deny rule)而未落地,
+        //讀取工作區內檔案照常; 被擋時回ok:true且stdout為模型之說明文字(非空)。只deny write_file時模型改用shell繞過而落地(Hydrogen實測), 故command(*)缺一不可。
         skipPermissions: false,
-        readOnly: true, //真防寫(帳本R-AGY-5): 上列③「防寫只擋工作區外」之補救, 見agy:gemini-3.8-flash-high條目註解
+        readOnly: true, //真防寫(帳本R-AGY-5): 上列③「防寫只擋工作區外」之補救
     },
-    //agy之Gemini 4 Argon(2026-10-16新增, 使用者指示): agy 1.4.0之`agy models`列gemini-4-argon-low/medium/high, `/effort`之available為
-    //["low","medium","high"], 取-high符合EFFORT, 硬帶--effort max/xhigh回「has no "max" effort (available: low, medium, high)」。
-    //(2026-11-30 da762更正: agy 1.5.20之`/usage`已無獨立群組「Gemini 4 Argon」, 「Gemini Models」群組之說明列「Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, …」——
-    //  Argon改與Hydrogen、3.8共用「Gemini Models」之5小時與週窗口; subQuotaGate之群組候選隨之改為[Gemini 4 Argon, Gemini Models](見該檔頭); 下列為agy 1.4.0～1.5.7時之紀錄)
-    //額度池: `/usage`之獨立群組「Gemini 4 Argon」, 只有7天窗口(無5小時窗口), Pro方案與「Gemini Models」群組分開
-    //(2026-10-16以4次呼叫前後對照實測: 用Argon時Gemini群組讀數0→0、用3.8時Argon讀數2.11→2.11, 皆未動);
-    //官方描述Ultra方案計入較大之Gemini額度桶(Ultra實際回應未見, 未驗證)。故本機Pro觀察到的是額度池獨立(CLI、登入、網路仍與上一條共用, 非故障域獨立);
-    //Ultra若如官方描述則與上一條共池。全取鏈中八條agy條目相鄰(2026-12-19加Helium後核對現行目錄: gemini-3.8、hydrogen、argon、neon、carbon、helium、claude-sonnet、claude-opus; 2026-12-14時為七條、2026-11-13新增Hydrogen時為五條、其前為四條), agy整體卡頓時會連續逾時8次(約8×timeoutMs), 宜搭配budgetMs與cooldownMs。
-    //排在3.8之後、不取代也不刪除3.8: 下游w-knowledge-extract以id引用3.8條目; 無任務級品質證據可證Argon較佳(四項輕量題兩者同分)。
-    //防寫與addDirs同上一條。實測(agy 1.4.0、同時段與3.8對照, 經本條目設定): 簡答8.5s(3.8為8.2s)、推理題10.7s答對(11.9s)、
-    //讀檔16.6s正確(13.7s)、寫檔金絲雀12.2s被擋未落地且ok:true、stdout空(stderr同3.8有「jetski: no output produced」說明)。
-    //耗用量級: 4次短題使Argon 7天窗口由1.37增為2.11個百分點(+0.74), 與3.8使Gemini群組7天窗口由0增為0.72相當;
-    //注意/usage讀數閒置時亦會在兩個值之間跳動而非單調(同帳號50秒內三次查詢, tmp/fix-20261016/probe-reset-drift.out: Gemini群組7天窗口0.93→0.07→0.93、Argon 3.91→3.39→3.91;
-    //更早一輪亦見0.91→0.72→0.93), 跳動幅度可達約0.5~0.9個百分點, 故以下耗用數字僅可作量級參考, 不可精算單次耗用。
-    //注意: 未給model時agy 1.4.0預設即Gemini 4 Argon (Medium)(日誌label為證; 2次無model呼叫使Argon+0.71)
-    {
-        id: 'agy:gemini-4-argon-high',
-        model: 'gemini-4-argon-high',
-        kind: 'antigravity',
-        addDirs: ['.'],
-        skipPermissions: false,
-        readOnly: true, //真防寫(帳本R-AGY-5): 本機1.5.12實測寫入工作區內被擋(見agy:gemini-3.8-flash-high條目註解)
-    },
+    //全取鏈中六條agy條目相鄰(2026-12-23 da1472移除gemini-3.8-flash與gemini-4-argon後核對現行目錄: hydrogen、neon、carbon、helium、claude-sonnet、claude-opus; 其前2026-12-19起為八條), agy整體卡頓時會連續逾時6次(約6×timeoutMs), 宜搭配budgetMs與cooldownMs。
+    //`/usage`讀數閒置時亦會在兩個值之間跳動而非單調(2026-10-16同帳號50秒內三次查詢: 0.93→0.07→0.93), 跳動幅度可達約0.5~0.9個百分點, 故各條目註解所列之耗用數字僅作量級參考, 不可精算單次耗用。
     //agy之Gemini 4 Neon、Carbon兩條(2026-11-30新增, 主控任務20261130113736之da762b, 主控裁示第5項; 使用者同日把B類外審之遞補鏈改為codex gpt-6.2-sol(effort max)→agy gemini-4-neon-high→agy claude-opus-5-5-high→agy gemini-4-hydrogen-high):
     //型錄(agy 1.5.20之`agy models`): gemini-4-neon-low/medium/high/xhigh(顯示名Gemini 4 Neon (Low/Medium/High/XHigh))、gemini-4-carbon-low/medium/high(Gemini 4 Carbon (…)); 另有Orchestrator (Neon)／(Carbon)(不收);
     //`/effort`(不呼叫模型、duration 0): 基礎slug gemini-4-neon之available為["low","medium","high","xhigh"]、current high; gemini-4-carbon之available為["low","medium","high"]、current medium。
     //兩條皆取-high與其餘agy條目同檔位(EFFORT); Neon之xhigh不收(未實測, 需要者以extraProviders自帶)。欄位比照agy:gemini-4-hydrogen-high(addDirs['.']、skipPermissions:false、readOnly:true)。
-    //條目次序: 插在Gemini系既有條目(3.8、Hydrogen、Argon)之後、agy Claude兩條之前, 既有條目之相對次序不變; Neon在Carbon之前(B類遞補鏈用Neon)。
+    //條目次序: 插在當時之Gemini系既有條目之後(現為Hydrogen之後)、agy Claude兩條之前; Neon在Carbon之前(B類遞補鏈用Neon)。
     //額度池: agy 1.5.20之`/usage`只有「Gemini Models」「Claude and GPT models」兩群組, 「Gemini Models」之說明列「Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, …」(2026-11-30 da762本機實查);
-    //  兩者無舊版獨立群組, subQuotaGate之agyGroupOf依規則(gemini-*)歸「Gemini Models」(與Hydrogen、3.8、Argon〔1.5.20起〕同池; 帳鍵antigravity:Gemini Models), 到頂時擋下之正例見unit-providersCodexAgyNewEntries。
+    //  兩者無舊版獨立群組, subQuotaGate之agyGroupOf依規則(gemini-*)歸「Gemini Models」(與Hydrogen同池; 帳鍵antigravity:Gemini Models), 到頂時擋下之正例見unit-providersCodexAgyNewEntries。
     {
         id: 'agy:gemini-4-neon-high',
         model: 'gemini-4-neon-high',
@@ -1252,11 +1231,12 @@ let providers = [
         readOnly: true, //真防寫(帳本R-AGY-5): 同claude-sonnet條目(未於1.5.12實測)
         //實測: 簡答9.8~77.4s、推理題53.5s答對且照格式、讀檔61.9s正確(首次遇503, 重試成功)
     },
-    //claude三條、codex五條: claude在前者(sonnet)與codex之luna為預設(全取遞補時先試), 其後為較強之新模型(2026-09-23使用者指示);
+    //claude四條、codex五條: claude在前者(sonnet)與codex之luna為預設(全取遞補時先試), 其後為較強之新模型(2026-09-23使用者指示);
     //codex內terra排在sol之前(2026-10-28使用者指示: 2026-10-27起以terra為首選, 外審由sol改terra), luna維持最前、與其餘群組之相對順序不動;
     //2026-11-30 da762b: 新首選gpt-6.2-sol(B類外審遞補鏈之首位)依同一規則(帳本R-CODEX-1②)排在luna之後、terra之前(luna → 6.2-sol → terra → 6.1-sol)
     //2026-12-15 lh1252(使用者指示補上luna新版與haiku訂閱版): claude:haiku-5.5置claude群最末(較弱者在後, 同claude-api:之opus → sonnet → haiku);
     //  codex:gpt-6-luna置codex群最前、gpt-5.6-luna之前(R-CODEX-1②: luna維持群組最前、新版在舊版前); 既有各條之內容與相對次序不動
+    //2026-12-23 da1472: claude:fable-5.2置claude群最末(單價為同群最高, 全取遞補時最後才試)
     {
         id: 'claude:sonnet', //當前為5.6
         model: 'sonnet',
@@ -1286,6 +1266,15 @@ let providers = [
         //2026-12-15新增Haiku 5.5之訂閱登入態版(使用者指示; 原只有API計費之claude-api:haiku-5.5、anthropic:haiku-5.5): 欄位比照claude:opus-5.6, 寫全名之理由同該條。
         //〔本機 lh1252〕(Claude Code 2.1.347, 經dispatchAiFallback、本條目設定、quotaGate:false, 工作夾為自成git之空夾): 簡答4.4s回OK、推理題2.6s答對、讀中文檔3.2s正確、
         //要求寫檔7.6s未落地(Write未開放); 另加--output-format json以modelUsage確認實際服務模型為claude-haiku-5-5
+    },
+    {
+        id: 'claude:fable-5.2',
+        model: 'claude-fable-5-2',
+        kind: 'claude',
+        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        //2026-12-23新增Fable 5.2之訂閱登入態版(da1472; 依據見檔頭2026-12-23 da1472紀錄): 欄位比照claude:opus-5.6, 寫全名之理由同該條。
+        //訂閱登入可用(2026-12-23以Claude Code訂閱實際呼叫一次成功: contextWindow 1000000、maxOutputTokens 128000); 使用此型號須允許30天資料保留(見檔頭2026-12-23 da1472紀錄)。
+        //額度查詢另有「7天(Fable)」視窗(getQuotaClaude之scope), 訂閱額度閘依條目model計入該視窗(subQuotaGate)
     },
     {
         id: 'codex:gpt-6-luna',
@@ -1389,11 +1378,11 @@ let providers = [
         body: { max_tokens: 8192 },
     },
 
-    //══ 以下六條為「計費條目」(Anthropic Console之API金鑰, 全取遞補時最後才輪到; 先CLI後REST) ══
-    //claude-api:三條(2026-10-24新增, 使用者指示): Claude Code CLI + Anthropic Console之API金鑰計費(與上方claude:訂閱條目同CLI、不同計費路徑, 故為不同供應商)。
+    //══ 以下八條為「計費條目」(Anthropic Console之API金鑰, 全取遞補時最後才輪到; 先CLI後REST) ══
+    //claude-api:四條(2026-10-24新增三條, 使用者指示; 2026-12-23加fable-5.2): Claude Code CLI + Anthropic Console之API金鑰計費(與上方claude:訂閱條目同CLI、不同計費路徑, 故為不同供應商)。
     //key由resolveProviders自.env的ANTHROPIC_KEYS展開、dispatchAiFallback逐把注入, dispatchClaude只放進該次子進程環境並移除其他憑證變數與繼承之父Claude Code session連結變數(於Claude Code工作階段內呼叫時, 否則子claude沿用父登入而無視key; 見該檔檔頭);
     //防寫白名單與強度同claude:條目(CLAUDE_READONLY、CLAUDE_EFFORT)。模型寫完整ID(API計費下別名隨CLI版本漂移, 固定ID令計費與行為可預期)。
-    //官方定價(官方文件pricing頁, 2026-12-22)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。
+    //官方定價(官方文件pricing頁, 2026-12-22; Fable為2026-12-23)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)、Fable 5.2 $8/$40。
     //驗證確實走API金鑰: extraArgs加['--output-format','stream-json','--verbose'], 首個system/init事件之apiKeySource須為'ANTHROPIC_API_KEY'。
     //限流/額度不足(2026-10-25起): 帶key之CLI失敗結果加failureKind(stream-json之assistant.error／api_error_status與Claude Code 2.1.302內嵌字樣; 字樣除「Credit balance is too low」外未實測),
     //cooldownMs>0時限流不需coolDetect即冷卻(failureKind為rate-limit); 「沒額度」須經REST交叉確認(見dispatchClaude.mjs檔頭), REST成功則判env-error(呼叫方式或環境錯誤)而非沒額度。
@@ -1420,14 +1409,22 @@ let providers = [
         envVar: 'ANTHROPIC_KEYS',
         extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
     },
-    //anthropic:三條(2026-10-24新增, 使用者指示): REST直呼Anthropic Messages API(POST https://api.anthropic.com/v1/messages), 純文字生成、以Console之API金鑰計費。
+    {
+        id: 'claude-api:fable-5.2',
+        model: 'claude-fable-5-2',
+        kind: 'claude',
+        envVar: 'ANTHROPIC_KEYS',
+        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        //2026-12-23新增(da1472; 未發真實請求): 置本群最末(單價為同群最高); 使用此型號須允許30天資料保留, 見anthropic:fable-5.2
+    },
+    //anthropic:四條(2026-10-24新增三條, 使用者指示; 2026-12-23加fable-5.2): REST直呼Anthropic Messages API(POST https://api.anthropic.com/v1/messages), 純文字生成、以Console之API金鑰計費。
     //envVar ANTHROPIC_KEYS(同claude-api:條目; 勿用ANTHROPIC_API_KEY, 理由見檔頭【Anthropic API金鑰條目】)。置於清單末端: 全取遞補時最後才耗用API額度。
-    //協定與各模型限制(完整見dispatchApiAnthropic.mjs檔頭【思考與effort】): 皆自適應思考(省略thinking即開, 條目不送thinking)、effort明給high(Opus 5.6、Sonnet 5.6與Haiku 5.5之API預設皆為medium)、
+    //協定與各模型限制(完整見dispatchApiAnthropic.mjs檔頭【思考與effort】): 皆自適應思考(省略thinking即開, 條目不送thinking)、effort明給high(Opus 5.6、Sonnet 5.6與Haiku 5.5之API預設皆為medium, Fable 5.2為high)、
     //無temperature/top_p/top_k、思考token計入max_tokens(預設16000; 長輸出請於條目或呼叫層覆寫body.max_tokens)。stop_reason處置: max_tokens截斷預設失敗、refusal失敗且整組跳過、schema_enforcement_failed失敗(不重試)。
     //限流/額度(官方錯誤碼; 2026-10-25起以failureKind細分類): 429 rate_limit_error(限流)由遞補層內建冷卻觸發並換下一把; 月花費上限之429(error_code enforced_spend_limit_reached)、
     //402 billing_error、400自設花費上限、400「Your credit balance is too low to access the Anthropic API」(第三方回報)皆為no-credit: 換下一把且本次呼叫內同一把不再用於其他官方端點條目、全部金鑰皆沒額度才標quotaExhausted;
     //401 authentication_error、403 permission_error換下一把不冷卻; 400「prompt is too long」與413為context-too-long: 立即結束整個呼叫; 連線失敗/逾時/504為network: 不換金鑰。
-    //定價(官方文件pricing頁, 2026-12-22)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)。本檔撰寫時未發真實請求, 實測由主控回填。
+    //定價(官方文件pricing頁, 2026-12-22; Fable為2026-12-23)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)、Fable 5.2 $8/$40。本檔撰寫時未發真實請求, 實測由主控回填。
     {
         id: 'anthropic:opus-5.6',
         model: 'claude-opus-5-6',
@@ -1452,6 +1449,15 @@ let providers = [
         envVar: 'ANTHROPIC_KEYS',
         effort: EFFORT,
         //Haiku 5.5: 預設開自適應思考; effort預設medium故明給high; 不支援伺服器端fallbacks(帶則400); 提示詞超過100K tokens單價改為$0.50/$2.50
+    },
+    {
+        id: 'anthropic:fable-5.2',
+        model: 'claude-fable-5-2',
+        kind: 'api-anthropic',
+        envVar: 'ANTHROPIC_KEYS',
+        effort: EFFORT,
+        //Fable 5.2(2026-12-23新增, da1472; 未發真實請求): 置本群最末(單價為同群最高); 思考恆開、只收省略thinking或{type:'adaptive'}(disabled與budget_tokens皆400); effort之API預設即high, 明給以固定行為;
+        //1M脈絡、輸出上限128K; 使用此型號須允許30天資料保留(官方: Covered Model; 採標準保留之API組織已符合, 不符者回400 invalid_request_error)
     },
 
 ]

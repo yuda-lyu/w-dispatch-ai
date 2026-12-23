@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import keys from 'lodash-es/keys.js'
 import map from 'lodash-es/map.js'
@@ -10,7 +11,6 @@ import dispatchApiOpenaiCompat from '../src/dispatchApiOpenaiCompat.mjs'
 import dispatchApiOpenaiResponses from '../src/dispatchApiOpenaiResponses.mjs'
 import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchApiTypesafeSystemone from '../src/dispatchApiTypesafeSystemone.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

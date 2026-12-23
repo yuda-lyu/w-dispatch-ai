@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import providers from '../src/providers.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

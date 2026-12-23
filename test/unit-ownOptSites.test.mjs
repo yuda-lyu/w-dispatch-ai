@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -21,7 +22,6 @@ import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -480,27 +480,28 @@ rl.on('close', () => process.exit(0))
         }
 
         it('spawnGate物件(呼叫端物件)之shouldStop、deadlineAt、minAttemptMs只認自有鍵: 暫時性重試不被繼承鍵中止(X1)', async function() {
-            let da = Date.now() + 25000
+            //期限取10分鐘: 遠大於預設minAttemptMs(20000)與本案各次執行之耗時(高負載亦不改變結果), 而小於繼承鍵之minAttemptMs
+            let da = Date.now() + 600000
             let a = await run({ spawnGate: inh({ shouldStop: () => true }, off()) })
             let b = await run({ spawnGate: inh({ deadlineAt: Date.now() + 5 }, off()) })
-            let c = await run({ spawnGate: inh({ minAttemptMs: 30000 }, off({ deadlineAt: da })) })
+            let c = await run({ spawnGate: inh({ minAttemptMs: 1200000 }, off({ deadlineAt: da })) })
             assert.strict.deepEqual([a, b, c], [[true, 2], [true, 2], [true, 2]], '繼承鍵被讀到(shouldStop、deadlineAt、minAttemptMs各一)')
             //前提(X2): 同鍵為自有鍵時不重試
             let a2 = await run({ spawnGate: off({ shouldStop: () => true }) })
             let b2 = await run({ spawnGate: off({ deadlineAt: Date.now() + 5 }) })
-            let c2 = await run({ spawnGate: off({ deadlineAt: da, minAttemptMs: 30000 }) })
+            let c2 = await run({ spawnGate: off({ deadlineAt: da, minAttemptMs: 1200000 }) })
             assert.strict.deepEqual([a2, b2, c2], [[false, 1], [false, 1], [false, 1]])
         })
 
         it('spawnGateHints(遞補層提示)之shouldStop、deadlineAt、minAttemptMs只認自有鍵: 暫時性重試不被繼承鍵中止(X1)', async function() {
-            let da = Date.now() + 25000
+            let da = Date.now() + 600000 //同上案: 期限與minAttemptMs皆取遠離執行耗時之值
             let a = await run({ spawnGate: off(), spawnGateHints: inh({ shouldStop: () => true }) })
             let b = await run({ spawnGate: off(), spawnGateHints: inh({ deadlineAt: Date.now() + 5 }) })
-            let c = await run({ spawnGate: off(), spawnGateHints: inh({ minAttemptMs: 30000 }, { deadlineAt: da }) })
+            let c = await run({ spawnGate: off(), spawnGateHints: inh({ minAttemptMs: 1200000 }, { deadlineAt: da }) })
             assert.strict.deepEqual([a, b, c], [[true, 2], [true, 2], [true, 2]], '繼承鍵被讀到(shouldStop、deadlineAt、minAttemptMs各一)')
             let a2 = await run({ spawnGate: off(), spawnGateHints: { shouldStop: () => true } })
             let b2 = await run({ spawnGate: off(), spawnGateHints: { deadlineAt: Date.now() + 5 } })
-            let c2 = await run({ spawnGate: off(), spawnGateHints: { minAttemptMs: 30000, deadlineAt: da } })
+            let c2 = await run({ spawnGate: off(), spawnGateHints: { minAttemptMs: 1200000, deadlineAt: da } })
             assert.strict.deepEqual([a2, b2, c2], [[false, 1], [false, 1], [false, 1]])
         })
 

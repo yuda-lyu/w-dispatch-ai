@@ -2,19 +2,18 @@ import os from 'os'
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
-import isnum from 'wsemi/src/isnum.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import fsReadText from 'wsemi/src/fsReadText.mjs'
 import fsDeleteFileSafe from 'wsemi/src/fsDeleteFileSafe.mjs'
 import genTmpFilePath from 'wsemi/src/genTmpFilePath.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import strCompareForVersion from 'wsemi/src/strCompareForVersion.mjs'
-import castTimerMs from '../castTimerMs.mjs'
+import readTimerMs from '../readTimerMs.mjs'
 import { readStrOpt } from '../readSafeOpt.mjs'
 import { isSpawnFail } from '../getErrorType.mjs'
 import { failReasonOf, TIMEOUT_REASONS } from '../failReason.mjs'
+import readEmail from './readEmail.mjs'
 import toQuotaLabel from './toQuotaLabel.mjs'
 import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
@@ -217,7 +216,7 @@ async function agyPrint(exe, cmd, o) {
     //防呆: 若agy把指令當成prompt執行(num_turns>0或無command), 代表版本過舊或slash展開被停用
     let numTurns = get(j, 'num_turns', 0)
     let cname = get(j, 'command.name', '')
-    if (!isestr(cname) || (isnum(numTurns) && cdbl(numTurns) > 0)) {
+    if (!isestr(cname) || isenum(numTurns, { gt: 0 })) {
         return { ok: false, data: null, response: get(j, 'response', ''), stderr: '', error: `agy did not handle ${cmd} as a slash command (num_turns=${numTurns}); version may be below ${MIN_VERSION} or --disable-slash-commands is set; this call may have consumed quota`, errorType: 'unsupported', code: r.code }
     }
 
@@ -241,7 +240,7 @@ async function agyPrint(exe, cmd, o) {
  * `/usage`不載明模型與群組之對應，本函數不推斷，窗口一律回出，呼叫端以scope尋找所需群組，找不到須視為未知而非有額度；
  * 回應無groups陣列、有群組卻無任何群組帶buckets陣列、或有桶卻一個窗口也讀不出時視為格式已變，回ok為false且errorType為parse(withCredits已查得之點數仍保留)；groups為空陣列或所有群組buckets皆空陣列＝agy未回報任何限額(ok為true、windows為空，各scope皆缺席＝未知)；只有部分群組改名者不報錯，表現為該scope缺席
  *
- * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
+ * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號；給了而非字串(例如把設定物件誤放在第一個引數)回ok false、errorType 'params'，不起子行程
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='agy'] 輸入agy執行檔名稱或路徑字串，預設'agy'
  * @param {Boolean} [opt.checkVersion=true] 輸入是否先以`agy --version`把關版本布林值，低於1.1.11即回unsupported而不執行(舊版會把/usage當prompt跑而耗額度)，預設true
@@ -282,8 +281,12 @@ async function runQuery(email, opt, t0) {
 
     let source = SOURCE
 
-    //emailWant
-    let emailWant = isestr(email) ? email : ''
+    //emailWant, 空字串為不比對; 給了而非字串以params回報、不查詢(帳本R-TARGETOPT-1: 設定物件誤放第一引數時不得改起預設之agy)
+    let rem = readEmail(email)
+    let emailWant = rem.email
+    if (rem.err !== '') {
+        return toQuotaResult('antigravity', { emailWant, source, durationMs: Date.now() - t0, error: rem.err, errorType: 'params' })
+    }
 
     //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
     let ro = readOwnOpt('w-dispatch-ai getQuotaAntigravity', opt, ['exe', 'cwd', 'timeoutMs', 'checkVersion', 'withCredits'], ['timeoutMs'])
@@ -305,7 +308,7 @@ async function runQuery(email, opt, t0) {
     let exe = rexe.value === null ? DEFAULT_EXE : rexe.value
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //cwd
     let cwd = rcwd.value === null ? os.tmpdir() : rcwd.value

@@ -5,14 +5,16 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import strOneline from 'wsemi/src/strOneline.mjs'
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
+import onAttemptStart from './onAttemptStart.mjs'
 import { asText, REASON_NOT_SERIALIZABLE } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, checkConfigOpt } from './readSafeOpt.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import parseOpencodeEvents from './parseOpencodeEvents.mjs'
 import { applyOutputTokenMax } from './outputTokenMax.mjs'
@@ -224,9 +226,10 @@ function authSecretsOf(env, key) {
     if (isestr(key)) {
         list.add(key)
     }
-    let nk = Object.keys(env).find((k) => k.toUpperCase() === 'OPENCODE_AUTH_CONTENT')
-    let content = nk === undefined ? process.env.OPENCODE_AUTH_CONTENT : env[nk]
-    if (isestr(content)) {
+    //遮蔽用途: 大小寫不同之同名變數全部收(子行程只取其一, 但各值皆為機密)
+    let nks = Object.keys(env).filter((k) => k.toUpperCase() === 'OPENCODE_AUTH_CONTENT')
+    let contents = nks.length === 0 ? [process.env.OPENCODE_AUTH_CONTENT] : nks.map((k) => env[k])
+    for (let content of contents.filter((v) => isestr(v))) {
         let walk = (v, depth) => {
             if (depth > 6 || v === null) {
                 return
@@ -541,7 +544,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     env = applyOutputTokenMax(env, rtok.value).env
 
     //timeoutMs, 無效回退全套件統一預設(dfTimeoutMs=300000), 各轉接器一致令呼叫方無須記多套數字
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
     let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項)
@@ -554,14 +557,14 @@ async function dispatchOpencode(prompt, opt = {}) {
     let flushStreams = maskSecrets.length > 0 ? maskStreamCallbacks(optCli, maskSecrets) : null
 
     //ask被自動拒絕之判讀(排程第454項; 見opencodeDeny.mjs檔頭): evDenied為最後一次嘗試之事件流所見被拒資訊(reshapeResult設), evSeen為事件流是否可讀(可讀者只信事件流, 不另看stderr);
-    //stderr簽章行由denyWatch逐行判讀(每次spawn重置); 皆於runExecCli回傳後統一判定
+    //stderr簽章行由denyWatch逐行判讀(每次嘗試重置); 皆於runExecCli回傳後統一判定
     let evDenied = null
     let evSeen = false
     let denyWatch = createDenyWatch()
 
     //截斷偵測之接縫: onStdout累積事件流全文(失敗結果之stdout被execCli裁到500字元, 事件流會被截斷, 故須自行累積), reshapeResult於每次execCli結果出來後還原輸出並讀出終止原因
+    let acc = '' //每次嘗試開始時清空(見下方onAttemptStart)
     if (detect) {
-        let acc = ''
         let userOnStdout = get(optCli, 'onStdout', null)
         optCli.onStdout = (str) => {
             if (acc.length < ACC_MAX) {
@@ -573,7 +576,6 @@ async function dispatchOpencode(prompt, opt = {}) {
         }
         optCli.reshapeResult = (r) => {
             let raw = acc !== '' ? acc : String(get(r, 'stdout', '') || '')
-            acc = '' //下一次嘗試重新累積
             let p = parseOpencodeEvents(raw, { lastSessionOnly: true }) //重試各開新session, 只取本次嘗試
             evSeen = p.hasEvents
             evDenied = p.denied
@@ -658,7 +660,8 @@ async function dispatchOpencode(prompt, opt = {}) {
         lim = { watch, killing: () => killP, hitAt: () => hitAt }
     }
 
-    //ask被自動拒絕之stderr簽章監看: 包onStderr逐行判讀(呼叫端自給之回調照常呼叫, 其拋錯不影響監看)、包onTrace於spawn時重置(每次嘗試重新判讀)
+    //ask被自動拒絕之stderr簽章監看: 包onStderr逐行判讀(呼叫端自給之回調照常呼叫, 其拋錯不影響監看);
+    //事件流全文、被拒資訊與監看皆於每次嘗試開始時清空(每次嘗試重新判讀)
     let userErr2 = get(optCli, 'onStderr', null)
     optCli.onStderr = (str) => {
         try {
@@ -669,17 +672,12 @@ async function dispatchOpencode(prompt, opt = {}) {
             return userErr2(str)
         }
     }
-    let userTrace2 = get(optCli, 'onTrace', null)
-    optCli.onTrace = (ev) => {
-        if (get(ev, 'type', '') === 'spawn') {
-            denyWatch.reset()
-            evDenied = null
-            evSeen = false
-        }
-        if (isfun(userTrace2)) {
-            return userTrace2(ev)
-        }
-    }
+    onAttemptStart(optCli, () => {
+        acc = ''
+        denyWatch.reset()
+        evDenied = null
+        evSeen = false
+    })
 
     //execCli(經runExecCli: 自訂validate拋錯視同驗證失敗、失敗結果補上機器可讀之errorType, 見runExecCli.mjs), prompt一律走stdin
     //spawnGate(使用端給之守門設定, 原樣留在optCli)與spawnGateKind交runExecCli於每次spawn前守門(見cliSpawnGate.mjs; opencode預設啟用)
@@ -717,7 +715,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         r = addErrorDetail(rf, { stderr: String(get(r, 'stderr', '') || ''), stdout: String(get(r, 'stdout', '') || ''), secrets })
     }
     if (hit !== null && r.ok !== true) {
-        let d = maskDiag(hit.text, secrets).replace(/\s+/g, ' ').trim()
+        let d = strOneline(maskDiag(hit.text, secrets))
         let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
         if (hit.kind === 'quota') {
             //訂閱(opencode-go)到頂者(判中列帶scope)另帶: limitScope 'key'(額度綁該金鑰所屬之訂閱)、limitWindow(視窗名)、
@@ -770,7 +768,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     }
     if (denied !== null) {
         let rule = denied.category !== '' ? `permission requested: ${denied.category} (${denied.pattern}); auto-rejecting` : `tool ${denied.tool} rejected permission`
-        let d = maskDiag(rule, secrets).replace(/\s+/g, ' ').trim()
+        let d = strOneline(maskDiag(rule, secrets))
         let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
         let errDenied = 'PERMISSION_DENIED: opencode auto-rejected a permission request (ask) and ended the session (exit code 0); the reply is empty or incomplete. Set opt.continueLoopOnDeny, widen cwd to cover every path the task needs, or relax the permission rule'
         if (denied.category === DOOM_LOOP) {
@@ -803,7 +801,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         let up = null
         if (hit !== null) {
             //判中者: 上游原因即觸發終止之該列(同區塊其後之他列不得取代, 令upstream、error分類與failureKind一致; 外審terra #14)
-            let u = maskDiag(hit.text, secrets).replace(/\s+/g, ' ').trim()
+            let u = strOneline(maskDiag(hit.text, secrets))
             u = strTruncate(u, UPSTREAM_MAX, { ellipsis: '…', inclusive: true })
             up = u !== '' ? { upstream: u, class: upstreamClassOf(u) } : null
         }

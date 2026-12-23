@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotalsOf } from './tools/catalogScaleForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

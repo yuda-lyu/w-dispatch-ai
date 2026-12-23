@@ -2,7 +2,7 @@ import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 import strCompareForVersion from 'wsemi/src/strCompareForVersion.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import { ownRead, mergeOwn } from './ownObj.mjs'
 
 
@@ -85,7 +85,7 @@ async function checkAgyStdinSupport(exe, opt = {}) {
 
     //opt只讀自有屬性(dai1158: 預設{}之cwd不得讀到被污染之Object.prototype.cwd而改在別的目錄起探測子行程)
     let cwd = ownRead(opt, 'cwd', null)
-    let timeoutMs = Math.min(castTimerMs(ownRead(opt, 'timeoutMs', null), PROBE_TIMEOUT_MAX_MS), PROBE_TIMEOUT_MAX_MS)
+    let timeoutMs = Math.min(readTimerMs(opt, 'timeoutMs', PROBE_TIMEOUT_MAX_MS), PROBE_TIMEOUT_MAX_MS)
 
     let p = (async () => {
         //交wsemi execCli之選項物件: 無原型之自有鍵物件(wsemi 1.9.114起execCli只讀opt之自有屬性, 被污染之Object.prototype的env、input、validate等不會被讀到)

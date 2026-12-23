@@ -1,8 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import callAiWithFallback, { buildChain, NO_SIDE_EFFECT } from '../src/wkf/callAiWithFallback.mjs'
 import noSideEffectPrefix from '../src/wkf/noSideEffectPrefix.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
+import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -194,6 +195,41 @@ describe('callAiWithFallback', function() {
         let r = [[t1.ok, t1.errorType], [t2.ok, t2.errorType], [t3.ok, t3.errorType]]
         let rr = [[false, 'exec'], [false, 'params'], [true, undefined]]
         assert.strict.deepEqual(r, rr)
+    })
+
+    //規格(callAiWithFallback.mjs〈未經本層驗證即成功者補跑〉): REST成功之stdout於回傳前遮蔽金鑰, 與validate所收之原文不同時, 以遮蔽後之文字補跑完整parse＋check(上限timeoutMs);
+    //  過則json取自遮蔽後之文字, 不過或逾時則判驗證失敗。模型輸出回顯金鑰以本機假伺服器(model: ok-echo-key)產生
+    it('成功之stdout因遮蔽金鑰而與驗證時不同: 以遮蔽後文字補跑parse與check, 過者取其json, 不過或逾timeoutMs者為validation', async function() {
+        let key = 'LEAKKEY-wkfcall-0123456789'
+        let raw = `reply Bearer ${key} / ${key}`
+        let masked = 'reply *** / ***'
+        let svr = await fakeServerForApiTest()
+        let run = async (second) => {
+            let seen = []
+            let t = await callAiWithFallback('abc', {
+                providers: { 'p-rest': { kind: 'api-openai-compat', baseURL: svr.url, model: 'ok-echo-key', key } },
+                spec: { use: 'p-rest' },
+                timeoutMs: 3000,
+                parse: (s) => ({ s }),
+                check: (j) => {
+                    seen.push(j.s)
+                    return seen.length === 1 ? true : second()
+                },
+            })
+            return [t.ok, t.json, t.errorType, seen]
+        }
+        let r = null
+        try {
+            r = [await run(() => true), await run(() => false), await run(() => new Promise(() => {}))]
+        }
+        finally {
+            await svr.close()
+        }
+        assert.strict.deepEqual(r, [
+            [true, { s: masked }, undefined, [raw, masked]],
+            [false, null, 'validation', [raw, masked]],
+            [false, null, 'validation', [raw, masked]],
+        ])
     })
 
 })

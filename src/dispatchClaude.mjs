@@ -12,13 +12,14 @@ import { asText } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readBoolOpt, readEnvOpt, readNameOpt, readFunOpt } from './readSafeOpt.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { redactApiKeyText, redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 import { classifyCliFailure } from './failureKind.mjs'
 import { limitDetailOf } from './failureDiag.mjs'
 import claudeLimitHitOf from './claudeLimitHit.mjs'
 import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from './createTail.mjs'
+import onAttemptStart from './onAttemptStart.mjs'
 import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 
 
@@ -261,7 +262,7 @@ function buildKeyEnv(base, key) {
 async function addFailureKind(out, raw, ckKey, tap, cc) {
 
     //證據來源(2026-10-25外審二#3): execCli之失敗結果stdout／stderr屬「最後一次嘗試」(每次嘗試各自累積，只留前500／1000字元)，未被截斷時即最後一次嘗試之完整輸出，優先採用；
-    //被截斷者(長輸出，如stream-json)才改用onStdout／onStderr累積之尾段(跨嘗試累積，由failureKind.mjs依最後一個init事件分段)
+    //被截斷者(長輸出，如stream-json)才改用onStdout／onStderr累積之尾段(每次嘗試開始時清空，故亦屬最後一次嘗試)
     let isTrunc = (s) => !isstr(s) || /\.\.\.\(truncated, total \d+ chars\)$/.test(s)
     let tailOut = tap.stdout.text()
     let tailErr = tap.stderr.text()
@@ -432,7 +433,7 @@ async function dispatchClaude(prompt, opt = {}) {
     )
 
     //timeoutMs, 無效回退全套件統一預設(dfTimeoutMs=300000), 各轉接器一致令呼叫方無須記多套數字
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
     let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項: lodash omit之結果為一般物件, 其後get(optCli, 'env')等讀未給之鍵會讀到被污染之Object.prototype)
@@ -500,7 +501,8 @@ async function dispatchClaude(prompt, opt = {}) {
     //須先於下方之尾段記錄包裝(其收原文、只供分類, 不外送)
     let flushStreams = maskKeys.length > 0 ? maskStreamCallbacks(optCli, maskKeys) : null
 
-    //輸出尾段記錄(API金鑰在場或訂閱路徑): execCli失敗結果之stdout只留前500字元, stream-json之result事件在尾端會被截掉, 故另錄尾段供分類(不外送、不改變呼叫端回調所見)
+    //輸出尾段記錄(API金鑰在場或訂閱路徑): execCli失敗結果之stdout只留前500字元, stream-json之result事件在尾端會被截掉, 故另錄尾段供分類(不外送、不改變呼叫端回調所見);
+    //於每次嘗試開始時清空, 只看最後一次嘗試: 不清空則前次之額度字樣殘留, 重試後他因失敗(如離開碼1)被誤標'quota'
     let tap = { stdout: createTail(TAP_STDOUT_CHARS), stderr: createTail(TAP_STDERR_CHARS) }
     if (ckKey !== null || isSub) {
         for (let [name, t] of [['onStdout', tap.stdout], ['onStderr', tap.stderr]]) {
@@ -512,6 +514,10 @@ async function dispatchClaude(prompt, opt = {}) {
                 }
             }
         }
+        onAttemptStart(optCli, () => {
+            tap.stdout.reset()
+            tap.stderr.reset()
+        })
     }
 
     //execCli(經runExecCli: 自訂validate拋錯視同驗證失敗、失敗結果補上機器可讀之errorType, 見runExecCli.mjs), prompt一律走stdin

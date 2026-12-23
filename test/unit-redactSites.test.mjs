@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { DIAG_PATTERNS as DIAG_PATTERNS_FD } from '../src/failureDiag.mjs'
 import { API_KEY_PATTERN, DIAG_PATTERNS } from '../src/redactText.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

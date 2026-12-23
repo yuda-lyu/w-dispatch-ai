@@ -1,11 +1,12 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import { quietReader } from '../readOwnOpt.mjs'
-import castTimerMs from '../castTimerMs.mjs'
+import readTimerMs from '../readTimerMs.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
 import redactText from '../redactText.mjs'
 import { errField } from '../callUserFn.mjs'
@@ -45,7 +46,7 @@ let DEFAULT_MAX_BODY_BYTES = 1048576
  * @returns {Number|null} 回傳非負整數(可為超過安全整數之近似值, 供與上限比大小), 無效或未給為null
  */
 function parseContentLength(v) {
-    if (typeof v !== 'string') {
+    if (!isstr(v)) {
         return null
     }
     let s = v.trim()
@@ -194,7 +195,7 @@ async function fetchQuotaJson(url, opt = {}) {
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(o, 'timeoutMs', null), dfQuotaTimeoutMs)
+    let timeoutMs = readTimerMs(o, 'timeoutMs', dfQuotaTimeoutMs)
 
     //maxBodyBytes
     let maxBodyBytes = quietReader(o).int('maxBodyBytes', DEFAULT_MAX_BODY_BYTES, { min: 1 })

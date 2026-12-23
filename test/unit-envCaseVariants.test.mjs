@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import execCli from 'wsemi/src/execCli.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
@@ -5,7 +6,6 @@ import { applyOutputTokenMax, castOutputTokenMax, OUTPUT_TOKEN_MAX_ENV as KEY, D
 import castIntOr from '../src/castIntOr.mjs'
 import { inheritedKeyOf } from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

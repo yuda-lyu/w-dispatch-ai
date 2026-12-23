@@ -1,12 +1,13 @@
 import get from 'lodash-es/get.js'
 import isarr from 'wsemi/src/isarr.mjs'
-import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import { errField, errMsg } from './callUserFn.mjs'
 import { isTimeoutFail } from './failReason.mjs'
+import parseJsonLines from './parseJsonLines.mjs'
 
 
 // failureKind.mjs — Anthropic失敗結果之細分類(failureKind)單一來源
@@ -174,33 +175,6 @@ function classifyRestFailure(o) {
 
 
 /**
- * 逐行解析stream-json輸出(只取以{開頭且可JSON.parse為物件之行，其餘略過)
- *
- * @param {String} text 輸入stdout文字
- * @returns {Array} 回傳事件物件陣列
- */
-function parseJsonLines(text) {
-    let out = []
-    if (!isestr(text)) {
-        return out
-    }
-    for (let s of sep(text, '\n')) { //切行、修剪(含行尾\r)、去空行
-        if (s[0] !== '{') {
-            continue
-        }
-        try {
-            let o = JSON.parse(s)
-            if (isobj(o)) {
-                out.push(o)
-            }
-        }
-        catch {}
-    }
-    return out
-}
-
-
-/**
  * 取文字末幾行(非空行，修剪)
  *
  * @param {String} text 輸入文字
@@ -277,7 +251,7 @@ function collectCliEvidence(stdout, stderr) {
         let type = get(ev, 'type', '')
         if (type === 'result' && get(ev, 'is_error', false) === true) {
             let st = get(ev, 'api_error_status', null)
-            if (typeof st === 'number' && st > 0) {
+            if (isnbr(st) && st > 0) {
                 status = st
             }
             let res = get(ev, 'result', null)
@@ -367,7 +341,7 @@ function classifyCliFailure(r, opt = {}) {
 
     //離開碼須為非零數值(code為null＝訊號結束等, 無法據以判定)
     let code = get(r, 'code', null)
-    if (typeof code !== 'number' || code === 0) {
+    if (!isnbr(code) || code === 0) {
         return { kind: 'other', detail: '', source: 'skip' }
     }
 
@@ -416,4 +390,4 @@ function classifyCliFailure(r, opt = {}) {
 }
 
 
-export { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence, parseJsonLines }
+export { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence }

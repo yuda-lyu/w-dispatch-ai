@@ -1,11 +1,14 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { execFileSync, spawnSync } from 'child_process'
+import cp, { execFileSync, spawnSync } from 'child_process'
+import { EventEmitter } from 'events'
+import { PassThrough } from 'stream'
+import { syncBuiltinESMExports } from 'module'
 import dispatchCodex from '../src/dispatchCodex.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -211,6 +214,78 @@ describe('codex派工結束後清除refs/codex/*(排程第388項②)', function(
         let rm2 = await removeNewCodexRefs(d, new Set()) //空基準(Set): 刪全部新出現者, 仍只限前綴
         assert.strict.deepEqual([rm2.removed, refsOf(d).filter((x) => x.startsWith('refs/codex/')), refsOf(d).includes('refs/tags/t1'), refsOf(d).includes('refs/codex-other/x')], [1, [], true, true])
         assert.strict.deepEqual([(await listCodexRefs(123)).ok, (await listCodexRefs(path.join(FD, 'no-such'))).ok, (await removeNewCodexRefs(path.join(FD, 'no-such'), new Set())).removed], [false, false, 0])
+    })
+
+    //規格(cleanCodexRefs.mjs之runGit與檔頭): 輸出超過16M字元者視為失敗(不把被截斷之清單當成全部); 列舉逾時5秒、刪除15秒; 於給定之cwd執行;
+    //  子行程環境移除GIT_DIR／GIT_WORK_TREE／GIT_INDEX_FILE(大小寫依平台). 起行程之函數換成記憶體內之假子行程, 不起真git: 輸出之分段與長度才能恰落在界線上
+    it('git子行程: 輸出恰達16M字元後再有輸出者視為失敗、差1字元者收下; 逾時值、工作目錄與移除之環境變數', async function() {
+        let { listCodexRefs, removeNewCodexRefs } = await import('../src/cleanCodexRefs.mjs')
+        let names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']
+        let saved = names.map((k) => process.env[k])
+        let orgSpawn = cp.spawn
+        let orgTimeout = globalThis.setTimeout
+        let calls = []
+        let chunksOf = () => []
+        let head = 'refs/codex/a\n'
+        let run = async (mk, fun) => {
+            chunksOf = mk
+            calls = []
+            let v = await fun()
+            return [v, calls.map((c) => [c.args.slice(-c.n), c.cwd, c.ms, c.gits, c.fake])]
+        }
+        try {
+            names.forEach((k) => {
+                process.env[k] = 'x'
+            })
+            cp.spawn = (file, args, opt) => {
+                let p = new EventEmitter()
+                Object.assign(p, { pid: undefined, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() })
+                p.stdin.resume()
+                let c = { args, n: args.includes('for-each-ref') ? 3 : 2, cwd: opt.cwd, gits: Object.keys(opt.env).filter((k) => names.includes(k.toUpperCase()) && opt.env[k] !== undefined), ms: [], fake: /git/i.test(file) } //值為undefined者node不交給子行程
+                calls.push(c)
+                globalThis.setTimeout = (f, ms, ...a) => { //起行程後同步設定之計時器即逾時值
+                    c.ms.push(ms)
+                    return orgTimeout(f, ms, ...a)
+                }
+                queueMicrotask(() => {
+                    globalThis.setTimeout = orgTimeout
+                })
+                p.stdout.on('end', () => p.emit('close', 0, null))
+                setImmediate(() => {
+                    chunksOf(args).forEach((s) => p.stdout.write(Buffer.from(s)))
+                    p.stdout.end()
+                })
+                return p
+            }
+            syncBuiltinESMExports()
+            let d = path.join(FD, 'fake-git')
+            let ls = ['for-each-ref', '--format=%(refname)', 'refs/codex/']
+            let fill = (n) => `${head}${'x'.repeat(n - head.length)}`
+            let M16 = 16777216
+            let r = [
+                await run(() => [fill(M16 - 1), '\n'], () => listCodexRefs(d)),
+                await run(() => [fill(M16), '\n'], () => listCodexRefs(d)),
+                await run((a) => (a.includes('for-each-ref') ? [head] : []), () => removeNewCodexRefs(d, new Set())),
+            ]
+            assert.strict.deepEqual(r, [
+                [{ ok: true, refs: new Set(['refs/codex/a']) }, [[ls, d, [5000], [], true]]],
+                [{ ok: false, refs: new Set() }, [[ls, d, [5000], [], true]]],
+                [{ removed: 1 }, [[ls, d, [5000], [], true], [['update-ref', '--stdin'], d, [15000], [], true]]],
+            ])
+        }
+        finally {
+            globalThis.setTimeout = orgTimeout
+            cp.spawn = orgSpawn
+            syncBuiltinESMExports()
+            names.forEach((k, i) => {
+                if (saved[i] === undefined) {
+                    delete process.env[k]
+                }
+                else {
+                    process.env[k] = saved[i]
+                }
+            })
+        }
     })
 
 })

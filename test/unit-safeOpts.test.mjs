@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 /* eslint-disable no-new-wrappers */
 import fs from 'fs'
@@ -23,7 +24,6 @@ import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import makeArrayCoverageValidator from '../src/wkf/makeArrayCoverageValidator.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

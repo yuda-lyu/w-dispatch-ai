@@ -3,7 +3,7 @@ import isarr from 'wsemi/src/isarr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import sep from 'wsemi/src/sep.mjs'
-import { parseJsonLines } from './failureKind.mjs'
+import parseJsonLines from './parseJsonLines.mjs'
 import claudeLimitUntilOf, { DEFAULT_CAP_MS } from './claudeLimitUntil.mjs'
 
 

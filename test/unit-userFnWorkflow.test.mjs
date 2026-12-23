@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -11,7 +12,6 @@ import createUsageCounter from '../src/wkf/createUsageCounter.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import userFnForms, { captureUnhandled } from './tools/userFnFormsForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_NO_TIMEOUT, T_CHILD, mapForms, brief } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

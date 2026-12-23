@@ -4,8 +4,11 @@ import path from 'path'
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import strOneline from 'wsemi/src/strOneline.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import { maskDiag, upstreamClassOf } from './failureDiag.mjs'
+import snapOwn from './ownObj.mjs'
+import { envValueOf } from './envOf.mjs'
 
 
 // opencodeUpstream.mjs — opencode失敗時對時擷取其日誌檔中的上游錯誤原因(2026-11-08 da110, Gitea #110)
@@ -52,12 +55,13 @@ let SLACK_MS = 2000
  *
  */
 function getOpencodeLogPath(opt = {}) {
-    let file = get(opt, 'file', '')
+    let o = snapOwn(opt) //只讀自有鍵, 每鍵一次
+    let file = o.file
     if (isestr(file) && file.trim() !== '') {
         return path.resolve(file)
     }
-    let xdg = get(opt, 'env.XDG_DATA_HOME', '')
-    if (!isestr(xdg) || xdg === '') {
+    let xdg = envValueOf(o.env, 'XDG_DATA_HOME')
+    if (!isestr(xdg)) {
         xdg = isestr(process.env.XDG_DATA_HOME) ? process.env.XDG_DATA_HOME : ''
     }
     let dataHome = xdg !== '' ? xdg : path.join(os.homedir(), '.local', 'share')
@@ -198,6 +202,7 @@ async function readTailLines(file, maxBytes) {
  */
 async function readOpencodeUpstream(q) {
     try {
+        q = snapOwn(q) //只讀自有鍵, 每鍵一次(讀取拋錯同下方之其他失敗, 回null)
         let model = get(q, 'model', '')
         if (!isestr(model)) {
             return null
@@ -246,7 +251,7 @@ async function readOpencodeUpstream(q) {
             return null
         }
         let secrets = get(q, 'secrets', [])
-        let flat = maskDiag(p.text, secrets).replace(/\s+/g, ' ').trim()
+        let flat = strOneline(maskDiag(p.text, secrets))
         let upstream = strTruncate(flat, UPSTREAM_MAX, { ellipsis: '…', inclusive: true }) //超長者截至總長UPSTREAM_MAX(含刪節號)
         if (upstream === '') {
             return null

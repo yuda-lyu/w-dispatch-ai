@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import vm from 'vm'
 import wi from '../src/WDispatchAi.mjs'
 import * as gate from '../src/goQuotaGate.mjs'
 import * as sub from '../src/subQuotaGate.mjs'
 import splitKeysRaw from '../src/splitKeys.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

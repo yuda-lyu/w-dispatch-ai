@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -30,7 +31,6 @@ import runRolePipeline from '../src/wkf/runRolePipeline.mjs'
 import runFanoutPipeline from '../src/wkf/runFanoutPipeline.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -344,7 +344,12 @@ describe('對外入口之opt: 只讀自有屬性、給了而非一般物件即�
 
             for (let k of ['timeoutMs', 'providerTimeouts']) {
                 let o = { catalogue: [], extraProviders: [], pick: [] }
-                Object.defineProperty(o, k, { enumerable: true, get() { throw new Error('x') } })
+                Object.defineProperty(o, k, {
+                    enumerable: true,
+                    get() {
+                        throw new Error('x')
+                    }
+                })
                 let t2 = observe(await run({ call: (x) => resolveCatalogue(x) }, o))
                 rows.push([`resolveCatalogue.${k}`, t2.threw, t2.errorType === 'params', false])
             }
@@ -450,9 +455,10 @@ describe('對外入口之opt: 只讀自有屬性、給了而非一般物件即�
         let withPolluted = async (props, fn) => {
             let names = Object.keys(props)
             for (let k of names) {
-                assert.strict.equal(Object.prototype.hasOwnProperty.call(Object.prototype, k), false, `Object.prototype already has ${k}`)
+                assert.strict.equal(Object.hasOwn(Object.prototype, k), false, `Object.prototype already has ${k}`)
             }
             for (let [k, v] of Object.entries(props)) {
+                // eslint-disable-next-line no-extend-native -- 刻意污染原型以驗防護, finally內還原
                 Object.defineProperty(Object.prototype, k, { value: v, configurable: true, writable: true, enumerable: false })
             }
             try {
@@ -463,7 +469,7 @@ describe('對外入口之opt: 只讀自有屬性、給了而非一般物件即�
                     delete Object.prototype[k]
                 }
                 for (let k of names) {
-                    assert.strict.equal(Object.prototype.hasOwnProperty.call(Object.prototype, k), false, `Object.prototype still has ${k}`)
+                    assert.strict.equal(Object.hasOwn(Object.prototype, k), false, `Object.prototype still has ${k}`)
                 }
             }
         }

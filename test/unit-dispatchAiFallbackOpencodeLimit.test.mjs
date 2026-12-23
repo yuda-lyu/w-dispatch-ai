@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

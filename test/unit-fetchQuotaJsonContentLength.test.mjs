@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fetchQuotaJson from '../src/quota/fetchQuotaJson.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

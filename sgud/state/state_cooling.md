@@ -20,7 +20,7 @@
 |---|---|---|---|
 | 封頂逾時 `budget-cut`(標記、判定、鏈首例外、邊界政策) | R-COOL-1 | `unit-dispatchAiFallbackBudgetCut`(含 `judgeBudgetCut` 邊界與 `[真時間]` 七案)、改寫之既有案(`unit-dispatchAiFallback`、`unit-cliSpawnGateAdapters`、`unit-createAiCaller`、`unit-userFnValidate`) | 完成 |
 | 提前返回帶 `quotaExhausted`、預算先於額度閘 | R-COOL-1、R-COOL-4 | 同上 DA-2、DA-3 | 完成 |
-| 冷卻紀錄 `{at,n,reason}` 與加長、清理、匯出 | R-COOL-2 | `unit-dispatchAiFallbackCoolGrowth`、`unit-cooling` | 完成 |
+| 冷卻紀錄 `{at,n,reason}` 與加長、清理、匯出 | R-COOL-2 | `unit-dispatchAiFallbackCoolGrowth`、`unit-cooling`、`unit-coolNumKinds` | 完成 |
 | 持久連敗、`envDown`(等待恆 5 秒上限、不以剩餘預算封頂;di402b) | R-COOL-3 | `unit-dispatchAiFallbackFailStreak`、`unit-dispatchAiFallbackEnvDownWait` | 完成 |
 | 工作流 `callAiWithFallback` 回傳帶出 `envDown`(為 true 時;di402b) | R-COOL-3 第 4 點 | `unit-dispatchAiFallbackEnvDownWait` | 完成 |
 | 期限約束重試(REST 四家、CLI 接管) | R-COOL-4 | `unit-retryDeadline`(真時間) | 完成 |

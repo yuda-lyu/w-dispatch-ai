@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import spawnFailCases, { envUnreadableOpt } from './tools/spawnFailCasesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

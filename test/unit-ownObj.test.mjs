@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,7 +9,6 @@ import { snapChain, mergeOwn, omitOwn, ownGet, ownRead } from '../src/ownObj.mjs
 import resolveProviders from '../src/resolveProviders.mjs'
 import fetchQuotaJson from '../src/quota/fetchQuotaJson.mjs'
 import runExecCli from '../src/runExecCli.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
 
 netGuard()
@@ -307,10 +307,21 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
 
         it('不可列舉之自有存取器: getter一次都不呼叫(不執行不取用之鍵之程式碼); 可列舉者呼叫一次', function() {
             let n = 0
-            let o = hide({ g: { get() { n++; return 'G' } } })
+            let o = hide({
+                g: {
+                    get() {
+                        n++; return 'G'
+                    }
+                }
+            })
             assert.strict.deepEqual([ownGet(o, 'g', 'D'), ownRead(o, 'g', 'D'), n], ['D', 'D', 0])
             let v = {}
-            Object.defineProperty(v, 'g', { get() { n++; return 'G' }, enumerable: true })
+            Object.defineProperty(v, 'g', {
+                get() {
+                    n++; return 'G'
+                },
+                enumerable: true
+            })
             assert.strict.deepEqual([ownGet(v, 'g', 'D'), ownRead(v, 'g', 'D'), n], ['G', 'G', 2])
         })
 
@@ -374,6 +385,7 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
 
         it('ownRead: 無getter之存取器(只有setter)原值交回undefined(非dflt); 存取器以v(Proxy)為this呼叫getter一次; null值原樣交回', function() {
             let setOnly = {}
+            // eslint-disable-next-line accessor-pairs -- 受測輸入即為無getter之存取器
             Object.defineProperty(setOnly, 'a', { set() {}, enumerable: true })
             assert.strict.equal(ownRead(setOnly, 'a', 'D'), undefined)
             let seen = []
@@ -433,7 +445,7 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
                 let headers = { Authorization: 'Bearer x' }
                 Object.defineProperty(headers, 'Content-Type', { value: 'text/plain', enumerable: false })
                 await fetchQuotaJson('http://quota.invalid/usage', { method: 'POST', headers, body: { a: 1 } })
-                await fetchQuotaJson('http://quota.invalid/usage', { method: 'POST', headers: { Authorization: 'Bearer x', 'Content-Type': 'text/plain' }, body: { a: 1 } })
+                await fetchQuotaJson('http://quota.invalid/usage', { method: 'POST', headers: { 'Authorization': 'Bearer x', 'Content-Type': 'text/plain' }, body: { a: 1 } })
             }
             finally {
                 globalThis.fetch = saved

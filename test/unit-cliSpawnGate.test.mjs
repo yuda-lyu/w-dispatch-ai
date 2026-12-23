@@ -1,3 +1,4 @@
+import netGuard, { withOsLoad } from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import os from 'os'
@@ -6,7 +7,6 @@ import crypto from 'crypto'
 import { fileURLToPath } from 'url'
 import cliSpawnGate, { resolveSpawnGate, createGateState, createCountCli, createCpuSampler, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket } from '../src/cliSpawnGate.mjs'
 import { createWorld, settleAll } from './tools/spawnGateWorldForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 
 netGuard()
@@ -155,6 +155,8 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             assert.strict.deepEqual(r, bad.map(() => [10000, 600000, 3000]))
             let c = resolveSpawnGate({ kind: 'opencode', spawnGate: { pollMs: '250', gateWaitMaxMs: 1.5, settleMs: 2147483647 }, cores: 4 })
             assert.strict.deepEqual([c.pollMs, c.gateWaitMaxMs, c.settleMs], [250, 1.5, 2147483647])
+            //正數之下側: 小於1者亦收
+            assert.strict.deepEqual(resolveSpawnGate({ kind: 'opencode', spawnGate: { pollMs: 0.5 }, cores: 4 }).pollMs, 0.5)
         })
 
         it('images: 只收[A-Za-z0-9._-]之字串元素, 無效元素濾除, 全無效改用預設(不經shell, 無注入面)', function() {
@@ -190,7 +192,14 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             let logs = []
             resolveSpawnGate({ kind: 'opencode', spawnGate: { debug: true, log: (l, m) => logs.push([l, m]), maxCli: 'SECRET-VALUE-1', cpuMax: 'SECRET-VALUE-2', pollMs: 'SECRET-VALUE-3', images: ['bad name'] }, cores: 4, platform: 'win32' })
             assert.strict.deepEqual(logs.map((x) => x[0]), ['warn', 'warn', 'warn', 'warn'])
-            assert.strict.deepEqual(logs.map((x) => /invalid opt\.(\w+): must be/.exec(x[1])[1]), ['maxCli', 'cpuMax', 'pollMs', 'images'])
+            assert.strict.deepEqual(logs.map((x) => /^\[w-dispatch-ai\] invalid opt\.spawnGate\.(\w+): must be/.exec(x[1])[1]), ['maxCli', 'cpuMax', 'pollMs', 'images'])
+            assert.strict.deepEqual(logs[2][1], '[w-dispatch-ai] invalid opt.spawnGate.pollMs: must be a positive number of milliseconds (max 2147483647), using default 10000')
+            //預設值照實印出: 該kind預設關閉之限制印off, 毫秒類印其預設毫秒
+            let offs = []
+            getOptReader.resetWarned() //去重不分預設值: 不重設則與上段同鍵者不再警告
+            resolveSpawnGate({ kind: 'claude', spawnGate: { debug: true, log: (l, m) => offs.push(m.replace(/^.*using default /, '')), maxCli: 'x', ramUsedMax: 'x', cpuMax: 'x', minGapMs: 'x' }, cores: 4, platform: 'win32' })
+            assert.strict.deepEqual(offs, ['off', 'off', 'off', 'off'])
+            assert.strict.deepEqual(logs.map((x) => x[1].replace(/^.*using default /, '')).slice(0, 3), ['3', '0.9', '10000'])
             assert.strict.deepEqual(logs.some((x) => x[1].includes('SECRET-VALUE')), false)
             let quiet = []
             resolveSpawnGate({ kind: 'opencode', spawnGate: { log: (l, m) => quiet.push(m), maxCli: 'x' }, cores: 4 })
@@ -383,6 +392,57 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             assert.strict.deepEqual([r.outcome, r.snapshot.ram], ['waited', 0.85])
         })
 
+        //預設取樣(未注入sampleCpu、sampleRam)與預設門檻、預設輪詢間隔: 整機讀數由守門模組之替身給定(withOsLoad), 只換os.cpus、os.freemem, 取樣器與門檻判定皆為產品之預設實作
+        describe('預設取樣與預設門檻: 整機負載高即等待, 低即立即放行', function() {
+
+            //run, 以預設門檻跑一次守門; load為起始讀數, drop為第幾次等待時降為低負載(0: 不降)
+            let run = (load, drop = 0) => withOsLoad(load, async (set) => {
+                let g = gateOf({ maxCli: false, platform: 'win32' })
+                for (let k of ['ramUsedMax', 'cpuMax', 'pollMs', 'gateWaitMaxMs']) {
+                    delete g.sg[k]
+                }
+                let waits = 0
+                g.sg.onTrace = (e) => {
+                    g.events.push(e)
+                    waits += e.type === 'wait' ? 1 : 0
+                    if (e.type === 'wait' && waits === drop) {
+                        set({ cpu: 0.1, ram: 0.3 })
+                    }
+                }
+                let r = await cliSpawnGate({ kind: 'opencode', platform: 'win32', spawnGate: g.sg })
+                let pct = (v) => (v === null ? null : Math.round(v * 100))
+                return { r, checks: g.events.filter((e) => e.type === 'check').map((e) => [e.pass, e.blockedBy, pct(e.ram), pct(e.cpu)]), waits: g.events.filter((e) => e.type === 'wait').map((e) => e.ms) }
+            })
+
+            it('低負載(CPU 10%、RAM 30%): 第一次檢查即放行, 無等待', async function() {
+                let o = await run({ cpu: 0.1, ram: 0.3 })
+                assert.strict.deepEqual([o.r.outcome, o.r.gated, o.checks, o.waits], ['pass', false, [[true, '', 30, 10]], []])
+            })
+
+            it('CPU 95%(RAM低): 每10秒重查而等待, 降為低負載後才放行', async function() {
+                let o = await run({ cpu: 0.95, ram: 0.3 }, 2)
+                assert.strict.deepEqual([o.r.outcome, o.r.gated, o.checks, o.waits], ['waited', true, [[false, 'cpu', 30, 95], [false, 'cpu', 30, 95], [true, '', 30, 10]], [10000, 10000]])
+            })
+
+            it('RAM已用95%(CPU低): 每10秒重查而等待(不取CPU樣), 降為低負載後才放行', async function() {
+                let o = await run({ cpu: 0.1, ram: 0.95 }, 2)
+                assert.strict.deepEqual([o.r.outcome, o.r.gated, o.checks, o.waits], ['waited', true, [[false, 'ram', 95, null], [false, 'ram', 95, null], [true, '', 30, 10]], [10000, 10000]])
+            })
+
+            it('負載恆高: 等滿預設上限10分鐘才以fail-open放行', async function() {
+                let o = await run({ cpu: 0.95, ram: 0.95 })
+                assert.strict.deepEqual([o.r.outcome, o.r.failOpen, o.r.waitedMs, o.waits.reduce((a, b) => a + b, 0)], ['fail-open', true, 600000, 600000])
+            })
+
+            it('門檻(CPU 90%、RAM 85%)兩側: 略低者放行, 略高者等待', async function() {
+                let got = []
+                for (let load of [{ cpu: 0.89, ram: 0.84 }, { cpu: 0.91, ram: 0.84 }, { cpu: 0.89, ram: 0.86 }]) {
+                    got.push((await run(load, 1)).checks[0].slice(0, 2))
+                }
+                assert.strict.deepEqual(got, [[true, ''], [false, 'cpu'], [false, 'ram']])
+            })
+        })
+
         it('三項皆開時依序RAM→行程數→CPU, RAM或行程數已擋即不取CPU樣(CPU取樣約1秒, 省之; 主控疑慮3)', async function() {
             let cpuCalls = 0
             let ramSeq = [0.9, 0.5, 0.5]
@@ -571,6 +631,28 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             let r = await cliSpawnGate({ kind: 'opencode', spawnGate: g.sg })
             assert.strict.deepEqual(g.events.filter((e) => e.type === 'probe-fail').map((e) => [e.probe, e.reason]), [['ram', 'threw'], ['cpu', 'invalid']])
             assert.strict.deepEqual([r.outcome, r.snapshot], ['pass', { cli: 1, cpu: null, ram: null }])
+        })
+
+        it('探針回傳值之判定: 行程數須為≥0之整數, 比率須為0~1之數字(不收數字字串); 其餘以invalid略過該項', async function() {
+            //逐值各用新狀態(失敗後冷卻期內不再呼叫, 共用狀態會看不到後面之值); 門檻取1, 有效之比率皆不擋
+            let read = async (probe, v) => {
+                let g = gateOf({ maxCli: 3, ramUsedMax: 1, cpuMax: 1, countCli: () => 0, sampleRam: () => 0, sampleCpu: () => 0, [probe]: () => v })
+                let r = await cliSpawnGate({ kind: 'opencode', spawnGate: g.sg })
+                return [r.outcome, r.snapshot[{ countCli: 'cli', sampleRam: 'ram', sampleCpu: 'cpu' }[probe]], g.events.filter((e) => e.type === 'probe-fail').map((e) => e.reason).join()]
+            }
+            let table = async (probe, vs) => {
+                let r = []
+                for (let v of vs) {
+                    r.push(await read(probe, v))
+                }
+                return r
+            }
+            let ok = (v) => ['pass', v, '']
+            let bad = ['pass', null, 'invalid']
+            assert.strict.deepEqual(await table('countCli', [0, 1, 2, -1, 1.5, '1', null, undefined, NaN, Infinity]), [ok(0), ok(1), ok(2), ...Array(7).fill(bad)])
+            for (let probe of ['sampleRam', 'sampleCpu']) {
+                assert.strict.deepEqual(await table(probe, [0, 0.5, 1, -0.5, 1.5, '0.5', null, undefined, NaN, Infinity]), [ok(0), ok(0.5), ok(1), ...Array(7).fill(bad)])
+            }
         })
 
         it('探針懸置(永不落定)以probeTimeoutMs判逾時而放行(以事件判定, 不以延時斷言)', async function() {

@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAntigravity from '../src/dispatchAntigravity.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import providers from '../src/providers.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -104,7 +104,12 @@ describe('agy條目之非成功結局形狀(agy 1.4.0實測)與內建條目規�
                 providers: [{ id: 'agy:slow', kind: 'antigravity', exe: fakes.slow.exe, model: 'x', skipPermissions: false, addDirs: ['.'] }],
                 timeoutMs: 50000, //成功者之餘裕為50 − 35 = 15秒(子進程啟動與收尾)
                 cooldownMs: 60000,
-                store: { get: () => store.s, set: (s) => { store.s = s } },
+                store: {
+                    get: () => store.s,
+                    set: (s) => {
+                        store.s = s
+                    }
+                },
             })
             return { r, cooling: Object.keys(store.s.cooling) }
         }
@@ -119,35 +124,30 @@ describe('agy條目之非成功結局形狀(agy 1.4.0實測)與內建條目規�
         ])
     })
 
-    it('內建agy條目之id為「agy:」加model(id命名規則), 含Gemini 4 Argon條目且排在Gemini 3.8條目之後、claude條目之前, 自帶防寫與addDirs', function() {
-        //規格: providers.mjs檔頭【id命名】與README行為變更紀錄1.0.50起第31條(新增agy:gemini-4-argon-high, 排在agy:gemini-3.8-flash-high之後, 不取代)
+    it('內建agy條目之id為「agy:」加model(id命名規則); 已自Antigravity下架之Gemini 3.8 Flash、Gemini 4 Argon兩條不在目錄(2026-12-23 da1472, 第1472項)', function() {
+        //規格: providers.mjs檔頭【id命名】與漂移紀錄2026-12-23 da1472(兩條下架移除)
         let ids = providers.map((p) => p.id)
         let agy = providers.filter((p) => p.kind === 'antigravity')
-        let iArgon = ids.indexOf('agy:gemini-4-argon-high')
         let rr = [
-            agy.every((p) => p.id === `agy:${p.model}`),
-            ids.includes('agy:gemini-3.8-flash-high'), //下游w-knowledge-extract以此id引用, 不得刪除
-            iArgon > ids.indexOf('agy:gemini-3.8-flash-high'),
-            iArgon < ids.indexOf('agy:claude-sonnet-5-5-high'),
-            iArgon >= 0 ? [providers[iArgon].model, providers[iArgon].skipPermissions, providers[iArgon].addDirs] : null,
+            agy.length > 0 && agy.every((p) => p.id === `agy:${p.model}`),
+            ids.filter((id) => /gemini-3\.8-flash|gemini-4-argon/.test(id) && id.startsWith('agy:')),
+            agy.filter((p) => /gemini-3\.8-flash|gemini-4-argon/.test(p.model)).length,
         ]
-        assert.strict.deepEqual(rr, [true, true, true, true, ['gemini-4-argon-high', false, ['.']]])
+        assert.strict.deepEqual(rr, [true, [], 0])
     })
 
-    it('內建agy條目含Gemini 4 Hydrogen條目, 排在Gemini 3.8條目之後、Argon條目之前, 自帶防寫與addDirs; 3.8條目仍保留(不取代不刪除)', function() {
+    it('內建agy條目含Gemini 4 Hydrogen條目(恰一條), 為agy群組之首, 自帶防寫與addDirs', function() {
         //規格: 使用端建議(Gitea #137)與agy 1.5.7之`agy models`列gemini-4-hydrogen-low/medium/high/xhigh, 取-high與既有agy條目同檔位(EFFORT);
-        //id為「agy:」加model(id命名規則); 位置在3.8之後、Argon之前; 3.8條目不取代不刪除(下游以id引用)
+        //id為「agy:」加model(id命名規則); 原排在3.8之後、Argon之前, 該兩條於2026-12-23 da1472因下架移除後為agy群組之首
         let ids = providers.map((p) => p.id)
         let iHy = ids.indexOf('agy:gemini-4-hydrogen-high')
         let rr = [
-            ids.includes('agy:gemini-3.8-flash-high'), //下游以此id引用, 不得刪除
             ids.filter((id) => id === 'agy:gemini-4-hydrogen-high').length,
-            iHy > ids.indexOf('agy:gemini-3.8-flash-high'),
-            iHy < ids.indexOf('agy:gemini-4-argon-high'),
+            iHy === ids.findIndex((id) => id.startsWith('agy:')),
             iHy >= 0 ? [providers[iHy].model, providers[iHy].kind, providers[iHy].skipPermissions, providers[iHy].addDirs] : null,
             iHy >= 0 ? Object.keys(providers[iHy]).sort() : null,
         ]
-        assert.strict.deepEqual(rr, [true, 1, true, true, ['gemini-4-hydrogen-high', 'antigravity', false, ['.']], ['addDirs', 'id', 'kind', 'model', 'readOnly', 'skipPermissions']]) //readOnly: 2026-11-24 起內建agy條目自帶真防寫(帳本R-AGY-5, unit-dispatchAntigravityReadOnly)
+        assert.strict.deepEqual(rr, [1, true, ['gemini-4-hydrogen-high', 'antigravity', false, ['.']], ['addDirs', 'id', 'kind', 'model', 'readOnly', 'skipPermissions']]) //readOnly: 2026-11-24 起內建agy條目自帶真防寫(帳本R-AGY-5, unit-dispatchAntigravityReadOnly)
     })
 
 })

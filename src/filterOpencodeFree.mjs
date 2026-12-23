@@ -9,7 +9,7 @@ import isstr from 'wsemi/src/isstr.mjs'
 import providersDefault from './providers.mjs'
 import runExecCli from './runExecCli.mjs'
 import getErrorType from './getErrorType.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import { readStrOpt, readEnvOpt } from './readSafeOpt.mjs'
 import { awaitUserFn, readCallerObj, REASON_UNEXPECTED } from './callUserFn.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
@@ -225,7 +225,7 @@ async function filterOpencodeFree(providers = providersDefault, opt = {}) {
         }
         let exe = rexe.value === null ? DEFAULT_EXE : rexe.value
         refreshed = get(opt, 'refresh', null) === true
-        let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+        let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
         let args = ['models', ...(refreshed ? ['--refresh'] : [])]
 
         //查詢: 注入者經awaitUserFn(支援async、永不落定亦必落定); 預設者經runExecCli(自帶逾時, 不reject)

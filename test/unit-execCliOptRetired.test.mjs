@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -8,7 +9,6 @@ import getQuotaAntigravity from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

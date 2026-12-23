@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -6,7 +7,6 @@ import { fileURLToPath } from 'url'
 import cliSpawnGate, { resolveSpawnGate, createGateState, writeTicket } from '../src/cliSpawnGate.mjs'
 import runExecCli from '../src/runExecCli.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 
 netGuard()

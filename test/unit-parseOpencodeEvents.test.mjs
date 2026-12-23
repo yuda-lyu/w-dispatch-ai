@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import os from 'os'
 import parseOpencodeEvents, { errorMessageOf } from '../src/parseOpencodeEvents.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -113,6 +113,11 @@ describe('parseOpencodeEvents', function() {
         let r = [p.hasEvents, p.stdout, p.finishReason, p.truncated, p.tokens, p.steps]
         let rr = [true, '', '', false, null, 2]
         assert.strict.deepEqual(r, rr)
+    })
+
+    it('E4: JSON物件但沒有字串type者不是事件, 該行原樣保留於stdout', function() {
+        let p = parseOpencodeEvents(['{"a":1}', text('a'), '{"type":5}', '{"type":""}'].join('\n'))
+        assert.strict.deepEqual([p.stdout, p.hasEvents], [`{"a":1}${EOL}a${EOL}{"type":5}${EOL}{"type":""}${EOL}`, true])
     })
 
     it('E5: lastSessionOnly只取最後一個sessionID之事件(execCli內部重試後stdout含多次嘗試)', function() {

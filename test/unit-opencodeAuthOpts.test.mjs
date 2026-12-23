@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 /* eslint-disable no-new-wrappers */
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

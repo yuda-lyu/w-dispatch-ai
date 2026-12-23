@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -10,7 +11,6 @@ import { coolEntry, coolingOf } from '../src/cooling.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -331,21 +331,17 @@ process.stdin.on('end', () => {
             assert.ok(r.at > 1e12, `at=${r.at}: 污染之now被採用`)
         })
 
-        it('coolEntry: opt為null、undefined、原始值、類別實例、getter型: 無自有cooldownMs者throw; 類別實例只取自有屬性、getter只讀一次', function() {
+        it('coolEntry: opt為null、undefined(未給)以缺cooldownMs拋錯; 原始值、類別實例(非一般物件)拒收; getter只讀一次', function() {
             assert.throws(() => coolEntry(mkState(), 'a', null), /invalid opt\.cooldownMs/)
-            assert.throws(() => coolEntry(mkState(), 'a', 'x'), /invalid opt\.cooldownMs/)
+            assert.throws(() => coolEntry(mkState(), 'a', undefined), /invalid opt\.cooldownMs/)
             class O {
                 constructor() {
                     this.cooldownMs = 900000
                 }
-
-                get reason() {
-                    return 'quota' //類別之原型存取器: 自有屬性快照不讀
-                }
             }
-            let r = coolEntry(mkState(), 'a', Object.assign(new O(), { now: 5000 }))
-            assert.strict.equal(r.reason, 'timeout')
-            assert.strict.equal(r.cooldownMs, 900000)
+            for (let v of ['x', Object.assign(new O(), { now: 5000 })]) {
+                assert.throws(() => coolEntry(mkState(), 'a', v), { message: 'coolEntry: invalid opt: must be a readable object' }) //含嚴格鍵cooldownMaxMs: 非一般物件即拒(2026-12-23 da1472; 帳本R-TARGETOPT-1)
+            }
             let n = 0
             let o = { now: 5000 }
             Object.defineProperty(o, 'cooldownMs', {

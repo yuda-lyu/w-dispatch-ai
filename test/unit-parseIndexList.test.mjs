@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import parseIndexList from '../src/wkf/parseIndexList.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

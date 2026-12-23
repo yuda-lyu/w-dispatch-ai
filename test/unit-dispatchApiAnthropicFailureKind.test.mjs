@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -200,7 +200,7 @@ describe('dispatchApiAnthropic failureKind', function() {
     //(2026-11-23 tdai2 改寫: 修前斷言「非函數視為未給(退回全域fetch)」而發出真實請求; fetch為影響計費之注入縫, 給了而非函數改以params拒絕、不送請求——帳本R-SAFEOPT-1規則11)
     it('opt.fetch給了而非函數以params拒絕、不送請求(不退回全域fetch); 未給(undefined、null)用全域fetch', async function() {
         let t = await call('ok', { fetch: 'not-a-function' })
-        assert.strict.deepEqual([t.ok, t.errorType, t.attempts, /^fetch must be a function/.test(String(t.error))], [false, 'params', 0, true])
+        assert.strict.deepEqual([t.ok, t.errorType, t.attempts, t.error === 'invalid opt.fetch: must be a function'], [false, 'params', 0, true])
         let u = await call('ok', { fetch: null })
         let v = await call('ok', { fetch: undefined })
         assert.strict.deepEqual([u.ok, v.ok], [true, true])

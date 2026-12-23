@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import probeAnthropicKeys, { probeAnthropicKey, readLimitHeaders } from '../src/probeAnthropicKeys.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -269,6 +269,29 @@ describe('probeAnthropicKeys (金鑰探測)', function() {
         assert.strict.deepEqual(
             [calls.length, r.results.map((x) => [x.index, x.length, x.kind]), e1.summary, e2.results],
             [1, [[0, K1.length, 'ok'], [1, 0, 'other'], [2, 0, 'other'], [3, 0, 'other']], { total: 0 }, []],
+        )
+    })
+
+    it('金鑰陣列恰10000個者照常逐一處理; 逾10000個、元素不可讀者以params回報固定訊息(只含參數名), 不送請求', async function() {
+        let calls = []
+        let opt = { fetch: fetchByKey({}, calls) }
+        let boom = Object.defineProperty(['x'], 0, {
+            get: () => {
+                throw new Error('sk-ant-api03-SECRET-in-error')
+            },
+        })
+        let r = await probeAnthropicKeys(Array.from({ length: 10000 }, () => 1), opt) //元素皆非字串: 逐項記other, 不送請求
+        let e1 = await probeAnthropicKeys([...Array.from({ length: 10000 }, () => 1), K1], opt) //只有1個有效金鑰: 上限失效時只多送1個請求即可辨
+        let e2 = await probeAnthropicKeys(boom, opt)
+        assert.strict.deepEqual(
+            [r.summary, r.error, ...[e1, e2].map((x) => [x.errorType, x.error, x.results.length, x.summary]), calls.length], //只比筆數: 上限失效時results逾萬筆, 整個陣列比對失敗所產生之差異文字會用盡全機記憶體
+            [
+                { total: 10000, other: 10000 },
+                undefined,
+                ['params', 'keys has too many elements (more than 10000)', 0, { total: 0 }],
+                ['params', 'keys is not readable: a property is unreadable', 0, { total: 0 }],
+                0,
+            ],
         )
     })
 

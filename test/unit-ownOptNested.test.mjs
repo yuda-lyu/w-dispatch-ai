@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -22,7 +23,6 @@ import resolveProviders from '../src/resolveProviders.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

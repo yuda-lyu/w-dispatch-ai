@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import http from 'http'
 import describeNonJsonBody, { BODY_NOT_JSON } from '../src/describeNonJsonBody.mjs'
@@ -6,7 +7,6 @@ import dispatchApiAnthropic from '../src/dispatchApiAnthropic.mjs'
 import dispatchApiOpenaiCompat from '../src/dispatchApiOpenaiCompat.mjs'
 import dispatchApiOpenaiResponses from '../src/dispatchApiOpenaiResponses.mjs'
 import dispatchApiTypesafeSystemone from '../src/dispatchApiTypesafeSystemone.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

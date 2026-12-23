@@ -1,4 +1,5 @@
 import isenum from 'wsemi/src/isenum.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 // castBudgetMs.mjs — 執行期「剩餘時間」之正規化(單一份; 2026-11-11 da402／di402, 主控裁示D11採甲)
@@ -43,7 +44,7 @@ function castBudgetMs(v) {
     if (!isenum(v)) {
         return null //未給、+Infinity、NaN、非數值字串、物件皆不限
     }
-    let n = Number(typeof v === 'string' ? v.trim() : v) //檢測之值即使用之值(K4): isenum已確認為十進位有限數
+    let n = Number(isstr(v) ? v.trim() : v) //檢測之值即使用之值(K4): isenum已確認為十進位有限數
     n = Math.floor(n)
     if (n <= 0) {
         return 0

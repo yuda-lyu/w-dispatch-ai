@@ -1,6 +1,6 @@
 /* eslint-disable no-new-wrappers */
-import assert from 'assert'
 import netGuard from './tools/netGuardForTest.mjs'
+import assert from 'assert'
 
 netGuard()
 

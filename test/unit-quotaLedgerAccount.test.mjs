@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import crypto from 'node:crypto'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
@@ -5,7 +6,6 @@ import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure } from '../src/subQuotaGate.mjs'
 import { createAiEventLogger, resetLedgerNotice } from '../src/wkf/logAiOutcome.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

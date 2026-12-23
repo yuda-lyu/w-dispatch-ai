@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX, castOutputTokenMax, applyOutputTokenMax } from '../src/outputTokenMax.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

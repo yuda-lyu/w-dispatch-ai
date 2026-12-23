@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -6,7 +7,6 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import dispatchAi from '../src/dispatchAi.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForDeadlineTest from './tools/fakeServerForDeadlineTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD, T_HTTP } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

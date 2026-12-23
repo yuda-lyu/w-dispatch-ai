@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,8 +9,7 @@ import execCli from 'wsemi/src/execCli.mjs'
 import getErrorType, { isSpawnFail } from '../src/getErrorType.mjs'
 import { failReasonOf, isTimeoutFail } from '../src/failReason.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
-import { isTransientFailure } from '../src/runExecCli.mjs'
-import runExecCli from '../src/runExecCli.mjs'
+import runExecCli, { isTransientFailure } from '../src/runExecCli.mjs'
 import { isTimeoutLike } from '../src/attemptDeadline.mjs'
 import { classifyCliFailure } from '../src/failureKind.mjs'
 import { isKeyIndependentFail } from '../src/dispatchAiFallback.mjs'
@@ -17,7 +17,6 @@ import { isTimeoutExec } from '../src/quota/getQuotaAntigravity.mjs'
 import createFakeCli, { createUnstartableExe } from './tools/fakeCliForTest.mjs'
 import { pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
 import { withPolluted, restorePolluted } from './tools/pollutedProtoForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -227,9 +226,12 @@ describe('CLI類分類改依failReason(da1221第2項; 帳本R-FAILREASON-1)', fu
 
         it('讀取failReason拋錯(getter、已撤銷之Proxy)視為無, 不拋錯', function() {
             let g = mk({ error: 'TIMEOUT after 5s' })
-            Object.defineProperty(g, 'failReason', { enumerable: true, get() {
-                throw new Error('hostile')
-            } })
+            Object.defineProperty(g, 'failReason', {
+                enumerable: true,
+                get() {
+                    throw new Error('hostile')
+                }
+            })
             assert.strict.equal(failReasonOf(g), null)
             assert.strict.equal(getErrorType(g), 'timeout')
             let { proxy, revoke } = Proxy.revocable({}, {})

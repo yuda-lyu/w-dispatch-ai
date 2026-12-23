@@ -8,8 +8,9 @@ import { readStrOpt, readBoolOpt, readDirsOpt, readEnvOpt, readNameOpt } from '.
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
+import onAttemptStart from './onAttemptStart.mjs'
 import { asText } from './callUserFn.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import parseAgyStream from './parseAgyStream.mjs'
 import checkAgyStdinSupport, { MIN_STDIN_VERSION } from './checkAgyStdinSupport.mjs'
@@ -54,9 +55,9 @@ import checkAgyStdinSupport, { MIN_STDIN_VERSION } from './checkAgyStdinSupport.
 //   經attachErrorType歸'spawn'(結構判定, 見getErrorType.mjs), 故本轉接器不再自包try/catch(與另三家CLI轉接器一致)。
 //   stdin路徑不受此限(auto下含大量引號而長度未過上限者仍走argv, 仍可能炸; 要避開者明給promptVia:'stdin')。
 //
-// 【model與effort之衝突規則(實測)】帶檔位之slug(如gemini-4-argon-high)與--effort同時給定時,
+// 【model與effort之衝突規則(實測)】帶檔位之slug(如gemini-4-neon-high)與--effort同時給定時,
 //   檔位「不一致」才拒絕(`--model gemini-4-argon-high conflicts with --effort=low`, exit 1; 2026-10-16於agy 1.4.0重測),
-//   一致(gemini-4-argon-high + --effort high)則放行; 基礎slug(如gemini-4-argon, 預設檔位medium)搭配effort亦放行。
+//   一致(同slug + --effort high)則放行; 基礎slug(如gemini-4-neon)搭配effort亦放行。
 //   本轉接器不預判slug格式(模型清單會演進), 衝突時由agy回報conflicts錯誤。
 //
 // 【未給model時由agy決定(2026-10-16以agy 1.4.0實測)】agy預設即Gemini 4 Argon (Medium)(日誌label與額度前後差皆證),
@@ -141,11 +142,12 @@ function findStdinConflictArg(extraArgs) {
  * 此函數由runExecCli於驗證之前套用(reshapeResult接縫)，故validate判定的是改寫後之stdout
  *
  * @param {Object} r 輸入execCli之結果物件
- * @param {String} raw 輸入該次嘗試累積之完整stdout字串(失敗結果之stdout被execCli裁到500字元，故由onStdout自行累積；累積為空時取r.stdout)
+ * @param {String} raw 輸入累積之完整stdout字串(失敗結果之stdout被execCli裁到500字元，故由onStdout自行累積；累積為空時取r.stdout)，原樣放入結果之raw
+ * @param {String} last 輸入raw中屬於最後一次嘗試之一段，成敗與回覆文字只由此判定
  * @returns {Object} 回傳重整後之結果物件
  */
-function reshapeAgyResult(r, raw) {
-    let p = parseAgyStream(raw)
+function reshapeAgyResult(r, raw, last) {
+    let p = parseAgyStream(last)
     let ok = get(r, 'ok', false) === true
     let stderr = String(get(r, 'stderr', '') || '')
 
@@ -200,9 +202,9 @@ function reshapeAgyResult(r, raw) {
  * prompt有兩種傳法(promptVia)：argv走`--print`旗標(命令列)，受命令列長度上限約束，超過30000字元回傳錯誤結果物件；
  * stdin走`--input-format stream-json`(agy>=1.1.15，輸入訊息形狀以1.5.2實測)，自stdin送一行NDJSON，不受命令列上限約束，輸出解析result事件(stdout仍為純回覆文字，原始NDJSON放raw，無result事件一律判失敗)；
  * 預設auto：不超過30000字元走argv(行為同修前)，超過走stdin，細節與預設值理由見檔頭；
- * model須為`agy models`第一欄之slug(如gemini-3.8-flash-low)，注意agy錯誤訊息列出的是顯示名稱而非slug；未給model時由agy決定(agy 1.4.0實測預設為Gemini 4 Argon (Medium)，耗用Argon額度)；
+ * model須為`agy models`第一欄之slug(如gemini-4-neon-low)，注意agy錯誤訊息列出的是顯示名稱而非slug；未給model時由agy決定(agy 1.4.0實測預設為Gemini 4 Argon (Medium)，耗用Argon額度)；
  * 帶檔位之slug(-high/-medium/-low結尾)與effort同時給定且檔位不一致時agy回conflicts錯誤(一致則放行)，
- * effort需agy>=1.1.11，建議搭配不帶檔位之基礎slug(如gemini-4-argon)使用；
+ * effort需agy>=1.1.11，建議搭配不帶檔位之基礎slug(如gemini-4-neon)使用；
  * 預設帶`--dangerously-skip-permissions`令非互動print模式不卡權限確認，可給予skipPermissions為false保留權限閘門(被擋下時agy以離開碼0回應、stdout為空)；
  * agy自身之--print-timeout未給時由timeoutMs加30秒推導，令外層先逾時(agy自身逾時是離開碼0之部分輸出而非錯誤，見檔頭)；
  * 沿用agy既有OAuth登入狀態(首次須於桌面互動模式完成登入)；
@@ -212,7 +214,7 @@ function reshapeAgyResult(r, raw) {
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.promptVia='auto'] 輸入提示詞傳法字串，'argv'走`--print`旗標(超過30000字元回params失敗，行為同修前)，'stdin'走`--input-format stream-json`自stdin送一行NDJSON(不受命令列上限約束，需agy>=1.1.15；舊版回params錯誤並指引升級；extraArgs含`--output-format`、`--input-format`、`--print`/`-p`/`--prompt`、`-i`/`--prompt-interactive`者回params錯誤)，'auto'為不超過30000字元走argv、超過走stdin；其他值回退預設，預設'auto'
  * @param {String} [opt.exe='agy'] 輸入agy執行檔名稱或絕對路徑字串，命令名為agy非antigravity，給予名稱時由execCli自系統PATH解析(.cmd/.bat只給檔名時依cmd.exe語意先搜cwd再搜PATH，cwd不可信時請給絕對路徑)，未給(undefined、null)用'agy'，給了而非非空字串(含'')以params回報、不起子進程(不退回預設；排程第553項)
- * @param {String} [opt.model=''] 輸入模型slug字串，須為`agy models`第一欄之slug，例如'gemini-3.8-flash-low'、'gemini-4-argon-high'，預設''代表不帶`--model`旗標由agy自行決定(agy 1.4.0實測預設為Gemini 4 Argon (Medium)，會耗用Argon額度；預設可能隨agy版本變動)；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用agy預設模型；影響計費之opt，帳本R-SAFEOPT-1規則11)
+ * @param {String} [opt.model=''] 輸入模型slug字串，須為`agy models`第一欄之slug，例如'gemini-4-neon-low'、'gemini-helium-high'，預設''代表不帶`--model`旗標由agy自行決定(agy 1.4.0實測預設為Gemini 4 Argon (Medium)，會耗用Argon額度；預設可能隨agy版本變動)；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用agy預設模型；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {String} [opt.effort=''] 輸入推理深度字串，可選'low'、'medium'、'high'(部分模型更少，以`agy -p /effort --model <slug> --output-format json`之available為準)，需agy>=1.1.11，建議搭配不帶檔位之基礎slug；與帶檔位slug併用且檔位不一致時agy回conflicts錯誤，預設''代表不帶；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用agy預設檔位；帳本R-SAFEOPT-1規則11)
  * @param {Boolean} [opt.skipPermissions=true] 輸入是否帶`--dangerously-skip-permissions`旗標布林值，false代表保留CLI權限閘門，未給(undefined、null)用true，給了而非布林以params回報、不起子進程(不退回true；排程第553項)
  * @param {Boolean} [opt.readOnly=false] 輸入是否令agy真防寫之布林值(排程第445項，帳本R-AGY-5)：true代表加`--settings`帶`permissions.deny`之`write_file(*)`與`command(*)`(本次工作階段限定、不存檔)，工作區內之寫入(檔案工具與shell指令)皆被擋、讀取照常；不帶skipPermissions:false時工作區內寫入照樣落地(該旗標只擋工作區外)，故需要防寫者請給true(內建agy條目皆自帶)；被擋時agy多以ok:true回覆說明文字，不是空輸出；未給(undefined、null)用false(不帶旗標，行為同修前)，給了而非布林以params回報、不起子進程；與extraArgs自帶之`--settings`並用時以params回報(不依賴agy對重複旗標之合併語意)；與skipPermissions正交(agy 1.5.12本機實測：併skipPermissions:true之deny規則仍擋下工作區內寫入，故只把skipPermissions改true不足以取得寫入能力，須同時readOnly:false)
@@ -232,17 +234,17 @@ function reshapeAgyResult(r, raw) {
  *
  * let test = async () => {
  *
- *     let r = await dispatchAntigravity('請只回覆兩個字：完成', { model: 'gemini-3.8-flash-low' })
+ *     let r = await dispatchAntigravity('請只回覆兩個字：完成', { model: 'gemini-4-neon-low' })
  *     console.log(r.ok, r.stdout.trim())
  *     // => true 完成
  *
  *     //基礎slug搭配effort(不可用帶檔位之slug併用effort)
- *     let r2 = await dispatchAntigravity('請只回覆兩個字：完成', { model: 'gemini-4-argon', effort: 'low' })
+ *     let r2 = await dispatchAntigravity('請只回覆兩個字：完成', { model: 'gemini-4-neon', effort: 'low' })
  *     console.log(r2.ok)
  *     // => true
  *
  *     //超過30000字元(auto自動改走stdin; promptVia:'argv'則回prompt too long)
- *     let r3 = await dispatchAntigravity('填充文字。'.repeat(8000) + '請只回覆兩個字：完成', { model: 'gemini-3.8-flash-low' })
+ *     let r3 = await dispatchAntigravity('填充文字。'.repeat(8000) + '請只回覆兩個字：完成', { model: 'gemini-4-neon-low' })
  *     console.log(r3.ok, r3.stdout.trim())
  *     // => true 完成
  *
@@ -334,7 +336,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
     let readOnly = rro.value === true
 
     //timeoutMs, 先行取值以供printTimeout推導; 1～2147483647之整數才採用, 無效(含超過計時器上限)回退全套件統一預設300000(castTimerMs, 與wsemi execCli之判定相同, 不夾上限)
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //printTimeout, 未給時由timeoutMs加緩衝推導, 令外層先逾時(agy自身逾時為exit 0之部分輸出而非錯誤, 見檔頭); timeoutMs恆≤2147483647, 推導值在agy可解析之範圍內
     let printTimeout = get(opt, 'printTimeout', null)
@@ -409,6 +411,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
     if (viaStdin) {
         input = `${JSON.stringify({ event: 'user', message: { role: 'user', content: prompt } })}\n`
         let acc = ''
+        let from = 0 //最後一次嘗試於acc之起點
         let userOnStdout = get(optCli, 'onStdout', null)
         optCli.onStdout = (str) => {
             if (acc.length < ACC_MAX) {
@@ -420,9 +423,14 @@ async function dispatchAntigravity(prompt, opt = {}) {
         }
         optCli.reshapeResult = (r) => {
             let raw = acc !== '' ? acc : String(get(r, 'stdout', '') || '')
-            acc = '' //下一次嘗試重新累積
-            return reshapeAgyResult(r, raw)
+            let last = acc !== '' ? acc.slice(from) : raw
+            acc = '' //下一次呼叫execCli重新累積
+            from = 0
+            return reshapeAgyResult(r, raw, last)
         }
+        onAttemptStart(optCli, () => {
+            from = acc.length //判定只看最後一次嘗試: 前次之result事件不得用於判定本次成敗(本次無init事件者, 解析器分不出段落)
+        })
     }
 
     //execCli, argv路徑不帶input(agy由--print取得prompt); 前置檢查漏網之spawn同步錯誤(如轉義膨脹之ENAMETOOLONG)

@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchAiFallbackRaw from '../src/dispatchAiFallback.mjs'
 import * as gate from '../src/goQuotaGate.mjs' //命名空間匯入: 修前版無新匯出時為undefined(測試轉紅), 而非整檔載入失敗
 import createAiCaller from '../src/createAiCaller.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -120,16 +120,20 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
         it('【規格r5】無效值(任何非兩個有效字串之值, 含大小寫不同、前後空白、包裝物件、陣列、已撤銷之Proxy)視為該層未給: 落到下一層, 皆無效用預設', function() {
             let revoked = Proxy.revocable({}, {})
             revoked.revoke()
-            let bad = ['', 'bogus', 'MonthlyReset', 'GIVEN', ' given', 'given ', 'monthly', 1, 0, NaN, null, true, false, {}, [], ['given'], new String('given'), Symbol('given'), () => 'given', revoked.proxy]
+            let bad = ['', 'bogus', 'MonthlyReset', 'GIVEN', ' given', 'given ', 'monthly', 1, 0, NaN, null, true, false, {}, [], ['given'], Object('given'), Symbol('given'), () => 'given', revoked.proxy]
             for (let v of bad) {
-                let tag = typeof v === 'symbol' ? 'symbol' : typeof v === 'function' ? 'function' : (() => {
-                    try {
-                        return JSON.stringify(v)
-                    }
-                    catch {
-                        return 'unprintable'
-                    }
-                })()
+                let tag = typeof v === 'symbol'
+                    ? 'symbol'
+                    : typeof v === 'function'
+                        ? 'function'
+                        : (() => {
+                            try {
+                                return JSON.stringify(v)
+                            }
+                            catch {
+                                return 'unprintable'
+                            }
+                        })()
                 assert.strict.deepEqual([tag, gate.resolveGoKeyOrder(v, undefined)], [tag, 'monthlyReset'])
                 assert.strict.deepEqual([tag, gate.resolveGoKeyOrder(undefined, v)], [tag, 'monthlyReset'])
                 assert.strict.deepEqual([tag, gate.resolveGoKeyOrder(v, v)], [tag, 'monthlyReset'])
@@ -441,9 +445,12 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
             let id = 'ocgo:fake'
             let mkS = () => {
                 let st = { cursors: { [id]: 1 } }
-                return { get: () => st, set: (x) => {
-                    st = x
-                } }
+                return {
+                    get: () => st,
+                    set: (x) => {
+                        st = x
+                    }
+                }
             }
             let m1 = mkGate({ [KA]: failUsage, [KB]: failUsage })
             let r1 = await dispatchAiFallback('abc', { providers: [goEntry({ ...allFail })], quotaGate: m1.qg, store: mkS() })
@@ -453,7 +460,7 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
             assert.strict.deepEqual(seqOf(r2), [1, 0]) //'given': 照舊自游標(第2把)起輪替
         })
 
-        it("【規格r1】goKeyOrder: 'given' 照給定順序(自游標起輪替)、只查實際輪到之金鑰、不發key-order; 與修前行為相同", async function() {
+        it('【規格r1】goKeyOrder: \'given\' 照給定順序(自游標起輪替)、只查實際輪到之金鑰、不發key-order; 與修前行為相同', async function() {
             let m = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: usageOf([37, T_NEAR]) })
             let store = mkStore()
             let ev1 = []
@@ -484,7 +491,7 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
         it('【規格r5】無效值(呼叫層與條目層)視為未給, 用預設monthlyReset', async function() {
             let revoked = Proxy.revocable({}, {})
             revoked.revoke()
-            for (let v of ['', 'bogus', 'MonthlyReset', 'GIVEN', 1, 0, null, true, false, {}, [], ['given'], new String('given'), revoked.proxy]) {
+            for (let v of ['', 'bogus', 'MonthlyReset', 'GIVEN', 1, 0, null, true, false, {}, [], ['given'], Object('given'), revoked.proxy]) {
                 let tag = (() => {
                     try {
                         return JSON.stringify(v)
@@ -537,9 +544,11 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
         })
 
         it('用量讀者之時鐘注入拋錯(判定函數reject)時不拋出: 該把視同查不到重置時刻, 照給定順序嘗試', async function() {
-            let { qg } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: usageOf([37, T_NEAR]) }, { now: () => {
-                throw new Error('clock boom')
-            } })
+            let { qg } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: usageOf([37, T_NEAR]) }, {
+                now: () => {
+                    throw new Error('clock boom')
+                }
+            })
             let events = []
             let r = await dispatchAiFallback('abc', { providers: [goEntry()], quotaGate: qg, onEvent: (e) => events.push(e) })
             assert.strict.deepEqual([r.ok, r.keyIndex], [true, 0])
@@ -615,9 +624,12 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
         it('成交後游標照舊前進(排序結果不套游標, 但成交之金鑰索引+1仍寫入store; README第121條②): 第2把成交 → 游標回第1把(取模)', async function() {
             let id = 'ocgo:fake'
             let st = { cursors: {} }
-            let store = { get: () => st, set: (x) => {
-                st = x
-            } }
+            let store = {
+                get: () => st,
+                set: (x) => {
+                    st = x
+                }
+            }
             let { qg } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: usageOf([37, T_NEAR]) })
             let r = await dispatchAiFallback('abc', { providers: [goEntry()], quotaGate: qg, store })
             assert.strict.deepEqual([r.ok, r.keyIndex, st.cursors[id]], [true, 1, 0])

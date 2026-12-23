@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import runFanout, { defaultIntegratePrompt } from '../src/wkf/runFanout.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

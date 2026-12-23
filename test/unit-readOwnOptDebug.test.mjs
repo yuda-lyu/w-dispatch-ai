@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import readOwnOpt, { quietReader } from '../src/readOwnOpt.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import runFanout from '../src/wkf/runFanout.mjs'
 import splitKeys from '../src/splitKeys.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

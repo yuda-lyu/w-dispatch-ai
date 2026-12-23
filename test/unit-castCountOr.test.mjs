@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -102,8 +102,10 @@ describe('src內次數類判定站點之盤點(R-COUNT-1)', function() {
             'dispatchApiOpenaiCompat.mjs': 2,
             'dispatchApiOpenaiResponses.mjs': 2,
             'dispatchApiTypesafeSystemone.mjs': 2,
+            'goQuotaGate.mjs': 1, //timeoutMs(TIMER_RULE; 帳本R-TIMEOUT-1)
             'quota/fetchQuotaJson.mjs': 1, //maxBodyBytes
             'runExecCli.mjs': 3, //transientRetry之fastMs、maxRetries、retryDelayMs
+            'subQuotaGate.mjs': 2, //timeoutMs、antigravityTimeoutMs(TIMER_RULE; 帳本R-TIMEOUT-1)
             'wkf/parseIndexList.mjs': 3, //min、max、topN
             'wkf/runFanout.mjs': 1, //minCandidates
         }

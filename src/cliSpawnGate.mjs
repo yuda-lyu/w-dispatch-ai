@@ -10,6 +10,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import getTrace from 'wsemi/src/getTrace.mjs'
 import pmKeyMutex from 'wsemi/src/pmKeyMutex.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
@@ -486,9 +487,9 @@ function resolveSpawnGate(opt0 = {}) {
     let log = isfun(o.log) ? o.log : null
     //設定值之讀取與debug警告交wsemi getOptReader(o為使用端物件之淺層副本): debug恰為true才警告, 同一鍵與原因每行程一次, 訊息只含鍵名與預設(不含傳入之值);
     //出口仍為使用端之log(level, msg)(未給用console.warn), 以funLog轉接
-    let rd = getOptReader('w-dispatch-ai spawnGate', mergeOwn(o, {
+    let rd = getOptReader('w-dispatch-ai', mergeOwn(o, {
         funLog: (msg) => callHookSync(() => (log || ((lv, m) => console.warn(m)))('warn', msg)),
-    }))
+    }), { name: 'opt.spawnGate' })
 
     let platform = isestr(get(opt, 'platform', null)) ? get(opt, 'platform', null) : process.platform
     let cores = get(opt, 'cores', null)
@@ -500,7 +501,7 @@ function resolveSpawnGate(opt0 = {}) {
     let dRam = limited && platform !== 'darwin' ? DEFAULT_RAM_USED_MAX : null
     let dCpu = limited ? DEFAULT_CPU_MAX : null
 
-    //maxCli／ramUsedMax／cpuMax: false關閉該項檢查; undefined／null取預設; 其餘非預期取預設
+    //maxCli／ramUsedMax／cpuMax: false關閉該項檢查; undefined／null取預設; 其餘非預期取預設(預設為關閉者, 警告照實印off; rd.int、rd.num只能印null, 故不用)
     let pickLimit = (key, desc, dflt, valid, conv) => {
         let v = rd(key, undefined, (x) => x === false || valid(x), desc, String(dflt === null ? 'off' : dflt))
         if (v === undefined) {
@@ -513,10 +514,7 @@ function resolveSpawnGate(opt0 = {}) {
     let cpuMax = pickLimit('cpuMax', 'a number in (0, 1] or false', dCpu, (v) => isenum(v, { gt: 0, max: 1 }), cdbl)
 
     //毫秒類
-    let pickMs = (key, dflt) => {
-        let v = rd(key, undefined, (x) => toMs(x) !== null, 'a positive number of milliseconds (max 2147483647)', String(dflt))
-        return v === undefined ? dflt : toMs(v)
-    }
+    let pickMs = (key, dflt) => rd.num(key, dflt, { use: 'timer', gt: 0 }, 'a positive number of milliseconds (max 2147483647)')
     let pollMs = pickMs('pollMs', DEFAULT_POLL_MS)
 
     //minGapMs(放行最小間隔, 見檔頭): false關閉; undefined／null取預設(預設啟用限制之kind為DEFAULT_MIN_GAP_MS, 其餘null); 有效毫秒收下並記為「明給」; 其餘非預期取預設
@@ -728,8 +726,8 @@ async function run(opt, logArg) {
         delete st.probeDownUntil[name]
         return { ok: true, v: r.value }
     }
-    let validCount = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0
-    let validRatio = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
+    let validCount = (v) => Number.isInteger(v) && v >= 0
+    let validRatio = (v) => isnbr(v) && isenum(v, { min: 0, max: 1 })
 
     //pending: 未過期之預約(本行程之放行, 尚未必出現在計數)
     let pendingOf = (t) => {

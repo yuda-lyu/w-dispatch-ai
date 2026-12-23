@@ -1,5 +1,6 @@
 import isestr from 'wsemi/src/isestr.mjs'
-import { probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
+import { probeReadable } from './callUserFn.mjs'
+import snapArr, { pickStrs } from './snapArr.mjs'
 
 
 // readKeyOpt.mjs — 金鑰型opt(key、keys)之判定單一來源(內部模組; 帳本R-KEYOPT-1)
@@ -61,33 +62,13 @@ function readKeys(v, name = 'keys') {
     if (!Array.isArray(v)) { //不用內部標籤判陣列: 偽造Symbol.toStringTag為'Array'之一般物件不是陣列(已撤銷之Proxy已被上方探針擋下, Array.isArray不會對其拋錯)
         return { keys: [], err: `${name} must be an array of non-empty strings (got ${typeof v}); an invalid ${name} is rejected instead of silently falling back to the default authentication` }
     }
-    let out = []
-    let bad = 0
-    try {
-        let n = v.length
-        if (!Number.isInteger(n) || n < 0) { //陣列Proxy之length可讀出非整數／負數: 無法逐元素判定, 視為不可讀(不可當成空陣列而靜默走登入態)
-            return { keys: [], err: `${name} is not readable: length is not a valid array length` }
-        }
-        if (n > MAX_KEYS) { //巨大陣列(含稀疏陣列)逐元素讀取會卡住事件迴圈, 且實務上無此用法
-            return { keys: [], err: `${name} has too many elements (more than ${MAX_KEYS}); an invalid ${name} is rejected instead of silently falling back to the default authentication` }
-        }
-        for (let i = 0; i < n; i++) {
-            let k = v[i]
-            if (isestr(k)) {
-                out.push(k)
-            }
-            else if (k !== undefined && k !== null && k !== '') {
-                bad++
-            }
-        }
+    let note = `; an invalid ${name} is rejected instead of silently falling back to the default authentication`
+    let r = snapArr(v, name, MAX_KEYS, note)
+    let { strs, nbad } = pickStrs(r.list)
+    if (r.err === '' && strs.length === 0 && nbad > 0) {
+        return { keys: [], err: `${name} has no valid key: ${nbad} element(s) are not non-empty strings${note}` }
     }
-    catch {
-        return { keys: [], err: `${name} is not readable: ${REASON_UNREADABLE}` } //固定詞彙: 元素之getter拋出之訊息可能夾帶金鑰, 不轉述(V20/K9; 2026-12-15 da1221第7項)
-    }
-    if (out.length === 0 && bad > 0) {
-        return { keys: [], err: `${name} has no valid key: ${bad} element(s) are not non-empty strings; an invalid ${name} is rejected instead of silently falling back to the default authentication` }
-    }
-    return { keys: out, err: '' }
+    return { keys: strs, err: r.err }
 }
 
 

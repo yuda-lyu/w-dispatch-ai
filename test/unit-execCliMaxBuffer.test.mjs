@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import runExecCli from '../src/runExecCli.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

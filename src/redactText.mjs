@@ -2,6 +2,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import genDiagStreamMasker from 'wsemi/src/genDiagStreamMasker.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 
 
 // redactText.mjs — 錯誤訊息與輸出中之機密值遮蔽(本套件對wsemi共用遮罩之單一入口)
@@ -294,7 +295,7 @@ function redactDeepCore(v, secrets, diag) {
         }
         let o = {}
         for (let [k, e] of Object.entries(x)) {
-            Object.defineProperty(o, mask(k), { value: walk(e, depth + 1), enumerable: true, writable: true, configurable: true })
+            setOwnKey(o, mask(k), walk(e, depth + 1))
         }
         return o
     }

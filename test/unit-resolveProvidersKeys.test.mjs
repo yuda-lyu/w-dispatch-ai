@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import resolveProviders from '../src/resolveProviders.mjs'
 import splitKeys from '../src/splitKeys.mjs'
 import providers from '../src/providers.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

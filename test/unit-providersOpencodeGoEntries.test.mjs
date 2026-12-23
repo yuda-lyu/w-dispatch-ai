@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
@@ -5,7 +6,6 @@ import resolveCatalogue from '../src/resolveCatalogue.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { readmeTotals } from './tools/catalogScaleForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

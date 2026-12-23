@@ -1,7 +1,7 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import opencodeGoUsage from '../src/opencodeGoUsage.mjs'
 import fakeServerForGoUsageTest, { W_OK } from './tools/fakeServerForGoUsageTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -436,9 +436,25 @@ describe('opencodeGoUsage(Go用量端點)', function() {
             let K = 'oc_sk_getter_throw_key'
             let rs = []
             for (let opt of [
-                { key: K, get baseURL() { throw new Error(`boom with ${K} inside`) } },
-                { get key() { throw new Error(`boom with ${K} inside`) }, baseURL: srv.url },
-                { key: K, baseURL: srv.url, get timeoutMs() { throw new Error(`boom with ${K} inside`) } },
+                {
+                    key: K,
+                    get baseURL() {
+                        throw new Error(`boom with ${K} inside`)
+                    }
+                },
+                {
+                    get key() {
+                        throw new Error(`boom with ${K} inside`)
+                    },
+                    baseURL: srv.url
+                },
+                {
+                    key: K,
+                    baseURL: srv.url,
+                    get timeoutMs() {
+                        throw new Error(`boom with ${K} inside`)
+                    }
+                },
             ]) {
                 let r = await opencodeGoUsage(opt)
                 rs.push([r.ok, r.errorType, JSON.stringify(r).includes(K), /^invalid opt\.(baseURL|key|timeoutMs): must be readable$/.test(String(r.error))])

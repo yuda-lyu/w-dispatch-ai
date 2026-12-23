@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,7 +9,6 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import { createGateState } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import CODE_ENTRY_LIMIT from './tools/fakeOpencodeLimitForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

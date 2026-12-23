@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,7 +9,6 @@ import providers from '../src/providers.mjs'
 import { checkSafeOpts } from '../src/readSafeOpt.mjs'
 import { clearAgyStdinSupportCache } from '../src/checkAgyStdinSupport.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -181,6 +181,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
     it('R10 內建 agy 條目(8 條)皆自帶 readOnly:true 與 skipPermissions:false、addDirs[.]; 其餘 kind 之內建條目不帶 readOnly', function() {
         //2026-11-30 da762b(主控裁示第5項)新增 agy:gemini-4-neon-high、agy:gemini-4-carbon-high(欄位比照 Hydrogen, 緊接 Argon 之後; 見 unit-providersCodexAgyNewEntries): 5 → 7 條
         //2026-12-19 da1374(第1374項)新增 agy:gemini-helium-high(欄位比照 Hydrogen, 緊接 Carbon 之後; 見 unit-providersAgyHelium): 7 → 8 條
+        //2026-12-23 da1472(第1472項)移除已下架之 agy:gemini-3.8-flash-high、agy:gemini-4-argon-high: 8 → 6 條
         let agy = providers.filter((p) => p.kind === 'antigravity')
         let others = providers.filter((p) => p.kind !== 'antigravity')
         let r = [
@@ -189,9 +190,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             others.some((p) => Object.hasOwn(p, 'readOnly')),
         ]
         assert.strict.deepEqual(r, [[
-            'agy:gemini-3.8-flash-high',
             'agy:gemini-4-hydrogen-high',
-            'agy:gemini-4-argon-high',
             'agy:gemini-4-neon-high',
             'agy:gemini-4-carbon-high',
             'agy:gemini-helium-high',
@@ -215,7 +214,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true, false])
     })
 
-    it('R13 程式註解: dispatchAntigravity 檔頭【真防寫】段(只擋工作區外之官方依據、deny 兩條缺一不可、被擋時非空輸出、ACL 唯讀副本與 plan 模式之結論); providers 之 3.8 條目註解載明實測與覆寫方式; Hydrogen 條目 ③ 之「待辦」字樣已改指帳本', function() {
+    it('R13 程式註解: dispatchAntigravity 檔頭【真防寫】段(只擋工作區外之官方依據、deny 兩條缺一不可、被擋時非空輸出、ACL 唯讀副本與 plan 模式之結論); providers 之首條 agy 條目註解載明實測與覆寫方式; Hydrogen 條目 ③ 之「待辦」字樣已改指帳本', function() {
         let s = fs.readFileSync(path.join(ROOT, 'src/dispatchAntigravity.mjs'), 'utf8')
         let p = fs.readFileSync(path.join(ROOT, 'src/providers.mjs'), 'utf8')
         let r = [
@@ -234,7 +233,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
 
     it('R11 接縫(不用替身): 內建 agy 條目經 dispatchAiFallback 實際派到假 agy 時, 子行程收到 --settings 與 deny 規則(條目欄位 → 轉接器 → 旗標)', async function() {
         let r = []
-        for (let id of ['agy:gemini-3.8-flash-high', 'agy:gemini-4-hydrogen-high', 'agy:gemini-4-argon-high', 'agy:gemini-4-neon-high', 'agy:gemini-4-carbon-high', 'agy:gemini-helium-high', 'agy:claude-sonnet-5-5-high', 'agy:claude-opus-5-5-high']) {
+        for (let id of ['agy:gemini-4-hydrogen-high', 'agy:gemini-4-neon-high', 'agy:gemini-4-carbon-high', 'agy:gemini-helium-high', 'agy:claude-sonnet-5-5-high', 'agy:claude-opus-5-5-high']) {
             let p = providers.find((x) => x.id === id)
             clearAgyStdinSupportCache()
             let t = await dispatchAiFallback('abc', { providers: [{ ...p, exe: fake.exe }], timeoutMs: 30000 })
@@ -243,9 +242,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             r.push([id, t.ok, a.includes('--dangerously-skip-permissions'), i >= 0 ? JSON.parse(a[i + 1]) : null])
         }
         assert.strict.deepEqual(r, [
-            ['agy:gemini-3.8-flash-high', true, false, DENY],
             ['agy:gemini-4-hydrogen-high', true, false, DENY],
-            ['agy:gemini-4-argon-high', true, false, DENY],
             ['agy:gemini-4-neon-high', true, false, DENY],
             ['agy:gemini-4-carbon-high', true, false, DENY],
             ['agy:gemini-helium-high', true, false, DENY],

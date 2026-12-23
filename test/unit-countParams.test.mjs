@@ -1,4 +1,5 @@
 /* eslint-disable no-new-wrappers */
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -22,7 +23,6 @@ import runFanout from '../src/wkf/runFanout.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

@@ -2,9 +2,11 @@ import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import strOneline from 'wsemi/src/strOneline.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import maskDiagText from 'wsemi/src/maskDiagText.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import { DIAG_PATTERNS } from './redactText.mjs'
 
 
@@ -259,7 +261,7 @@ function addErrorDetail(r, src = {}) {
     let stderrTail = tailOf(pick(get(src, 'stderr', ''), r.stderr), { secrets })
     let stdoutTail = tailOf(pick(get(src, 'stdout', ''), r.stdout), { secrets })
     let errorDetail = {
-        exitCode: typeof r.code === 'number' ? r.code : null,
+        exitCode: isnbr(r.code) ? r.code : null,
         stderrTail,
         ...(stdoutTail !== '' ? { stdoutTail } : {}),
     }
@@ -432,7 +434,7 @@ function createTailCapture() {
  *
  */
 function limitDetailOf(text) {
-    return strTruncate(maskDiag(text, []).replace(/\s+/g, ' ').trim(), 400, { ellipsis: '…', inclusive: true })
+    return strTruncate(strOneline(maskDiag(text, [])), 400, { ellipsis: '…', inclusive: true })
 }
 
 

@@ -4,6 +4,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
 import castIntOr from '../castIntOr.mjs'
 import { callHookSync, probeReadable } from '../callUserFn.mjs'
@@ -159,7 +160,7 @@ function makeArrayCoverageValidator(opt = {}) {
             for (let [f, max] of limits) {
                 let v = it[f]
                 if (isstr(v) && v.length > max) {
-                    let no = (typeof it[indexField] === 'number') ? it[indexField] : '?' //只回報數字編號, 不回顯回覆中的任意值
+                    let no = (isnbr(it[indexField])) ? it[indexField] : '?' //只回報數字編號, 不回顯回覆中的任意值
                     return reject(`第 ${no} 項之 ${f} 為 ${v.length} 字，超過上限 ${max}`)
                 }
             }
@@ -169,7 +170,7 @@ function makeArrayCoverageValidator(opt = {}) {
         let covered = new Set()
         for (let it of items) {
             let idx = it[indexField]
-            if (typeof idx !== 'number') {
+            if (!isnbr(idx)) {
                 continue
             }
             if (contentFields.length === 0 || contentFields.some((f) => hasContent(it[f]))) {

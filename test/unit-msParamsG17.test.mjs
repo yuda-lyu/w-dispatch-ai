@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import { coolEntry, coolingOf, coolCfgOf, DEFAULT_COOLDOWN_MAX_MS } from '../src/cooling.mjs'
 import { capByHints, readAttemptHints } from '../src/attemptDeadline.mjs'
@@ -5,7 +6,6 @@ import { resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
 import { resolveQuotaGate } from '../src/goQuotaGate.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -55,6 +55,15 @@ describe('期限提示與封頂之逾時', function() {
         let h = (m, e) => readAttemptHints({ attemptHints: { deadlineAt: Date.now() + 100000, minAttemptMs: m, entryTimeoutMs: e } })
         let r = [h(Infinity, Infinity), h('0x10', '0x10'), h(1.5, 1.5), h(3000, 4000), h('3000', '4000')].map((x) => [x.minAttemptMs, x.entryTimeoutMs])
         assert.strict.deepEqual(r, [[20000, null], [20000, null], [20000, null], [3000, 4000], [3000, 4000]])
+    })
+
+    it('readAttemptHints: deadlineAt只認大於0之有限數值(可為小數); 0、負數、NaN、Infinity、數字字串、未給皆視為無提示(null)', function() {
+        let of = (deadlineAt) => {
+            let r = readAttemptHints({ attemptHints: { deadlineAt, minAttemptMs: 3000 } })
+            return r === null ? null : r.deadlineAt
+        }
+        assert.strict.deepEqual([1, 0.5, 5000.5].map(of), [1, 0.5, 5000.5])
+        assert.strict.deepEqual([0, -0.5, -1, NaN, Infinity, -Infinity, '5000', null, undefined, true].map(of), Array(10).fill(null))
     })
 
     it('capByHints: 封頂後之逾時恆為整數(deadlineAt可為小數; 小數之timeoutMs交execCli會被其判為無效而改用120000), 至少1毫秒, 不超過原逾時', function() {

@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 /* eslint-disable no-new-wrappers */
 import fs from 'fs'
@@ -15,7 +16,6 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { checkSafeOpts, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, ANTHROPIC_EFFORTS } from '../src/readSafeOpt.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import { SENT, revoked, hostile, pathWithoutRealCli } from './tools/hostileValuesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -143,7 +143,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
             for (let v of badNames()) {
                 fs.rmSync(MARK_FILE, { force: true })
                 let t = await call({ model: v })
-                r.push([desc(v), isParams(t), noEcho(t), /^model must be a non-empty string/.test(String(t.error)), spawned()])
+                r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.model: must be a non-empty string', spawned()])
             }
             assert.strict.deepEqual(r, badNames().map((v) => [desc(v), true, true, true, false]))
         })
@@ -167,7 +167,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         let r = []
         for (let v of badNames()) {
             let t = await call({ model: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^model must be a non-empty string/.test(String(t.error))])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.model: must be a non-empty string'])
         }
         assert.strict.deepEqual(r, badNames().map((v) => [desc(v), true, true, true]))
         assert.strict.deepEqual(fcalls.length, 0)
@@ -184,7 +184,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
             let a = await dispatchApiAnthropic('abc', { key: KEY, model: v })
             let b = await dispatchApiOpenaiCompat('abc', { baseURL: 'http://127.0.0.1:1/v1', model: v })
             let c = await dispatchApiOpenaiResponses('abc', { baseURL: 'http://127.0.0.1:1/v1', model: v })
-            rows.push([a, b, c].map((t) => isParams(t) && /^model must be a non-empty string/.test(String(t.error))))
+            rows.push([a, b, c].map((t) => isParams(t) && t.error === 'model must be a non-empty string')) //必填檢查, 非readSafeOpt之讀取器
         }
         assert.strict.deepEqual(rows, [0, 1, 2, 3, 4].map(() => [true, true, true]))
         assert.strict.deepEqual(fcalls.length, 0)
@@ -197,7 +197,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         for (let v of badNames()) {
             fs.rmSync(MARK_FILE, { force: true })
             let t = await call({ effort: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^effort must be a non-empty string/.test(String(t.error)), spawned()])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.effort: must be a non-empty string', spawned()])
         }
         assert.strict.deepEqual(r, badNames().map((v) => [desc(v), true, true, true, false]))
         let rows = []
@@ -228,7 +228,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         for (let v of badTokens()) {
             fs.rmSync(MARK_FILE, { force: true })
             let t = await dispatchOpencode('abc', { exe: fake.exe, outputTokenMax: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^outputTokenMax must be a positive integer \(number or numeric string\) when given/.test(String(t.error)), spawned()])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.outputTokenMax: must be a positive integer', spawned()])
         }
         assert.strict.deepEqual(r, badTokens().map((v) => [desc(v), true, true, true, false]))
     })
@@ -250,7 +250,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         let r = []
         for (let v of ['ultra', 'LOW', ' low', 'low ', NUM, true, {}, [], new String('low'), hostile(), revoked(), () => 1, 10n]) {
             let t = await call({ effort: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^effort must be one of low, medium, high, xhigh, max when given \(got \w+\)/.test(String(t.error))])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.effort: must be one of \'low\', \'medium\', \'high\', \'xhigh\', \'max\''])
         }
         assert.strict.deepEqual(r.map((x) => x.slice(1)), r.map(() => [true, true, true]))
         assert.strict.deepEqual(fcalls.length, 0)
@@ -300,7 +300,7 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         let r = []
         for (let v of badFuns()) {
             let t = await dispatchApiAnthropic('abc', { key: KEY, model: 'claude-x', fetch: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^fetch must be a function when given/.test(String(t.error))])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.fetch: must be a function'])
         }
         assert.strict.deepEqual(r, badFuns().map((v) => [desc(v), true, true, true]))
         assert.strict.deepEqual(fcalls.length, 0)
@@ -322,14 +322,14 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
         for (let v of badBools()) {
             fs.rmSync(MARK_FILE, { force: true })
             let t = await call({ crossCheck: v })
-            r.push([desc(v), isParams(t), noEcho(t), /^crossCheck must be a boolean when given/.test(String(t.error)), spawned()])
+            r.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.crossCheck: must be a boolean', spawned()])
         }
         assert.strict.deepEqual(r, badBools().map((v) => [desc(v), true, true, true, false]))
         let r2 = []
         for (let v of badFuns()) {
             fs.rmSync(MARK_FILE, { force: true })
             let t = await call({ fetch: v })
-            r2.push([desc(v), isParams(t), noEcho(t), /^fetch must be a function when given/.test(String(t.error)), spawned()])
+            r2.push([desc(v), isParams(t), noEcho(t), t.error === 'invalid opt.fetch: must be a function', spawned()])
         }
         assert.strict.deepEqual(r2, badFuns().map((v) => [desc(v), true, true, true, false]))
         for (let o of [{}, { crossCheck: undefined }, { crossCheck: null }, { crossCheck: true }, { crossCheck: false }, { fetch: undefined }, { fetch: null }, { fetch: async () => new Response('{}') }]) {
@@ -425,8 +425,8 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
     //---------- B9: 單一來源之reader ----------
     it('B1～B6 readers(單一來源): 回傳值即使用之值; 未給回null值與空訊息; 訊息只含參數名與typeof', function() {
         assert.strict.deepEqual([readNameOpt('m', 'model'), readNameOpt('', 'model'), readNameOpt(undefined, 'model'), readNameOpt(null, 'model')], [{ value: 'm', err: '' }, { value: null, err: '' }, { value: null, err: '' }, { value: null, err: '' }])
-        assert.strict.deepEqual(readNameOpt(NUM, 'model').err, 'model must be a non-empty string when given (got number); an invalid model is rejected instead of silently falling back to the default')
-        assert.strict.deepEqual([readEnumOpt('high', 'effort', ANTHROPIC_EFFORTS).value, readEnumOpt('', 'effort', ANTHROPIC_EFFORTS).value, readEnumOpt('x', 'effort', ANTHROPIC_EFFORTS).err.startsWith('effort must be one of low, medium, high, xhigh, max')], ['high', null, true])
+        assert.strict.deepEqual(readNameOpt(NUM, 'model').err, 'invalid opt.model: must be a non-empty string')
+        assert.strict.deepEqual([readEnumOpt('high', 'effort', ANTHROPIC_EFFORTS).value, readEnumOpt('', 'effort', ANTHROPIC_EFFORTS).value, readEnumOpt('x', 'effort', ANTHROPIC_EFFORTS).err], ['high', null, 'invalid opt.effort: must be one of \'low\', \'medium\', \'high\', \'xhigh\', \'max\''])
         assert.strict.deepEqual([readEnumOpt('toString', 'effort', ANTHROPIC_EFFORTS).err !== '', readEnumOpt('constructor', 'effort', ANTHROPIC_EFFORTS).err !== ''], [true, true]) //不經原型鏈
         assert.strict.deepEqual([readTokenMaxOpt(64000, 'outputTokenMax').value, readTokenMaxOpt('64000', 'outputTokenMax').value, readTokenMaxOpt(' 1e5 ', 'outputTokenMax').value, readTokenMaxOpt(undefined, 'outputTokenMax').value, readTokenMaxOpt(null, 'outputTokenMax').err], [64000, 64000, 100000, null, ''])
         assert.strict.deepEqual(badTokens().map((v) => readTokenMaxOpt(v, 'outputTokenMax').err !== ''), badTokens().map(() => true))

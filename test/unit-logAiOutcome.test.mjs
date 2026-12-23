@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import logAiOutcome, { createAiEventLogger, OUTCOME_TEXT } from '../src/wkf/logAiOutcome.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -197,6 +197,7 @@ describe('logAiOutcome', function() {
             [{ ok: true, providerId: 'claude:sonnet', keyIndex: null, kind: 'claude', model: 'sonnet' }, '使用 AI claude:sonnet（claude／sonnet）'],
             [{ ok: true, providerId: 'p', keyIndex: 0, kind: 'api-openai-compat', model: 'm', usage: { prompt_tokens: 5, completion_tokens: 7 } }, '使用 AI p／key#1（api-openai-compat／m，tokens 5+7）'],
             [{ ok: true, providerId: 'p', keyIndex: 2, kind: 'k', model: 'm', usage: { prompt_tokens: 5, completion_tokens: 7, completion_tokens_details: { reasoning_tokens: 0 } } }, '使用 AI p／key#3（k／m，tokens 5+7）'],
+            [{ ok: true, providerId: 'p', keyIndex: 2, kind: 'k', model: 'm', usage: { prompt_tokens: 5, completion_tokens: 7, completion_tokens_details: { reasoning_tokens: 1 } } }, '使用 AI p／key#3（k／m，tokens 5+7（含思考 1））'],
             [{ ok: true, providerId: 'p', kind: 'k', usage: { prompt_tokens: 'x' } }, '使用 AI p（k）'],
             [{ ok: true, providerId: 'p' }, '使用 AI p'],
         ]
@@ -205,6 +206,18 @@ describe('logAiOutcome', function() {
             logAiOutcome({ result, log: lg })
             assert.strict.deepEqual(lg.lines, [['INFO', expected]])
         }
+    })
+
+    //規格(keyText、usedDetail): keyIndex須為有限之數字(字串、NaN不算)才加key#; tokens須輸入與輸出兩個數皆為數字才寫
+    it('①keyIndex為字串或NaN不加key#; usage只有其中一個數不寫tokens', function() {
+        let base = { ok: true, providerId: 'p', kind: 'k', model: 'm' }
+        let list = [{ keyIndex: '0' }, { keyIndex: NaN }, { usage: { prompt_tokens: 5 } }, { usage: { completion_tokens: 7 } }, { usage: { prompt_tokens: 5, completion_tokens: '7' } }]
+        let r = list.map((o) => {
+            let lg = mkLog()
+            logAiOutcome({ result: { ...base, ...o }, log: lg })
+            return lg.lines
+        })
+        assert.strict.deepEqual(r, list.map(() => [['INFO', '使用 AI p（k／m）']]))
     })
 
     it('①Anthropic形狀之usage（input_tokens／output_tokens）亦顯示tokens', function() {
@@ -233,6 +246,16 @@ describe('logAiOutcome', function() {
         let lg = mkLog()
         logAiOutcome({ result: { ok: true, providerId: 'p', keyIndex: 0, kind: 'k', model: 'm', usage: { prompt_tokens: 1, completion_tokens: 2 }, truncated: true, finishReason: 'length' }, log: lg })
         assert.strict.deepEqual(lg.lines, [['INFO', '使用 AI p／key#1（k／m，tokens 1+2；截斷內容放行（finish_reason=length））']])
+    })
+
+    //規格(triedText): durationMs須為有限之數字才寫耗時; 字串、NaN不寫
+    it('②durationMs為字串或NaN不寫耗時; 0寫0.0s', function() {
+        let r = ['1200', NaN, 0].map((durationMs) => {
+            let lg = mkLog()
+            logAiOutcome({ result: { ok: false, tried: [{ providerId: 'p', outcome: 'next-key', errorType: 'http', durationMs }] }, log: lg })
+            return lg.lines
+        })
+        assert.strict.deepEqual(r, ['', '', '，0.0s'].map((s) => [['WARN', `AI 遞補歷程 → p（換金鑰：http${s}）`]]))
     })
 
     // 原契約 core/ai/logAiOutcome.mjs:56: 以providerId有值為準, 不看ok（Gitea #42 §2）
@@ -473,6 +496,17 @@ describe('createAiEventLogger', function() {
             'AI 供應商進入冷卻 → p（1 分鐘內降至鏈尾；只降序不移除，前面全敗時仍會被嘗試）',
             'AI 供應商進入冷卻 → p（1 分鐘內降至鏈尾；只降序不移除，前面全敗時仍會被嘗試）',
         ])
+    })
+
+    //規格(minutesOf): 毫秒須為大於0之有限數字, 換算為Math.round(ms / 60000); 字串、NaN、無限大、0、負數皆屬無效而不寫分鐘數
+    it('分鐘數之界線: 1毫秒→0、89999→1、90000→2; 字串、NaN、Infinity、0、-1不寫分鐘數', function() {
+        let whenOf = (cooldownMs) => {
+            let lg = mkLog()
+            createAiEventLogger({ log: lg })({ type: 'cooled', providerId: 'p', cooldownMs })
+            return /（(.*?)降至鏈尾/.exec(lg.lines[0][1])[1]
+        }
+        let no = '冷卻視窗內'
+        assert.strict.deepEqual([1, 89999, 90000, '600000', NaN, Infinity, 0, -1].map(whenOf), ['0 分鐘內', '1 分鐘內', '2 分鐘內', no, no, no, no, no])
     })
 
     it('scope為key之金鑰冷卻: 如實寫「降至組內最後」（含key#），不誤稱降至鏈尾', function() {

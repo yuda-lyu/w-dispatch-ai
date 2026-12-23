@@ -3,7 +3,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import date2dayTZ from 'wsemi/src/date2dayTZ.mjs'
 import getEnvValue from 'wsemi/src/getEnvValue.mjs'
-import { parseJsonLines } from './failureKind.mjs'
+import parseJsonLines from './parseJsonLines.mjs'
 import { DEFAULT_CAP_MS, MONTHS, dayStr, hmsOf, wallToUtc } from './claudeLimitUntil.mjs'
 
 
@@ -22,7 +22,7 @@ import { DEFAULT_CAP_MS, MONTHS, dayStr, hmsOf, wallToUtc } from './claudeLimitU
 //     agent讀過之檔案或命令輸出在item.*事件內, 可含同一字樣, 不看。
 //   ②沒有JSON事件: 只看stderr末一個非空列, 且須為`ERROR: <官方字樣>`(event_processor_with_human_output.rs之格式)。
 //     stderr先回顯執行設定與整份提示詞、命令輸出亦印於stderr, 故不以全文比對。
-//   多次嘗試(maxRetries): dispatchCodex之尾段記錄於每次spawn重置, 本檔所見即最後一次嘗試。
+//   多次嘗試(maxRetries): dispatchCodex之尾段記錄於每次嘗試開始時清空, 本檔所見即最後一次嘗試。
 //
 // 【是否用盡與重置時刻分開判定】時刻不可得者仍為額度用盡, until回null(呼叫端不帶limitUntil)。
 //

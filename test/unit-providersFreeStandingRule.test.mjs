@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import crypto from 'crypto'
 import fs from 'fs'
@@ -5,7 +6,6 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -46,7 +46,8 @@ let BEAM_GO = 'ocgo:opencode-go/beam-contributor' //2026-12-14 dai1148c新增(�
 let NEW_IDS = [MUSE, SUBQ, FLINT, SUBQ_GO] //2026-12-13 dai1139b／c新增者; 其中ocgo: muse-ember(dai1139c新增)已於2026-12-17 da1295自目錄移除, 不再列入(原33條之id與雜湊不受影響)
 let LH_IDS = ['claude:haiku-5.5', 'codex:gpt-6-luna'] //2026-12-15 lh1252新增(逐欄與位置斷言見unit-providersLunaHaiku)
 let HELIUM = 'agy:gemini-helium-high' //2026-12-19 da1374新增(逐欄、位置與歸組斷言見unit-providersAgyHelium)
-let isOriginal33 = (p) => !NEW_IDS.includes(p.id) && p.id !== BEAM_GO && !LH_IDS.includes(p.id) && p.id !== HELIUM //原33條(去掉dai1139b／c新增之5條、dai1148c新增之beam-contributor與da1374新增之helium)
+let FABLE_IDS = ['claude:fable-5.2', 'claude-api:fable-5.2', 'anthropic:fable-5.2'] //2026-12-23 da1472新增(逐欄與位置斷言見unit-providersAgyRetiredFable)
+let isOriginal33 = (p) => !FABLE_IDS.includes(p.id) && !NEW_IDS.includes(p.id) && p.id !== BEAM_GO && !LH_IDS.includes(p.id) && p.id !== HELIUM //原33條(去掉dai1139b／c新增之5條、dai1148c新增之beam-contributor與da1374新增之helium)
 //2026-12-13 dai1139c移除之4條付費ocgo:(使用者裁定「非免費, 除muse外CP值不如deepseek; muse不是免費即不收」; 兩個工作區皆回Model access is disabled)
 let REMOVED_GO = [
     'ocgo:opencode-go/minimax-m3.1-flash',
@@ -116,7 +117,8 @@ let hashOf = (p) => crypto.createHash('sha256').update(JSON.stringify(canon(p)))
 //  餘33條之canonical JSON雜湊與相對順序未改一個字(表為dai1139b之HASH37去掉該4列)
 //註: 日後合法修改這33條(如依下架判準移除某條)時, 須依該次之任務書更新本表並於案名或註解寫明依據, 不得為過測試而改表
 //2026-12-22 da1446任務書(主控): Claude內建五條改名並換型號(Opus 5.5／Sonnet 5.5 → 5.6), 僅更新該五列之id與雜湊; 「除id與model外逐欄未動」另由unit-providersClaude56以改名前雜湊對照
-let HASH33 = [
+//2026-12-23 da1472任務書(主控, 第1472項): agy:gemini-3.8-flash-high、agy:gemini-4-argon-high已自Antigravity下架而移除, 刪該兩列(33 → 31列); 其餘31列之雜湊與相對順序未改一個字
+let HASH31 = [
     ['oc:agnes-ai/agnes-3.0-flash', '44f136113eb8'],
     ['oc:opencode/big-pickle', 'd7814d8fdaa3'],
     ['oc:opencode/mimo-v2.6-flash-free', '677a4a22320e'],
@@ -128,9 +130,7 @@ let HASH33 = [
     ['ocgo:opencode-go/deepseek-v4.1-flash', '2b7bc837a311'],
     ['ocgo:opencode-go/glm-5.3-flash', '61ff44eebe8f'],
     ['ocgo:opencode-go/iceman-contributor-free', '4e438210fce7'],
-    ['agy:gemini-3.8-flash-high', '908f7d15b0ef'],
     ['agy:gemini-4-hydrogen-high', '60a7891a9af5'],
-    ['agy:gemini-4-argon-high', '0ece24ab38f6'],
     ['agy:gemini-4-neon-high', '682dfa5342ae'],
     ['agy:gemini-4-carbon-high', '750e3f8b670a'],
     ['agy:claude-sonnet-5-5-high', '9e393a6866b6'],
@@ -178,16 +178,16 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('A 順序與位置(③)', function() {
 
-        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)之內容與相對順序零改動: 去掉新增之4條(dai1139b之4條; dai1139c之ocgo: muse-ember已於2026-12-17 da1295移除)與2026-12-14 dai1148c新增之beam-contributor、2026-12-19 da1374新增之helium後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共41條)', function() {
+        it('A1 原33條(dai1139b之37條去掉dai1139c移除之4條)中仍在者31條(2026-12-23 da1472移除已下架之agy兩條)之內容與相對順序零改動: 去掉新增之4條(dai1139b之4條; dai1139c之ocgo: muse-ember已於2026-12-17 da1295移除)與2026-12-14 dai1148c新增之beam-contributor、2026-12-19 da1374新增之helium後逐條canonical JSON雜湊與HASH33表逐項相同(表項數33、無重複; 目錄共41條)', function() {
             let orig = providers.filter(isOriginal33)
             assert.strict.deepEqual(
-                [HASH33.length, new Set(HASH33.map((x) => x[0])).size, orig.length, providers.length],
-                [33, 33, 33, 41], //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變); 2026-12-19 da1374: 40 → 41(新增agy:gemini-helium-high, 原33條不變)
+                [HASH31.length, new Set(HASH31.map((x) => x[0])).size, orig.length, providers.length],
+                [31, 31, 31, 42], //2026-12-23 da1472: 41 → 42(移除agy兩條下架條目、新增fable-5.2三條); 其前: //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變); 2026-12-19 da1374: 40 → 41(新增agy:gemini-helium-high, 原33條不變)
             )
-            assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH33)
+            assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH31)
         })
 
-        it('A1b 雜湊函式有鑑別力: 改一個欄位值、增一個欄位、刪巢狀欄位、對調兩條之順序皆使A1之比對轉紅; 且33條皆可JSON往返而不遺失(無函式或undefined)', function() {
+        it('A1b 雜湊函式有鑑別力: 改一個欄位值、增一個欄位、刪巢狀欄位、對調兩條之順序皆使A1之比對轉紅; 且各條皆可JSON往返而不遺失(無函式或undefined)', function() {
             let orig = providers.filter(isOriginal33)
             let table = (arr) => arr.map((p) => [p.id, hashOf(p)])
             let base = JSON.stringify(table(orig))
@@ -209,7 +209,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             let goIds = ids.filter((x) => x.startsWith('ocgo:'))
             assert.strict.deepEqual(
                 [goIds.length, goIds[goIds.length - 1], goIds[goIds.length - 2], ids[ids.indexOf(BEAM_GO) + 1]],
-                [5, BEAM_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'],
+                [5, BEAM_GO, SUBQ_GO, 'agy:gemini-4-hydrogen-high'],
             )
             assert.strict.deepEqual(goIds, [
                 'ocgo:opencode-go/deepseek-v4.1-flash',
@@ -230,7 +230,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
             [SUBQ, MUSE, FLINT],
             [FLINT, SUBQ, 'ocgo:opencode-go/deepseek-v4.1-flash'],
             [SUBQ_GO, 'ocgo:opencode-go/iceman-contributor-free', BEAM_GO], //dai1139c: 4條付費款移除後前為iceman-contributor-free; 原其後接新收之muse-ember(Go), 該條2026-12-17 da1295移除後其後直接為beam-contributor
-            [BEAM_GO, SUBQ_GO, 'agy:gemini-3.8-flash-high'], //2026-12-14 dai1148c新收(原接在muse-ember Go之後, 2026-12-17 da1295起接在subq之後); 「最末ocgo:」之後緊接agy:
+            [BEAM_GO, SUBQ_GO, 'agy:gemini-4-hydrogen-high'], //agy群組之首於2026-12-23 da1472由3.8改為Hydrogen; 2026-12-14 dai1148c新收(原接在muse-ember Go之後, 2026-12-17 da1295起接在subq之後); 「最末ocgo:」之後緊接agy:
         ]
         for (let [id, prev, next] of NEIGHBOURS) {
             it(`A2b ${id}之緊鄰: 前為${prev}、後為${next}`, function() {
@@ -348,10 +348,10 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
     describe('E 文字: 取捨用語改為由使用端決定、官方原文逐字、歷史紀錄原樣(④)', function() {
 
-        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部41條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目為41條; 2026-12-17 da1295 − muse-ember Go版為40條; 2026-12-19 da1374 + agy helium為41條); 偵測函式對含取捨用語之字串確實回報', function() {
+        it('E1 條目區(自首條條目之id行至檔尾)不含取捨用語(敏感內容、殿後、只送無害、無害短、不送大脈絡、勿走、勿送); 該區確含全部42條(2026-12-13 dai1139c: 41 + muse-ember Go版 − 4條付費ocgo:為38條; 2026-12-14 dai1148c + beam-contributor為39條; 2026-12-15 lh1252 + 兩條CLI訂閱條目為41條; 2026-12-17 da1295 − muse-ember Go版為40條; 2026-12-19 da1374 + agy helium為41條; 2026-12-23 da1472 − agy兩條 + fable-5.2三條為42條); 偵測函式對含取捨用語之字串確實回報', function() {
             let entryCount = (body.match(/\n {8}id: '/g) || []).length + 1 //首條之id行與其前同為「        id: '」, 切點在其後故少計首條
             assert.ok(firstEntryAt > 0 && body.length > 20000, '前提: 須切得首條條目起之條目區')
-            assert.strict.deepEqual([entryCount, bannedIn(body)], [41, []])
+            assert.strict.deepEqual([entryCount, bannedIn(body)], [42, []])
             //自測: 偵測函式不是永遠回空
             assert.strict.deepEqual(bannedIn('敏感內容勿走此條; 殿後; 只送無害短提示; 不送大脈絡; 勿送'), BANNED)
         })
@@ -472,7 +472,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
 
         it('F3 experience.md與feedback.md: 經驗節記排序依據可執行、伺服器以輸入加completion上限驗脈絡、雜湊表釘零改動; 回饋記dispatch-opencode之同步清單(含各行號)並撤回dataPolicy提案', function() {
             let ex = read('sgud/exp/experience.md')
-            let fb = read('sgud/feedback/feedback.md') + read('sgud/feedback/feedback_20261215.md') //回饋檔過長整理(2026-12-15 da1221)已把有處置列者逐字抽出至feedback_20261215.md, 故回饋之紀錄含該檔
+            let fb = ['feedback.md', 'feedback_20261215.md', 'feedback_20261223.md'].map((f) => read(`sgud/feedback/${f}`)).join('\n') //回饋檔過長整理(2026-12-15 da1221、2026-12-23 da1472c)已把有結論者逐字抽出至後兩檔, 故回饋之紀錄含該二檔
             let r = [
                 ex.includes('## 2026-12-13 dai1139b:使用者常設規則'),
                 ex.includes('同批新條目之排序依據寫成可執行之資料') && ex.includes('伺服器以「輸入 token ＋ completion 上限」驗脈絡') && ex.includes('「原 N 條零改動」以逐條 canonical JSON 雜湊表釘住'),

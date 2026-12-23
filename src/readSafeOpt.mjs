@@ -3,10 +3,11 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
 import { snapOwn, ownRead } from './ownObj.mjs'
 import { readKey } from './readKeyOpt.mjs'
-import { castOutputTokenMax } from './outputTokenMax.mjs'
+import snapArr, { pickStrs } from './snapArr.mjs'
 
 
 // readSafeOpt.mjs — 影響安全或計費之純量opt「給了而無效即拒絕」之判定單一來源(內部模組; 帳本R-SAFEOPT-1; 比照readKeyOpt.mjs之金鑰型opt)
@@ -43,7 +44,8 @@ import { castOutputTokenMax } from './outputTokenMax.mjs'
 // 【2026-11-23 tdai2b(排程第601項之主控裁定; 規則11補)】①patch內逐id之值須為一般物件(undefined、null為未給該id): readPatchOpt(與exes同源readMapOpt, 物化一次、於副本上驗全部值, 訊息不回顯id與值);
 //   ②resolveCatalogue之catalogue給了而非陣列同步throw(assertArrOpt, 與pick同一判定; 未給才用內建目錄, 其內含付費條目);
 //   ③dispatchOpencode之config給了而非字串亦非一般物件即拒絕(checkConfigOpt; ''與字串有效, 不可讀者之訊息同修前; 無效則沿用使用者既有設定, 其內可載model、provider之預設); agent維持(退回build, 屬權限面而非計費)。
-// 【訊息(K9)】只寫參數名、期望之種類與typeof, 不回顯值(值可能為路徑、網址或含金鑰之物件); 物件類之值判定訊息只寫不合規之個數與其中首個之typeof, 不寫變數名／kind名(名稱亦由呼叫端給定)。
+// 【訊息(K9)】六個純量讀取器(str、bool、name、enum、tokmax、fun)經wsemi rd.strict系判定, 訊息為`invalid opt.<鍵>: must be <種類>`(V19); 結構型讀取器(dirs、env、exes、patch、obj、config、provider)
+//   只寫參數名、期望之種類與typeof。兩者皆不回顯值(值可能為路徑、網址或含金鑰之物件); 物件類之值判定訊息只寫不合規之個數與其中首個之typeof, 不寫變數名／kind名(名稱亦由呼叫端給定)。
 
 
 //MAX_DIRS, addDirs陣列元素數上限(超過視為給了而無效, 同readKeyOpt之MAX_KEYS)
@@ -63,6 +65,24 @@ function bad(name, want, v) {
 
 
 /**
+ * 以wsemi之嚴格讀取(getOptReader之rd.strict系)判定單一值，轉為本檔之回傳形狀(六個純量讀取器共用)
+ *
+ * @param {*} v 輸入opt之值
+ * @param {String} name 輸入參數名稱字串，用於錯誤訊息
+ * @param {Function} read 輸入讀取函數(rd)=>值，須以name為鍵、null為未給之值
+ * @returns {Object} 回傳物件，內含value(有效值；未給或無效為null)、err(給了而無效時之訊息`invalid opt.<name>: must be <種類>`；否則空字串，訊息不含值本身)
+ */
+function strictOf(v, name, read) {
+    try {
+        return { value: read(getOptReader('w-dispatch-ai', { [name]: v })), err: '' }
+    }
+    catch (err) {
+        return { value: null, err: err.message }
+    }
+}
+
+
+/**
  * 判定非空字串型之安全opt(exe、cwd、sandbox、baseURL)：未給(undefined、null)回null值；原始非空字串回該字串；其餘(給了而無效)回錯誤訊息
  *
  * @param {*} v 輸入opt之值
@@ -70,13 +90,7 @@ function bad(name, want, v) {
  * @returns {Object} 回傳物件，內含value(有效字串，未給或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readStrOpt(v, name) {
-    if (!given(v)) {
-        return { value: null, err: '' }
-    }
-    if (isestr(v)) {
-        return { value: v, err: '' }
-    }
-    return { value: null, err: bad(name, 'a non-empty string', v) }
+    return strictOf(v, name, (rd) => rd.strict(name, null, isestr, 'a non-empty string'))
 }
 
 
@@ -88,13 +102,7 @@ function readStrOpt(v, name) {
  * @returns {Object} 回傳物件，內含value(true、false；未給或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readBoolOpt(v, name) {
-    if (!given(v)) {
-        return { value: null, err: '' }
-    }
-    if (isbol(v)) {
-        return { value: v, err: '' }
-    }
-    return { value: null, err: bad(name, 'a boolean', v) }
+    return strictOf(v, name, (rd) => rd.strict(name, null, isbol, 'a boolean'))
 }
 
 
@@ -118,33 +126,16 @@ function readDirsOpt(v, name) {
     if (!Array.isArray(v)) { //不用內部標籤判陣列: 偽造Symbol.toStringTag為'Array'之一般物件不是陣列
         return { dirs: null, err: bad(name, 'an array of non-empty strings', v) }
     }
-    let out = []
-    let nbad = 0
-    try {
-        let n = v.length
-        if (!Number.isInteger(n) || n < 0) { //陣列Proxy之length可讀出非整數／負數: 無法逐元素判定, 視為不可讀
-            return { dirs: null, err: `${name} is not readable: length is not a valid array length` }
-        }
-        if (n > MAX_DIRS) {
-            return { dirs: null, err: `${name} has too many elements (more than ${MAX_DIRS}); an invalid ${name} is rejected instead of silently falling back to the default` }
-        }
-        for (let i = 0; i < n; i++) {
-            let d = v[i]
-            if (isestr(d)) {
-                out.push(d)
-            }
-            else if (d !== undefined && d !== null && d !== '') {
-                nbad++
-            }
-        }
+    let note = `; an invalid ${name} is rejected instead of silently falling back to the default`
+    let r = snapArr(v, name, MAX_DIRS, note)
+    if (r.err !== '') {
+        return { dirs: null, err: r.err }
     }
-    catch {
-        return { dirs: null, err: `${name} is not readable: ${REASON_UNREADABLE}` } //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
+    let { strs, nbad } = pickStrs(r.list)
+    if (strs.length === 0 && nbad > 0) {
+        return { dirs: null, err: `${name} has no valid directory: ${nbad} element(s) are not non-empty strings${note}` }
     }
-    if (out.length === 0 && nbad > 0) {
-        return { dirs: null, err: `${name} has no valid directory: ${nbad} element(s) are not non-empty strings; an invalid ${name} is rejected instead of silently falling back to the default` }
-    }
-    return { dirs: out, err: '' }
+    return { dirs: strs, err: '' }
 }
 
 
@@ -395,13 +386,7 @@ function assertArrOpt(v, name) {
  * @returns {Object} 回傳物件，內含value(有效字串；未給、''或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readNameOpt(v, name) {
-    if (v === undefined || v === null || v === '') {
-        return { value: null, err: '' }
-    }
-    if (isestr(v)) {
-        return { value: v, err: '' }
-    }
-    return { value: null, err: bad(name, 'a non-empty string', v) }
+    return readStrOpt(v === '' ? null : v, name)
 }
 
 
@@ -420,18 +405,12 @@ let ANTHROPIC_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
  * @returns {Object} 回傳物件，內含value(有效字串；未給、''或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readEnumOpt(v, name, list) {
-    if (v === undefined || v === null || v === '') {
-        return { value: null, err: '' }
-    }
-    if (isstr(v) && list.includes(v)) {
-        return { value: v, err: '' }
-    }
-    return { value: null, err: `${name} must be one of ${list.join(', ')} when given (got ${typeof v}); an invalid ${name} is rejected instead of silently falling back to the default` }
+    return strictOf(v === '' ? null : v, name, (rd) => rd.strictEnum(name, null, list))
 }
 
 
 /**
- * 判定輸出上限型之計費相關opt(dispatchOpencode之outputTokenMax)：未給(undefined、null)回null值；有效之正整數(數字或數字字串，判定同castOutputTokenMax)回該正整數；其餘(含'')回錯誤訊息
+ * 判定輸出上限型之計費相關opt(dispatchOpencode之outputTokenMax)：未給(undefined、null)回null值；有效之正整數(數字或數字字串，判定同outputTokenMax.mjs之castOutputTokenMax)回該正整數；其餘(含'')回錯誤訊息
  *
  * 無效時修前改用呼叫端環境或套件預設128000(輸出上限與計費隨之改變)，故給了而無效即拒絕
  *
@@ -440,14 +419,7 @@ function readEnumOpt(v, name, list) {
  * @returns {Object} 回傳物件，內含value(有效正整數；未給或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readTokenMaxOpt(v, name) {
-    if (!given(v)) {
-        return { value: null, err: '' }
-    }
-    let n = castOutputTokenMax(v)
-    if (n !== null) {
-        return { value: n, err: '' }
-    }
-    return { value: null, err: bad(name, 'a positive integer (number or numeric string)', v) }
+    return strictOf(v, name, (rd) => rd.strictInt(name, null, { min: 1 }, 'a positive integer'))
 }
 
 
@@ -461,13 +433,7 @@ function readTokenMaxOpt(v, name) {
  * @returns {Object} 回傳物件，內含value(函數；未給或無效為null)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
  */
 function readFunOpt(v, name) {
-    if (!given(v)) {
-        return { value: null, err: '' }
-    }
-    if (isfun(v)) {
-        return { value: v, err: '' }
-    }
-    return { value: null, err: bad(name, 'a function', v) }
+    return strictOf(v, name, (rd) => rd.strict(name, null, isfun, 'a function'))
 }
 
 
@@ -570,7 +536,7 @@ let SAFE_SPEC = {
  * import { checkSafeOpts } from './src/readSafeOpt.mjs'
  *
  * console.log(checkSafeOpts('codex', { sandbox: 123 }))
- * // => 'sandbox must be a non-empty string when given (got number); an invalid sandbox is rejected instead of silently falling back to the default'
+ * // => 'invalid opt.sandbox: must be a non-empty string'
  *
  * console.log(checkSafeOpts('codex', { sandbox: 'read-only' }) === '')
  * // => true

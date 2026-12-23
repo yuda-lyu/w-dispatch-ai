@@ -2,6 +2,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import parseJsonLines from './parseJsonLines.mjs'
 
 
 // parseAgyStream.mjs — 解析agy `--output-format stream-json`之NDJSON輸出(內部模組, 由dispatchAntigravity之stdin路徑使用; 帳本R-AGY-4)
@@ -27,7 +28,7 @@ import isstr from 'wsemi/src/isstr.mjs'
  * import parseAgyStream from './src/parseAgyStream.mjs'
  *
  * let text = [
- *     '{"event":"init","conversation_id":"c1","init":{"model":"gemini-3.8-flash-low"}}',
+ *     '{"event":"init","conversation_id":"c1","init":{"model":"gemini-4-neon-low"}}',
  *     '{"event":"step_update","step_type":"model_response"}',
  *     '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"完成\\n","num_turns":1}}',
  * ].join('\n')
@@ -53,24 +54,8 @@ function parseAgyStream(text) {
         conversationId: '',
     }
 
-    if (!isestr(text)) {
-        return r
-    }
-
-    for (let line of text.split(/\r?\n/)) {
-        let s = line.trim()
-        if (s === '' || s[0] !== '{') {
-            continue
-        }
-
-        let j = null
-        try {
-            j = JSON.parse(s)
-        }
-        catch {
-            continue
-        }
-        if (!isobj(j) || !isestr(j.event)) {
+    for (let j of parseJsonLines(text)) {
+        if (!isestr(j.event)) {
             continue
         }
         r.hasEvents = true

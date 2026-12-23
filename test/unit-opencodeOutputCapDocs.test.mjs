@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { DEFAULT_OUTPUT_TOKEN_MAX, OUTPUT_TOKEN_MAX_ENV } from '../src/outputTokenMax.mjs'
 import providers from '../src/providers.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

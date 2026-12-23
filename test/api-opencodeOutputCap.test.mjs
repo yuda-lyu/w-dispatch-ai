@@ -1,12 +1,13 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import http from 'http'
+import os from 'os'
 import path from 'path'
 import { spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -26,6 +27,8 @@ netGuard()
 //
 // 【CLI子行程不得對外連線(帳本R-TESTHYG-1)】opencode run預設會向models.opencode.ai取型錄(實測每次3次CONNECT)。子行程環境關閉型錄抓取與自動更新,
 //   並把代理指向本檔之記錄用代理(一律403、不轉送): 煙霧通過後, 代理收到任何請求即於收尾失敗。
+//   家目錄已由netGuardForTest指到空夾(2026-12-23 da1472b), CLI遇空夾會①向npm倉庫裝@opencode-ai/plugin至設定夾, ②自GitHub下載rg至快取夾。
+//   ①以本測試夾內之設定夾擺好「已安裝」之形狀(seedConfigDir); ②快取夾指向本機使用者之~/.cache(只有rg執行檔與公開型錄, 無憑證; 同隔離前之實況)。
 
 
 //子行程之離線環境(OPENCODE_DISABLE_*為opencode之環境旗標; 迴環不經代理)
@@ -42,6 +45,22 @@ let offlineEnv = (proxyUrl) => ({
 
 
 let FD_TMP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'opencodeOutputCap')
+
+
+//設定夾擺成已裝好外掛套件之形狀(package.json、鎖檔與node_modules三者一致), 使CLI不向倉庫安裝; 不含任何使用者設定
+let seedConfigDir = (fdConfig, version) => {
+    let fd = path.join(fdConfig, 'opencode')
+    let name = '@opencode-ai/plugin'
+    let deps = { dependencies: { [name]: version } }
+    let write = (rel, o) => {
+        let fp = path.join(fd, rel)
+        fs.mkdirSync(path.dirname(fp), { recursive: true })
+        fs.writeFileSync(fp, JSON.stringify(o))
+    }
+    write('package.json', deps)
+    write('package-lock.json', { lockfileVersion: 3, packages: { '': deps, [`node_modules/${name}`]: { version } } })
+    write(`node_modules/${name}/package.json`, { name, version })
+}
 
 
 describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', function() {
@@ -111,7 +130,14 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
                 provider: { fakeprov: { npm: '@ai-sdk/openai-compatible', name: 'Fake', options: { baseURL: `http://127.0.0.1:${port}/v1`, apiKey: 'fake' }, models } },
                 permission: { edit: 'deny', bash: 'ask' },
             },
-            env: { ...process.env, XDG_DATA_HOME: path.join(FD_TMP, 'xdg'), ...offlineEnv(proxyUrl), ...envExtra },
+            env: {
+                ...process.env,
+                XDG_DATA_HOME: path.join(FD_TMP, 'xdg'),
+                XDG_CONFIG_HOME: path.join(FD_TMP, 'xdg-config'),
+                XDG_CACHE_HOME: path.join(os.userInfo().homedir, '.cache'), //userInfo取自作業系統, 不受守門改寫之家目錄變數影響
+                ...offlineEnv(proxyUrl),
+                ...envExtra,
+            },
             timeoutMs: 120000,
             spawnGate: false,
             ...rest,
@@ -133,6 +159,7 @@ describe('opencode輸出上限與截斷偵測(真實CLI + 本機假服務)', fun
             this.skip()
         }
         fs.mkdirSync(path.join(FD_TMP, 'xdg'), { recursive: true })
+        seedConfigDir(path.join(FD_TMP, 'xdg-config'), v.stdout.trim().split(/\s+/).pop())
         savedEnv = process.env[OUTPUT_TOKEN_MAX_ENV]
         delete process.env[OUTPUT_TOKEN_MAX_ENV]
         server = http.createServer(handler)

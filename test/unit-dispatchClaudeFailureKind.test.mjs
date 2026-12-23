@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import dispatchClaude from '../src/dispatchClaude.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_CHILD } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
@@ -177,6 +177,28 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
             )
         })
 
+        it('未給timeoutMs時, 交叉確認之時限由整次嘗試之預設300000扣除CLI耗時後以30000封頂(不是探測函數自己之預設20000)', async function() {
+            //以交給計時器之毫秒值判定, 不實等; 只記交叉確認送出前最後設定之計時器(探測函數於送請求前設其逾時)
+            let org = globalThis.setTimeout
+            let last = null
+            let seen = []
+            let f = async () => {
+                seen.push(last)
+                return new Response(JSON.stringify(REST_NOCREDIT.body), { status: 400 })
+            }
+            globalThis.setTimeout = (fn, ms, ...a) => {
+                last = ms
+                return org(fn, ms, ...a)
+            }
+            try {
+                await run({ key: KEY, fetch: f }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
+            }
+            finally {
+                globalThis.setTimeout = org
+            }
+            assert.strict.deepEqual(seen, [30000])
+        })
+
         it('crossCheckBaseURL與crossCheckModel可改端點與模型', async function() {
             let f = mkFetch(REST_NOCREDIT)
             await run({ key: KEY, fetch: f, crossCheckBaseURL: 'http://gateway.invalid/v1/', crossCheckModel: 'claude-sonnet-5-6' }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
@@ -202,7 +224,7 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
             for (let v of [0, '', 'false']) {
                 let f = mkFetch(REST_NOCREDIT)
                 let { r: t } = await run({ key: KEY, fetch: f, crossCheck: v }, [`--fake-out=${CREDIT}`, '--fake-exit=1'])
-                bad.push([t.ok, t.errorType, t.attempts, f.calls.length, /^crossCheck must be a boolean/.test(String(t.error))])
+                bad.push([t.ok, t.errorType, t.attempts, f.calls.length, t.error === 'invalid opt.crossCheck: must be a boolean'])
             }
             assert.strict.deepEqual(bad, [0, 1, 2].map(() => [false, 'params', 0, 0, true]))
         })

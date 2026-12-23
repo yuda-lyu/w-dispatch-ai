@@ -6,7 +6,7 @@ import isobj from 'wsemi/src/isobj.mjs'
 import readOwnOpt, { quietReader } from '../readOwnOpt.mjs'
 import { mergeOwn } from '../ownObj.mjs'
 import callAiWithFallback from './callAiWithFallback.mjs'
-import castTimerMs from '../castTimerMs.mjs'
+import readTimerMs from '../readTimerMs.mjs'
 import castBudgetMs from '../castBudgetMs.mjs'
 import dfTimeoutMs from '../dfTimeoutMs.mjs'
 import { awaitUserFn, readCallerObj, asText } from '../callUserFn.mjs'
@@ -177,7 +177,7 @@ async function runFanout(opt = {}) {
     //等待上限為整合名額之timeoutMs與budgetMs取小, 其耗時自budgetMs扣除後交下層(整合段≤budgetMs), 逾時以'integrate prompt did not settle within Ns'回報
     let intOpt = mergeOwn(callOpt, intOverrides) //同上: 整合規格之undefined視為未給, 無原型
     let intBudget = castBudgetMs(get(intOpt, 'budgetMs', null)) //執行期之剩餘時間(主控裁示D11甲): ≤0為已無時間、小數向下取整, 未給或非數值為不限
-    let intTo = castTimerMs(get(intOpt, 'timeoutMs', null), dfTimeoutMs)
+    let intTo = readTimerMs(intOpt, 'timeoutMs', dfTimeoutMs)
     let tp = Date.now()
     let pr = await awaitUserFn(() => (isfun(intPromptFn) ? intPromptFn(candidates) : defaultIntegratePrompt(candidates, opt)), intBudget === null ? intTo : Math.min(intTo, intBudget))
     if (pr.state !== 'value') {

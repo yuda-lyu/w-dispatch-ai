@@ -7,13 +7,17 @@ import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import dispatchAi from './dispatchAi.mjs'
 import { KIND_CLI } from './cliSpawnGate.mjs'
+import { envKeyOf } from './envOf.mjs'
 import { resolveQuotaGate, isGoEntry, checkGoQuota, resolveGoKeyOrder, monthlyResetMsOf, orderGoKeys, orderWaitMsOf } from './goQuotaGate.mjs'
 import { resolveSubQuotaGate, subGateDecide, learnQuotaFromFailure } from './subQuotaGate.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { BODY_NOT_JSON } from './describeNonJsonBody.mjs'
@@ -526,8 +530,8 @@ function isOfficialAnthropicEntry(attemptOpt) {
                 return false //不可讀(已撤銷之Proxy等)一律保守視為不屬範圍; 不借isobj對敵意輸入拋錯判定(帳本R-USERFN-4)
             }
             if (isobj(env)) {
-                let nk = Object.keys(env).find((k) => k.toUpperCase() === 'ANTHROPIC_BASE_URL')
-                if (nk !== undefined) {
+                let nk = envKeyOf(env, 'ANTHROPIC_BASE_URL') //依平台規則取子行程實得之鍵; 不執行存取器
+                if (nk !== null) {
                     let d = Object.getOwnPropertyDescriptor(env, nk)
                     if (!d || !('value' in d) || !probeReadable(d.value, 'ANTHROPIC_BASE_URL').ok || isCustomEndpoint(d.value)) {
                         return false
@@ -651,7 +655,7 @@ function judgeBudgetCut(o) {
     if (timeoutLike !== true || cutByDeadline !== true) {
         return false
     }
-    if (![remainingMs, entryTimeoutMs, appliedTimeoutMs, minAttemptMs].every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    if (![remainingMs, entryTimeoutMs, appliedTimeoutMs, minAttemptMs].every((v) => isnbr(v) && isenum(v))) {
         return false
     }
     return remainingMs < minAttemptMs && (entryTimeoutMs - appliedTimeoutMs) >= minAttemptMs
@@ -1165,7 +1169,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
             //有效timeout, 有預算時以剩餘預算封頂; entryTimeout為條目自己之逾時(封頂前), 供轉接器標記與本層判定封頂逾時(budget-cut)
             //逐層判定(條目 → 共用 → 預設): 條目自帶之timeoutMs無效(超過計時器上限、Infinity等)者視為未給而落到共用值, 不以無效值遮蔽有效之共用值(同resolveCatalogue之timeoutPatch逐層落下)
-            let entryTimeout = castTimerMs(get(entryOpt, 'timeoutMs', null), castTimerMs(get(sharedOpt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS))
+            let entryTimeout = readTimerMs(entryOpt, 'timeoutMs', readTimerMs(sharedOpt, 'timeoutMs', DEFAULT_TIMEOUT_MS))
             let effTimeout = entryTimeout
             if (deadline !== null) {
                 let remaining = deadline - Date.now()

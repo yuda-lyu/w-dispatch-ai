@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -8,7 +9,6 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
 import * as subQuotaGate from '../src/subQuotaGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 import { countsOf, scaleSentenceOf } from './tools/catalogScaleForTest.mjs'
 
@@ -138,14 +138,12 @@ describe('providers: 新增agy:gemini-helium-high(da1374)', function() {
         )
     })
 
-    it('S4 agy群組次序: 3.8、Hydrogen、Argon、Neon、Carbon、Helium、Claude Sonnet、Claude Opus且相鄰(既有條目之相對次序不變)', function() {
+    it('S4 agy群組次序: Hydrogen、Neon、Carbon、Helium、Claude Sonnet、Claude Opus且相鄰(既有條目之相對次序不變; 2026-12-23 da1472移除已下架之3.8、Argon)', function() {
         let ids = providers.map((p) => p.id)
         let agy = providers.filter((p) => p.kind === 'antigravity').map((p) => p.id)
         let contiguous = agy.every((id, i) => i === 0 || ids.indexOf(id) === ids.indexOf(agy[i - 1]) + 1)
         assert.strict.deepEqual([agy, contiguous], [[
-            'agy:gemini-3.8-flash-high',
             HY,
-            'agy:gemini-4-argon-high',
             NEON,
             'agy:gemini-4-carbon-high',
             HELIUM,

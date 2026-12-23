@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { createDenyWatch, parseDenyLine, DOOM_LOOP } from '../src/opencodeDeny.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

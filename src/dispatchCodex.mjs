@@ -10,10 +10,11 @@ import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli from './runExecCli.mjs'
 import { asText } from './callUserFn.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import codexLimitHitOf, { zoneOfChild } from './codexLimitHit.mjs'
 import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from './createTail.mjs'
+import onAttemptStart from './onAttemptStart.mjs'
 import { limitDetailOf } from './failureDiag.mjs'
 
 
@@ -43,7 +44,7 @@ import { limitDetailOf } from './failureDiag.mjs'
 //   範圍: errorType為'exec'之失敗(本轉接器無金鑰, 一律走Codex CLI之登入態)。判定與重置時刻之推定見codexLimitHit.mjs檔頭。
 //   結果: errorType 'quota'、failureDetail、可得時之limitUntil; 不帶failureKind(遞補層以額度帳entry:<id>略過, 同dispatchClaude)。
 //   ok、code、error、errorDetail、stdout、stderr、raw、codexRefsRemoved與呼叫端回調所見皆不變。
-//   判定用之輸出尾段以onStdout／onStderr另錄(不外送), 於每次spawn(含execCli依maxRetries之內部重試)重置, 只看最後一次嘗試。
+//   判定用之輸出尾段以onStdout／onStderr另錄(不外送), 於每次嘗試開始時(含execCli依maxRetries之內部重試)清空, 只看最後一次嘗試。
 
 
 //預設值
@@ -167,7 +168,7 @@ async function dispatchCodex(prompt, opt = {}) {
     )
 
     //timeoutMs, 無效回退全套件統一預設(dfTimeoutMs=300000), 各轉接器一致令呼叫方無須記多套數字
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
     let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項)
@@ -176,7 +177,7 @@ async function dispatchCodex(prompt, opt = {}) {
     }
 
     //命令事件之保留(排程第448項③; 見parseCodexEvents.mjs檔頭): extraArgs帶`--json`時stdout為JSONL事件流, 失敗結果之stdout被execCli裁到500字元,
-    //故以onStdout自行累積該次嘗試之全文, reshapeResult於每次execCli結果出來後(成功與否皆然)補raw(完整事件流)與commands(各命令之完成事件: command、exitCode、output等);
+    //故以onStdout自行累積該次呼叫之全文(含execCli內部重試之各次輸出; commands只取最後一次嘗試), reshapeResult於每次execCli結果出來後(成功與否皆然)補raw(完整事件流)與commands(各命令之完成事件: command、exitCode、output等);
     //stdout本身不改(既有以JSONL為stdout之呼叫端不受影響); 事件流無任何已知事件者不加。未帶--json時完全不介入(結果形狀同修前)
     if (extraList.includes('--json')) {
         let acc = ''
@@ -192,7 +193,7 @@ async function dispatchCodex(prompt, opt = {}) {
         let userReshape = get(optCli, 'reshapeResult', null)
         optCli.reshapeResult = (r) => {
             let raw = acc !== '' ? acc : String(get(r, 'stdout', '') || '')
-            acc = '' //下一次嘗試重新累積
+            acc = '' //下一次呼叫execCli重新累積
             let p = parseCodexEvents(raw)
             let out = p.hasEvents ? { ...r, raw, commands: p.commands } : r
             return isfun(userReshape) ? userReshape(out) : out
@@ -200,7 +201,7 @@ async function dispatchCodex(prompt, opt = {}) {
     }
 
     //輸出尾段記錄(供額度用盡判定; 不外送、不改變呼叫端回調所見): execCli失敗結果之stdout只留前500字元, 事件流之turn.failed在末尾會被截掉, 故另錄尾段;
-    //於每次spawn重置, 只看最後一次嘗試(不帶--json時stderr無分段記號, 不重置則前次嘗試之末列殘留而誤判)
+    //於每次嘗試開始時清空, 只看最後一次嘗試(不帶--json時stderr無分段記號, 不清空則前次嘗試之末列殘留而誤判)
     let tap = { stdout: createTail(TAP_STDOUT_CHARS), stderr: createTail(TAP_STDERR_CHARS) }
     for (let [name, t] of [['onStdout', tap.stdout], ['onStderr', tap.stderr]]) {
         let fn = get(optCli, name, null)
@@ -211,16 +212,10 @@ async function dispatchCodex(prompt, opt = {}) {
             }
         }
     }
-    let userTrace = get(optCli, 'onTrace', null)
-    optCli.onTrace = (ev) => {
-        if (get(ev, 'type', '') === 'spawn') {
-            tap.stdout.reset()
-            tap.stderr.reset()
-        }
-        if (isfun(userTrace)) {
-            return userTrace(ev)
-        }
-    }
+    onAttemptStart(optCli, () => {
+        tap.stdout.reset()
+        tap.stderr.reset()
+    })
 
     //收尾清除Codex於目標repo留下之refs/codex/*(排程第388項②; 見cleanCodexRefs.mjs檔頭): 派工前取refs/codex/下既有ref為基準, 派工後只刪新出現者(最佳努力, 不拋錯);
     //cwd不是git repo、git不存在者無基準而略過; opt.cleanCodexRefs為false關閉(預設開)

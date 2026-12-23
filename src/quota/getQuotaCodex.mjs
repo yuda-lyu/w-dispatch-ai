@@ -6,9 +6,11 @@ import isestr from 'wsemi/src/isestr.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import execCliJsonRpc from 'wsemi/src/execCliJsonRpc.mjs'
-import castTimerMs from '../castTimerMs.mjs'
-import { readEnvOpt, readStrOpt } from '../readSafeOpt.mjs'
+import readTimerMs from '../readTimerMs.mjs'
+import { readEnvOpt, readStrOpt, readBoolOpt } from '../readSafeOpt.mjs'
+import { envValueOf } from '../envOf.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
+import readEmail from './readEmail.mjs'
 import readJsonOrNull from './readJsonOrNull.mjs'
 import fetchQuotaJson from './fetchQuotaJson.mjs'
 import fromCodexUsageHttp from './fromCodexUsageHttp.mjs'
@@ -261,7 +263,7 @@ async function viaHttp(opt, codexHome, timeoutMs) {
 
         //unsupported, API key模式: auth.json只有OPENAI_API_KEY而無tokens
         let apiKey = get(auth, 'OPENAI_API_KEY', '')
-        if (isestr(apiKey) || isestr(get(env, 'OPENAI_API_KEY', ''))) {
+        if (isestr(apiKey) || isestr(envValueOf(env, 'OPENAI_API_KEY'))) {
             return { ok: false, email, plan, error: 'codex is running in API key mode (auth.json has OPENAI_API_KEY but no tokens); this mode is billed by usage and has no subscription quota windows', errorType: 'unsupported' }
         }
 
@@ -287,11 +289,7 @@ async function viaHttp(opt, codexHome, timeoutMs) {
     }
 
     //fetch, 錯誤訊息中之權杖與帳號ID一律遮蔽
-    let usageUrl = get(opt, 'usageUrl', null)
-    if (!isestr(usageUrl)) {
-        usageUrl = URL_USAGE
-    }
-    let r = await fetchQuotaJson(usageUrl, { headers, timeoutMs, redact: [token, accountId] })
+    let r = await fetchQuotaJson(get(opt, 'usageUrl', URL_USAGE), { headers, timeoutMs, redact: [token, accountId] })
     if (!r.ok) {
         let msg = r.error
         if (r.errorType === 'auth') {
@@ -322,16 +320,16 @@ async function viaHttp(opt, codexHome, timeoutMs) {
  * 故email參數之作用為比對——不符時ok為false且matched為false，並於error載明本機實際登入之帳號；
  * 未給email時不比對。本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
- * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
+ * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號；給了而非字串(例如把設定物件誤放在第一個引數)回ok false、errorType 'params'，不讀憑證、不起子行程、不連網
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.exe='codex'] 輸入codex執行檔名稱或路徑字串，預設'codex'
- * @param {Boolean} [opt.useAppServer=true] 輸入是否以app-server為主路徑布林值，false代表直接走備援端點，預設true
- * @param {Boolean} [opt.fallbackHttp=true] 輸入app-server失敗時是否退回備援端點布林值，預設true
+ * @param {Boolean} [opt.useAppServer=true] 輸入是否以app-server為主路徑布林值，false代表直接走備援端點，預設true；給了而非布林(0、'false'等)回errorType 'params'，不起子行程、不連網
+ * @param {Boolean} [opt.fallbackHttp=true] 輸入app-server失敗時是否退回備援端點布林值，預設true；給了而非布林回errorType 'params'，不起子行程、不連網
  * @param {String} [opt.codexHome] 輸入codex設定目錄字串，僅備援路徑讀其auth.json時生效；app-server主路徑之子進程繼承本進程環境，查的是本進程CODEX_HOME所指之帳號，不受此參數影響（要讓主路徑查別的目錄，須於本進程環境設CODEX_HOME，或以useAppServer:false改走備援），預設取環境變數CODEX_HOME，未設則<homeDir>/.codex
  * @param {String} [opt.homeDir=os.homedir()] 輸入家目錄字串，僅於未指定codexHome且未設環境變數時使用
  * @param {String} [opt.userAgent='codex-cli/0.153.0'] 輸入備援端點之User-Agent字串
  * @param {String} [opt.originator='codex_cli_rs'] 輸入備援端點之originator標頭字串
- * @param {String} [opt.usageUrl='https://chatgpt.com/backend-api/wham/usage'] 輸入備援端點網址字串，供測試指向假伺服器或經企業代理，預設官方端點
+ * @param {String} [opt.usageUrl='https://chatgpt.com/backend-api/wham/usage'] 輸入備援端點網址字串，供測試指向假伺服器或經企業代理，未給(undefined、null)用官方端點；給了而非非空字串回errorType 'params'，不起子行程、不連網(不退回官方端點而送出權杖)
  * @param {Object} [opt.env=process.env] 輸入環境變數來源物件(讀CODEX_HOME與API key模式判定用之OPENAI_API_KEY)，供測試隔離本機環境，未給(undefined、null)用process.env，給了而非一般物件或不可讀者回ok false、errorType 'params'(不退回process.env而改查預設帳號；排程第553項)
  * @param {Number} [opt.timeoutMs=20000] 輸入逾時毫秒正整數(app-server整體或單次HTTP)，預設20000
  * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('codex')、email、matched、plan(例如'plus')、planTier(空字串)、source('codex-app-server'或'chatgpt-wham-usage-api')、windows(含5小時與7天，另有依limitId分列之窗口)、credits(點數、重置券清單、限額狀態)、raw、error、errorType、durationMs，本函數不會reject
@@ -354,8 +352,12 @@ async function getQuotaCodex(email = '', opt = {}) {
 
     let t0 = Date.now()
 
-    //emailWant
-    let emailWant = isestr(email) ? email : ''
+    //emailWant, 空字串為不比對; 給了而非字串以params回報、不查詢(帳本R-TARGETOPT-1: 設定物件誤放第一引數時不得改查預設帳號)
+    let rem = readEmail(email)
+    let emailWant = rem.email
+    if (rem.err !== '') {
+        return toQuotaResult('codex', { emailWant, source: 'params', durationMs: Date.now() - t0, error: rem.err, errorType: 'params' })
+    }
 
     //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
     let ro = readOwnOpt('w-dispatch-ai getQuotaCodex', opt, ['env', 'exe', 'homeDir', 'codexHome', 'timeoutMs', 'useAppServer', 'fallbackHttp', 'userAgent', 'originator', 'usageUrl'], ['timeoutMs', 'userAgent', 'originator'])
@@ -372,11 +374,15 @@ async function getQuotaCodex(email = '', opt = {}) {
     }
     let env = renv.env === null ? process.env : renv.env
 
-    //exe、homeDir、codexHome: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而換執行檔或查預設帳號之目錄)
+    //exe、homeDir、codexHome: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而換執行檔或查預設帳號之目錄);
+    //usageUrl(權杖送往之端點)、useAppServer與fallbackHttp(走哪一條路徑)同判, 且先於起app-server(帳本R-TARGETOPT-1: 不退回官方端點、不視為開啟)
     let rexe = readStrOpt(get(opt, 'exe', null), 'exe')
     let rhome = readStrOpt(get(opt, 'homeDir', null), 'homeDir')
     let rchome = readStrOpt(get(opt, 'codexHome', null), 'codexHome')
-    for (let rr of [rexe, rhome, rchome]) {
+    let rusage = readStrOpt(get(opt, 'usageUrl', null), 'usageUrl')
+    let rapp = readBoolOpt(get(opt, 'useAppServer', null), 'useAppServer')
+    let rhttp = readBoolOpt(get(opt, 'fallbackHttp', null), 'fallbackHttp')
+    for (let rr of [rexe, rhome, rchome, rusage, rapp, rhttp]) {
         if (rr.err !== '') {
             return toQuotaResult('codex', { emailWant, source: 'params', durationMs: Date.now() - t0, error: rr.err, errorType: 'params' })
         }
@@ -389,18 +395,18 @@ async function getQuotaCodex(email = '', opt = {}) {
     //僅備援路徑用, app-server主路徑之子進程繼承本進程環境而不看此值(見檔頭)
     let codexHome = rchome.value
     if (!isestr(codexHome)) {
-        codexHome = get(env, 'CODEX_HOME', '')
+        codexHome = envValueOf(env, 'CODEX_HOME')
         if (!isestr(codexHome)) {
             codexHome = path.join(homeDir, '.codex')
         }
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfQuotaTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfQuotaTimeoutMs)
 
     //useAppServer與fallbackHttp
-    let useAppServer = get(opt, 'useAppServer', true) !== false
-    let fallbackHttp = get(opt, 'fallbackHttp', true) !== false
+    let useAppServer = rapp.value !== false
+    let fallbackHttp = rhttp.value !== false
 
     //fin
     let fin = (source, o) => {
@@ -437,7 +443,7 @@ async function getQuotaCodex(email = '', opt = {}) {
     }
 
     //http fallback
-    let h = await viaHttp(mergeOwn(opt, { env }), codexHome, timeoutMs) //env為上方已判定並物化者(不再重讀呼叫端物件); 無原型之合併(dai1158)
+    let h = await viaHttp(mergeOwn(opt, { env, usageUrl: rusage.value === null ? URL_USAGE : rusage.value }), codexHome, timeoutMs) //env與usageUrl為上方已判定者(不再重讀呼叫端物件); 無原型之合併(dai1158)
     let note = appErr !== null ? ` (app-server path failed: ${appErr.error})` : ''
     if (!h.ok) {
         return fin('chatgpt-wham-usage-api', {

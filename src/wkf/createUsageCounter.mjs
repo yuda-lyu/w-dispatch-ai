@@ -1,4 +1,3 @@
-import path from 'path'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
@@ -8,8 +7,9 @@ import isenum from 'wsemi/src/isenum.mjs'
 import dtpick from 'wsemi/src/dtpick.mjs'
 import castIntOr from '../castIntOr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
-import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import stateFileOf from './stateFileOf.mjs'
+import writeStateJson from './writeStateJson.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import { callHookSync, asText } from '../callUserFn.mjs'
@@ -48,7 +48,7 @@ import { callHookSync, asText } from '../callUserFn.mjs'
  * 而使日界錯8小時，排程環境務必注入
  *
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
- * @param {String} [opt.file=null] 輸入用量檔完整路徑字串，與dir/name二擇一
+ * @param {String} [opt.file=null] 輸入用量檔完整路徑字串，與dir/name二擇一，並給時以file為準；file、dir、name給了而非非空字串或含NUL字元者同步throw(不改寫到別處)
  * @param {String} [opt.dir=null] 輸入狀態目錄字串
  * @param {String} [opt.name='ai-usage.json'] 輸入用量檔名字串，預設'ai-usage.json'
  * @param {Function} [opt.getDate=系統日期] 輸入日期函數()=>'YYYY-MM-DD'，預設隨系統時區(排程環境建議注入時區錨定者)；須為同步函數且回傳非空字串或數值(拋錯、回傳Promise或其他型別時退用預設，不外拋)
@@ -82,15 +82,7 @@ function createUsageCounter(opt = {}) {
     }
     opt = ro.o
 
-    let file = get(opt, 'file', null)
-    if (!isestr(file)) {
-        let dir = get(opt, 'dir', null)
-        if (!isestr(dir)) {
-            throw new Error('createUsageCounter: file or dir is required')
-        }
-        let name = get(opt, 'name', null)
-        file = path.join(dir, isestr(name) ? name : 'ai-usage.json')
-    }
+    let file = stateFileOf('createUsageCounter', ro.src, 'ai-usage.json')
 
     //預設日期為wsemi nowDay2str: 主機本機時區之今日'YYYY-MM-DD'(帳本R-DATE-1)
     let getDateIn = get(opt, 'getDate', null)
@@ -102,7 +94,7 @@ function createUsageCounter(opt = {}) {
     let getDate = () => {
         let h = callHookSync(() => getDateIn())
         let v = h.value
-        let usable = h.state === 'value' && ((isstr(v) && v !== '') || (isnbr(v) && Number.isFinite(v)))
+        let usable = h.state === 'value' && ((isstr(v) && v !== '') || (isnbr(v) && isenum(v)))
         return usable ? v : nowDay2str()
     }
 
@@ -141,7 +133,7 @@ function createUsageCounter(opt = {}) {
         //只留最近keepDays天
         let days = Object.keys(raw).sort().slice(-keepDays)
         let trimmed = dtpick(raw, days) //''鍵(本函數不會寫出)略過
-        fsWriteJson(file, trimmed, { useFormat: true })
+        writeStateJson(file, trimmed)
     }
 
     return {

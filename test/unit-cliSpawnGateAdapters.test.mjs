@@ -1,3 +1,4 @@
+import netGuard, { withOsLoad } from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import assert from 'assert'
@@ -12,7 +13,6 @@ import createAiCaller from '../src/createAiCaller.mjs'
 import runExecCli from '../src/runExecCli.mjs'
 import { createGateState, defaultImages } from '../src/cliSpawnGate.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -175,6 +175,33 @@ describe('cliSpawnGate之接點: 四個CLI轉接器(R-SPAWNGATE-1)', function() 
                 let r2 = await fn('abc', { exe: fake.exe, spawnGate: { maxCli: 2, countCli: spy, sampleCpu: spy, sampleRam: spy, state: createGateState(), ticketDir: false } })
                 assert.strict.deepEqual([kind, r2.ok, calls], [kind, true, 1]) //只數行程(RAM與CPU門檻預設關)
             }
+        })
+
+        it('dispatchOpencode以預設執行檔(未給exe)派工: 整機CPU 95%時先等待, 降低後才放行並起子行程(PATH無真CLI而回spawn); 負載低時不等待', async function() {
+            //整機讀數由守門模組之替身給定(withOsLoad); 門檻、輪詢間隔與CPU、RAM取樣皆為產品預設, 只注入時鐘與行程數
+            let run = (load) => withOsLoad(load, async (set) => {
+                let timeline = []
+                let clock = fakeClock()
+                let sg = {
+                    countCli: async () => 0,
+                    now: clock.now,
+                    sleep: clock.sleep,
+                    state: createGateState(),
+                    ticketDir: false,
+                    onTrace: (e) => {
+                        timeline.push(e.type === 'check' ? `check:${e.blockedBy}` : e.type)
+                        if (e.type === 'wait') {
+                            set({ cpu: 0.1, ram: 0.3 })
+                        }
+                    },
+                }
+                let r = await dispatchOpencode('abc', { spawnGate: sg })
+                return [timeline, r.ok, r.errorType]
+            })
+            //errorType依JSDoc「子進程未能啟動為'spawn'」: 走到起子行程這一步, 即守門已放行之正向證據
+            assert.strict.deepEqual(await run({ cpu: 0.95, ram: 0.3 }), [['start', 'check:cpu', 'wait', 'check:', 'pass'], false, 'spawn'])
+            //首次CPU取樣付約1秒(時鐘為注入, 不實等), 放行前重查一次行程數(recount); 無任何wait
+            assert.strict.deepEqual(await run({ cpu: 0.1, ram: 0.3 }), [['start', 'recount', 'check:', 'pass'], false, 'spawn'])
         })
 
         it('spawnGate: true取預設門檻且不比對exe(JSDoc「true取預設且不受exe比對限制」): 假CLI之opencode照守(數行程、取RAM與CPU)而放行, 未給時同一假CLI不守; 其餘三家預設無限制項故true亦不守', function() {

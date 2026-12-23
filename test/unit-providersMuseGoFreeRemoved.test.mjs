@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import resolveCatalogue from '../src/resolveCatalogue.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { countsOf, scaleSentenceOf, readmeTotals } from './tools/catalogScaleForTest.mjs'
 
 netGuard()
@@ -222,7 +222,7 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
 
     describe('條數與相對順序(M4)', function() {
 
-        it('ocgo:恰5條且依序為deepseek-v4.1-flash → glm-5.3-flash → iceman-contributor-free → subq-savant-1.4-free → beam-contributor; 連續相鄰, beam-contributor為最末ocgo:且其後為agy:gemini-3.8-flash-high', function() {
+        it('ocgo:恰5條且依序為deepseek-v4.1-flash → glm-5.3-flash → iceman-contributor-free → subq-savant-1.4-free → beam-contributor; 連續相鄰, beam-contributor為最末ocgo:且其後為agy:群組之首(2026-12-23 da1472起為Hydrogen)', function() {
             let ids = providers.map((p) => p.id)
             let go = ids.filter((id) => id.startsWith('ocgo:'))
             let idx = ids.map((id, i) => (id.startsWith('ocgo:') ? i : -1)).filter((i) => i >= 0)
@@ -241,7 +241,7 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
                     'ocgo:opencode-go/beam-contributor',
                 ],
                 true,
-                'agy:gemini-3.8-flash-high',
+                'agy:gemini-4-hydrogen-high',
                 'oc:opencode/flint-v1.1-free',
             ])
         })

@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -5,7 +6,6 @@ import { fileURLToPath } from 'url'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import readEnvFile from '../src/readEnvFile.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -87,17 +87,17 @@ describe('providers: 內建條目不含poolside(2026-11-21移除laguna兩條目)
         assert.strict.deepEqual(r, [[REST_ID, OC_ID], ['claude:sonnet'], [REST_ID, OC_ID], false, true])
     })
 
-    it('其餘條目之id與相對順序不動: 以id前綴分群之順序為oc→ocgo→agy→claude→codex→typesafe→zen→agnes→claude-api→anthropic, 且agnes群組之後即為claude-api(六條計費條目仍集中於清單末端)', function() {
+    it('其餘條目之id與相對順序不動: 以id前綴分群之順序為oc→ocgo→agy→claude→codex→typesafe→zen→agnes→claude-api→anthropic, 且agnes群組之後即為claude-api(八條計費條目仍集中於清單末端; 2026-12-23 da1472起含fable-5.2兩條)', function() {
         //規格: 使用者「不得改變」——其他條目之id、順序; 移除poolside後agnes:為REST群組之末, 其後緊接claude-api:
         let ids = providers.map((p) => p.id)
         let prefixes = ids.map((id) => id.split(':')[0])
         let runs = prefixes.filter((x, i) => i === 0 || x !== prefixes[i - 1])
         let iLastAgnes = ids.lastIndexOf('agnes:agnes-3.0-flash')
-        let r = [runs, ids[iLastAgnes + 1], ids.slice(-6)]
+        let r = [runs, ids[iLastAgnes + 1], ids.slice(-8)]
         let rr = [
             ['oc', 'ocgo', 'agy', 'claude', 'codex', 'typesafe', 'zen', 'agnes', 'claude-api', 'anthropic'],
             'claude-api:opus-5.6',
-            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5'],
+            ['claude-api:opus-5.6', 'claude-api:sonnet-5.6', 'claude-api:haiku-5.5', 'claude-api:fable-5.2', 'anthropic:opus-5.6', 'anthropic:sonnet-5.6', 'anthropic:haiku-5.5', 'anthropic:fable-5.2'],
         ]
         assert.strict.deepEqual(r, rr)
     })

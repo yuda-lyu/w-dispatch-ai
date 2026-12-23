@@ -4,10 +4,13 @@ import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
 import isoOfMs from './isoOfMs.mjs'
-import castTimerMs from '../castTimerMs.mjs'
-import { readEnvOpt, readStrOpt } from '../readSafeOpt.mjs'
+import readTimerMs from '../readTimerMs.mjs'
+import { readEnvOpt, readStrOpt, readBoolOpt } from '../readSafeOpt.mjs'
+import { envValueOf } from '../envOf.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
+import readEmail from './readEmail.mjs'
 import readJsonOrNull from './readJsonOrNull.mjs'
 import fetchQuotaJson from './fetchQuotaJson.mjs'
 import toQuotaScopedLabel from './toQuotaScopedLabel.mjs'
@@ -97,7 +100,7 @@ let ENV_NON_SUBSCRIPTION = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_USE_BEDROCK', 'CLA
  */
 function pickUsedPercent(o, keyPrecise, keyInt) {
     let p = get(o, keyPrecise, null)
-    if (typeof p === 'number' && Number.isFinite(p)) {
+    if (isnbr(p) && isenum(p)) {
         return p
     }
     return get(o, keyInt, null)
@@ -190,14 +193,14 @@ function fromTopField(data, key, windowSeconds, scope) {
  * 未給email時不比對，直接回報本機當前帳號之額度。
  * 本函數唯讀憑證、不自行刷新權杖(理由見檔頭)；不會reject，一律以結果物件之ok與error欄位回報成敗
  *
- * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號
+ * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號；給了而非字串(例如把設定物件誤放在第一個引數)回ok false、errorType 'params'，不讀憑證、不起子行程、不連網
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀回ok: false、errorType 'params'，不起子行程、不送請求、不寫檔)，預設{}
  * @param {String} [opt.configDir] 輸入Claude設定目錄字串，預設取環境變數CLAUDE_CONFIG_DIR，未設則<homeDir>/.claude
  * @param {String} [opt.homeDir=os.homedir()] 輸入家目錄字串，僅於未指定configDir且未設環境變數時使用，供測試指向替身目錄
  * @param {String} [opt.userAgent='claude-code/2.1.259'] 輸入User-Agent字串，須為claude-code/<版本>形式否則端點將以嚴苛頻率限制回應429
- * @param {Boolean} [opt.profileFallback=true] 輸入本機帳號檔無email時是否改打/api/oauth/profile取得布林值，預設true
- * @param {String} [opt.usageUrl='https://api.anthropic.com/api/oauth/usage'] 輸入額度端點網址字串，供測試指向假伺服器或經企業代理，預設官方端點
- * @param {String} [opt.profileUrl='https://api.anthropic.com/api/oauth/profile'] 輸入帳號端點網址字串，用途同usageUrl，預設官方端點
+ * @param {Boolean} [opt.profileFallback=true] 輸入本機帳號檔無email時是否改打/api/oauth/profile取得布林值，預設true；給了而非布林(0、'false'等)回errorType 'params'，不連網
+ * @param {String} [opt.usageUrl='https://api.anthropic.com/api/oauth/usage'] 輸入額度端點網址字串，供測試指向假伺服器或經企業代理，未給(undefined、null)用官方端點；給了而非非空字串回errorType 'params'，不連網(不退回官方端點而送出權杖)
+ * @param {String} [opt.profileUrl='https://api.anthropic.com/api/oauth/profile'] 輸入帳號端點網址字串，用途與判定同usageUrl，未給用官方端點
  * @param {Object} [opt.env=process.env] 輸入環境變數來源物件(讀CLAUDE_CONFIG_DIR、非訂閱模式判定用之ANTHROPIC_API_KEY等；CLAUDE_CODE_OAUTH_TOKEN不作為權杖來源，僅於無憑證時用於錯誤提示)，供測試隔離本機環境，未給(undefined、null)用process.env，給了而非一般物件或不可讀者回ok false、errorType 'params'(不退回process.env而改查預設帳號；排程第553項)
  * @param {Number} [opt.timeoutMs=20000] 輸入單次請求之逾時毫秒正整數，預設20000
  * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之label為顯示名〔由windowSeconds推導之基底加適用範圍，有範圍者為'基底(範圍)'，例'7天(Fable)'，已含範圍字樣，只供顯示、勿由括號剖析範圍或當比對鍵〕，scope才是機器可讀之適用範圍字串〔模型顯示名與介面名以'/'相接，全域窗口為空字串〕，歸類與比對用scope配windowSeconds與key; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
@@ -221,8 +224,12 @@ async function getQuotaClaude(email = '', opt = {}) {
     let t0 = Date.now()
     let source = 'anthropic-oauth-usage-api'
 
-    //emailWant, 非有效字串視為不比對
-    let emailWant = isestr(email) ? email : ''
+    //emailWant, 空字串為不比對; 給了而非字串以params回報、不查詢(帳本R-TARGETOPT-1: 設定物件誤放第一引數時不得改查預設帳號)
+    let rem = readEmail(email)
+    let emailWant = rem.email
+    if (rem.err !== '') {
+        return toQuotaResult('claude', { emailWant, source, durationMs: Date.now() - t0, error: rem.err, errorType: 'params' })
+    }
 
     //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
     let ro = readOwnOpt('w-dispatch-ai getQuotaClaude', opt, ['env', 'homeDir', 'configDir', 'timeoutMs', 'userAgent', 'profileFallback', 'usageUrl', 'profileUrl'], ['timeoutMs', 'userAgent'])
@@ -239,10 +246,14 @@ async function getQuotaClaude(email = '', opt = {}) {
     }
     let env = renv.env === null ? process.env : renv.env
 
-    //homeDir與configDir: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而查預設帳號之目錄)
+    //homeDir與configDir: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而查預設帳號之目錄);
+    //usageUrl與profileUrl(權杖送往之端點)、profileFallback(是否多打一個端點)同判(帳本R-TARGETOPT-1: 不退回官方端點、不視為開啟)
     let rhome = readStrOpt(get(opt, 'homeDir', null), 'homeDir')
     let rconf = readStrOpt(get(opt, 'configDir', null), 'configDir')
-    for (let rr of [rhome, rconf]) {
+    let rusage = readStrOpt(get(opt, 'usageUrl', null), 'usageUrl')
+    let rprof = readStrOpt(get(opt, 'profileUrl', null), 'profileUrl')
+    let rfall = readBoolOpt(get(opt, 'profileFallback', null), 'profileFallback')
+    for (let rr of [rhome, rconf, rusage, rprof, rfall]) {
         if (rr.err !== '') {
             return toQuotaResult('claude', { emailWant, source, durationMs: Date.now() - t0, error: rr.err, errorType: 'params' })
         }
@@ -256,7 +267,7 @@ async function getQuotaClaude(email = '', opt = {}) {
     let configDir = rconf.value
     let relocated = true
     if (!isestr(configDir)) {
-        configDir = get(env, 'CLAUDE_CONFIG_DIR', '')
+        configDir = envValueOf(env, 'CLAUDE_CONFIG_DIR')
         if (!isestr(configDir)) {
             configDir = path.join(homeDir, '.claude')
             relocated = false
@@ -266,7 +277,7 @@ async function getQuotaClaude(email = '', opt = {}) {
     let fpConf = relocated ? path.join(configDir, '.claude.json') : path.join(homeDir, '.claude.json')
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), dfQuotaTimeoutMs)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', dfQuotaTimeoutMs)
 
     //userAgent
     let userAgent = get(opt, 'userAgent', null)
@@ -275,17 +286,11 @@ async function getQuotaClaude(email = '', opt = {}) {
     }
 
     //profileFallback
-    let profileFallback = get(opt, 'profileFallback', true) !== false
+    let profileFallback = rfall.value !== false
 
-    //usageUrl與profileUrl, 可覆寫(測試指向假伺服器、或經企業代理), 預設官方端點
-    let usageUrl = get(opt, 'usageUrl', null)
-    if (!isestr(usageUrl)) {
-        usageUrl = URL_USAGE
-    }
-    let profileUrl = get(opt, 'profileUrl', null)
-    if (!isestr(profileUrl)) {
-        profileUrl = URL_PROFILE
-    }
+    //usageUrl與profileUrl, 可覆寫(測試指向假伺服器、或經企業代理), 未給用官方端點
+    let usageUrl = rusage.value === null ? URL_USAGE : rusage.value
+    let profileUrl = rprof.value === null ? URL_PROFILE : rprof.value
 
     //cred與conf
     let cred = readJsonOrNull(fpCred)
@@ -334,7 +339,7 @@ async function getQuotaClaude(email = '', opt = {}) {
     if (!isestr(token)) {
 
         //unsupported, 以API key或雲端閘道模式運作者按用量計費, 無訂閱額度窗口, 指引其登入只是誤導
-        let envs = ENV_NON_SUBSCRIPTION.filter((k) => isestr(get(env, k, '')))
+        let envs = ENV_NON_SUBSCRIPTION.filter((k) => isestr(envValueOf(env, k)))
         if (envs.length > 0) {
             return fin({
                 error: `Claude Code is running in non-subscription mode (env ${envs.join(', ')} is set); this mode is billed by usage and has no 5-hour/7-day subscription quota windows`,
@@ -343,7 +348,7 @@ async function getQuotaClaude(email = '', opt = {}) {
         }
 
         //notfound; 環境變數有setup-token時特別說明它不能拿來查額度(2026-09-05實測403 oauth_scope_insufficient), 免得使用者以為設了就該能查
-        let noteEnv = isestr(get(env, 'CLAUDE_CODE_OAUTH_TOKEN', ''))
+        let noteEnv = isestr(envValueOf(env, 'CLAUDE_CODE_OAUTH_TOKEN'))
             ? ' Env CLAUDE_CODE_OAUTH_TOKEN is set but is ignored here: a setup-token lacks the user:profile scope the usage endpoint requires, so only a stored login can be queried.'
             : ''
         return fin({

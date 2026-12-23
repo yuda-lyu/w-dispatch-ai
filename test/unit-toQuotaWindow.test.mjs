@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import toQuotaWindow from '../src/quota/toQuotaWindow.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -25,7 +25,7 @@ describe('toQuotaWindow', function() {
 
     it('usedPercent非有限(Infinity、-Infinity、字串Infinity、1e400)視為未知: usedPercent與remainingPercent為null、severity為空字串, 不被夾成100%或0%而假造用罄或滿額', function() {
         //規格: toQuotaWindow檔頭「未知時兩者皆為null(不假造100)」「無效視為未知」與severity「usedPercent未知則空字串」; 帳本R-QUOTA-2(三家共用, 非有限值一律視為未知)
-        let r = [Infinity, -Infinity, 'Infinity', '-Infinity', 1e400, '1e400'].map((v) => {
+        let r = [Infinity, -Infinity, 'Infinity', '-Infinity', Number('1e400'), '1e400'].map((v) => {
             let w = toQuotaWindow({ usedPercent: v })
             return [w.usedPercent, w.remainingPercent, w.severity]
         })

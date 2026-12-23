@@ -4,7 +4,7 @@ import iseobj from 'wsemi/src/iseobj.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import buildOutputValidator from 'wsemi/src/buildOutputValidator.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import { readCallerObj, errMsg, errField, asText, REASON_NOT_SERIALIZABLE, REASON_HEADERS } from './callUserFn.mjs'
@@ -17,6 +17,7 @@ import { safeValidateAsync } from './checkTruncation.mjs'
 import describeNonJsonBody from './describeNonJsonBody.mjs'
 import { readAttemptHints } from './attemptDeadline.mjs'
 import retryRestCall from './retryRestCall.mjs'
+import mergeHeaders from './mergeHeaders.mjs'
 
 
 // dispatchApiTypesafeSystemone.mjs — 以fetch直呼TypeSafe AI之System One API(POST /v1/systemone)
@@ -387,7 +388,7 @@ async function dispatchApiTypesafeSystemone(prompt, opt = {}) {
     }
 
     //timeoutMs
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
     //maxRetries, 次數類: iseint count(0～4294967295之整數或其數字字串)才採用, 其餘(Infinity、'0x1'、小數、負數、超過上限等)視為未給用0(帳本R-COUNT-1)
     let rd = quietReader(opt)
@@ -406,7 +407,11 @@ async function dispatchApiTypesafeSystemone(prompt, opt = {}) {
     let body = { model, state: prompt, questions, ...bodyExtra }
 
     //headers
-    let headers = { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity', ...headersExtra } //Accept-Encoding預設identity, 見檔頭
+    let headers = mergeHeaders(
+        { 'Content-Type': 'application/json', 'Accept-Encoding': 'identity' },
+        headersExtra,
+        isestr(key) ? { 'Authorization': `Bearer ${key}` } : {}, //key有給者優先於headersExtra自帶之Authorization
+    ) //Accept-Encoding預設identity, 見檔頭
 
     //body, 送出前序列化一次(BigInt、循環參照、toJSON或getter拋錯等以params回報; 此前於callOnce內拋錯而歸fetch, 逐把空耗),
     //重試共用同一字串, 不再執行呼叫端之toJSON/getter; ids取自實際送出之questions(body可覆寫), 同一try內判型
@@ -418,9 +423,6 @@ async function dispatchApiTypesafeSystemone(prompt, opt = {}) {
     }
     catch {
         return getErrorResult(redEarly(`body is not JSON-serializable: ${REASON_NOT_SERIALIZABLE}`)) //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
-    }
-    if (isestr(key)) {
-        headers['Authorization'] = `Bearer ${key}`
     }
 
     //headers之值, 物化為字串(同fetch之轉換: undefined→'undefined'、數值→字串)且只讀一次; 轉換拋錯以params回報;

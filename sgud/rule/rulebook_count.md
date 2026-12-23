@@ -35,7 +35,7 @@
 ### 盤點指令
 
 - `Grep "\b(ispint|isp0int|isint|cint)\(" src`(排除註解)→ 0 筆;`Grep "import (ispint|isp0int|isint|cint) from" src` → 0 筆(`test/unit-castCountOr.test.mjs`「src 內無…」兩案).
-- `Grep "\.int\('" src`(排除 `readOwnOpt.mjs`;含毫秒站點)→ 12 檔、26 站;`Grep "\.strictInt\('" src` → 2 站(`wkf/createUsageCounter` 之 `keepDays`;2026-12-22 dq1467 起 `cooling.mjs` 之 `cooldownMaxMs`,毫秒類、見 `rulebook_cooling.md`);`Grep "castIntOr\(" src`(排除 `castIntOr.mjs`)→ 4 檔、5 站;`Grep "cast(Pint|Count)Or" src` → 僅 `castBudgetMs.mjs`、`castIntOr.mjs` 之沿革註解(無呼叫、無檔);`Grep "\.int\('maxRetries'" src` → 5 筆且皆為 `let maxRetries = rd.int('maxRetries', 0, { use: 'count', min: 0 })`;`runExecCli` 以 `base.maxRetries = maxRetries` 轉交採用值(皆由 `test/unit-castCountOr.test.mjs` 固定).
+- `Grep "\.int\('" src`(排除 `readOwnOpt.mjs`;含毫秒站點)→ 14 檔、29 站(2026-12-23 da1472 起;增 `goQuotaGate`、`subQuotaGate` 之讀者逾時,帶 `TIMER_RULE`,見 `rulebook_timeout.md`);`Grep "\.strictInt\('" src` → 2 站(`wkf/createUsageCounter` 之 `keepDays`;2026-12-22 dq1467 起 `cooling.mjs` 之 `cooldownMaxMs`,毫秒類、見 `rulebook_cooling.md`);`Grep "castIntOr\(" src`(排除 `castIntOr.mjs`)→ 4 檔、5 站;`Grep "cast(Pint|Count)Or" src` → 僅 `castBudgetMs.mjs`、`castIntOr.mjs` 之沿革註解(無呼叫、無檔);`Grep "\.int\('maxRetries'" src` → 5 筆且皆為 `let maxRetries = rd.int('maxRetries', 0, { use: 'count', min: 0 })`;`runExecCli` 以 `base.maxRetries = maxRetries` 轉交採用值(皆由 `test/unit-castCountOr.test.mjs` 固定).
 - `castTimerMs` 站點全集因 `appliedTimeoutMs` 增 1(`dispatchAiFallback.mjs` 由 2 變 3,共 33 站,`test/unit-castTimerMs.test.mjs` 同步).
 
 ### 對應測試

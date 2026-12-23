@@ -1,10 +1,11 @@
-import getOptReader from 'wsemi/src/getOptReader.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
-import { quietReader } from './readOwnOpt.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { callHookSync, errMsg } from './callUserFn.mjs'
-import { ownRead, omitOwn } from './ownObj.mjs'
+import { ownRead } from './ownObj.mjs'
 
 
 // cooling.mjs — 條目冷卻紀錄、冷卻加長與持久連敗(單一擁有者; 2026-11-11 da402／di402, 併 Gitea #130; 帳本 R-COOL-2、R-COOL-3)
@@ -79,13 +80,24 @@ function readCoolMaxMs(rd) {
 }
 
 
-//strictMaxMsOf, coolEntry／coolingOf之cooldownMaxMs: 只讀opt之自有屬性(opt可為任意值, 非物件視為未給)且只讀一次; 給了而無效即拋(前綴函數名, 不轉述getter拋出之文字)
-function strictMaxMsOf(fn, opt) {
-    let r = readCoolMaxMs(getOptReader('w-dispatch-ai', {
-        get cooldownMaxMs() {
-            return ownRead(opt, 'cooldownMaxMs')
-        },
-    }))
+//COOL_KEYS, coolEntry／coolingOf之opt所讀之鍵
+let COOL_KEYS = ['cooldownMs', 'reason', 'cooldownGrowth', 'cooldownMaxMs', 'now']
+
+
+//readCoolOpt, coolEntry／coolingOf之opt: 只讀一般物件之自有屬性、每鍵一次(readOwnOpt); opt給了而非一般物件(含嚴格鍵cooldownMaxMs, dspec V4)或鍵讀取拋錯即拋(前綴函數名, 不轉述getter拋出之文字)
+//cooldownMaxMs列為一般鍵: 其讀取拋錯不在此回'must be readable', 改由strictMaxMsOf以同一訊息拒收
+function readCoolOpt(fn, opt) {
+    let ro = readOwnOpt(`w-dispatch-ai ${fn}`, opt, COOL_KEYS, ['cooldownMaxMs'])
+    if (ro.err !== '') {
+        throw new Error(`${fn}: ${ro.err}`)
+    }
+    return ro
+}
+
+
+//strictMaxMsOf, coolEntry／coolingOf之cooldownMaxMs(rd為readCoolOpt之讀取器, 不重讀opt): 給了而無效即拋(前綴函數名)
+function strictMaxMsOf(fn, rd) {
+    let r = readCoolMaxMs(rd)
     if (r.err !== '') {
         throw new Error(`${fn}: ${r.err}`)
     }
@@ -125,7 +137,7 @@ function normRec(v, now) {
     let at = null
     let n = 1
     let reason = 'timeout'
-    if (typeof v === 'number') {
+    if (isnbr(v)) {
         if (!(Number.isFinite(v) && v > 0)) {
             return null
         }
@@ -134,7 +146,7 @@ function normRec(v, now) {
     else if (isobj(v)) {
         let a = ownRead(v, 'at') //紀錄之欄位只認自有鍵(dai1158: 缺n或reason之紀錄不得讀到被污染之Object.prototype同名鍵)
         let k = ownRead(v, 'n')
-        if (!(typeof a === 'number' && Number.isFinite(a) && a > 0)) {
+        if (!(isnbr(a) && isenum(a) && a > 0)) {
             return null
         }
         if (!(Number.isInteger(k) && k >= 1)) {
@@ -217,7 +229,7 @@ function sweepCooling(state, cfg, now) {
         if (isobj(fs)) {
             for (let id of Object.keys(fs)) {
                 let s = fs[id]
-                let ok = isobj(s) && Number.isInteger(s.k) && s.k >= 1 && typeof s.at === 'number' && Number.isFinite(s.at)
+                let ok = isobj(s) && Number.isInteger(s.k) && s.k >= 1 && isnbr(s.at) && isenum(s.at)
                 if (!ok) {
                     delete fs[id]
                     dirty = true
@@ -322,12 +334,12 @@ function resetStreak(state, id) {
 function nowOf(now) {
     if (isfun(now)) {
         let h = callHookSync(() => now())
-        if (h.state === 'value' && typeof h.value === 'number' && Number.isFinite(h.value)) {
+        if (h.state === 'value' && isnbr(h.value) && isenum(h.value)) {
             return h.value
         }
         return Date.now()
     }
-    if (typeof now === 'number' && Number.isFinite(now)) {
+    if (isnbr(now) && isenum(now)) {
         return now
     }
     return Date.now()
@@ -379,7 +391,7 @@ function readState(target, isStore) {
  * 規則：視窗內之觸發只更新at；視窗外之觸發，reason為'quota'或'budget'(固定視窗原因)時不動n，其餘n+1；無紀錄則新建n為1；
  * 有效視窗＝固定視窗原因 ? cooldownMs : min(cooldownMs × cooldownGrowth^(n−1), cooldownMaxMs)(詳見本檔檔頭)。
  * 第一個參數可為state物件或store{get,set}(經get讀出、寫入後set寫回一次，同forgetQuota)。
- * state非物件或不可讀、id非非空字串、cooldownMs非正整數、reason不在清單、cooldownMaxMs給了而非正整數或讀取拋錯時同步throw(先於任何副作用)；寫不進(state凍結、store.get拋錯或回傳非物件、store.set拋錯)回null
+ * state非物件或不可讀、id非非空字串、opt給了而非一般物件(陣列、字串、類別實例等)或其鍵讀取拋錯、cooldownMs非正整數、reason不在清單、cooldownMaxMs給了而非正整數時同步throw(先於任何副作用)；寫不進(state凍結、store.get拋錯或回傳非物件、store.set拋錯)回null
  *
  * @param {Object} state 輸入遞補層狀態物件或store{get,set}
  * @param {String} id 輸入條目id
@@ -405,10 +417,10 @@ function readState(target, isStore) {
 function coolEntry(state, id, opt = {}) {
     let isStore = checkTarget('coolEntry', state, id)
 
-    //opt物化為「只含自有鍵、無原型」之快照(dai1158: 每鍵只讀一次; 未給之reason、now、cooldownMs等不得讀到被污染之Object.prototype同名鍵; null、原始值視為空); 其後一律讀快照
+    //opt物化為「只含自有鍵、無原型」之快照(每鍵只讀一次; 未給之鍵不得讀到被污染之Object.prototype同名鍵); 非一般物件即拒(undefined、null為未給); 其後一律讀快照
     //cooldownMaxMs另嚴格讀取(給了而無效即拒; 在store讀寫之前, 見檔頭)
-    let raw = opt
-    opt = omitOwn(raw, ['cooldownMaxMs'])
+    let ro = readCoolOpt('coolEntry', opt)
+    opt = ro.o
     if (quietReader(opt).int('cooldownMs', null, { min: 1 }) === null) {
         throw new Error('coolEntry: invalid opt.cooldownMs: must be a positive integer')
     }
@@ -416,7 +428,7 @@ function coolEntry(state, id, opt = {}) {
     if (!REASONS.includes(reason)) {
         throw new Error(`coolEntry: invalid opt.reason: must be one of ${REASONS.join(', ')}`)
     }
-    opt.cooldownMaxMs = strictMaxMsOf('coolEntry', raw) //null代表未給(coolCfgOf取預設)
+    opt.cooldownMaxMs = strictMaxMsOf('coolEntry', ro.src) //null代表未給(coolCfgOf取預設)
     let cfg = coolCfgOf(opt)
     let now = nowOf(opt.now)
     let st = readState(state, isStore)
@@ -441,7 +453,7 @@ function coolEntry(state, id, opt = {}) {
  * 讀出條目之冷卻紀錄(唯讀，不改寫store；舊格式數字以{ n: 1, reason: 'timeout' }呈現)
  *
  * 給opt.cooldownMs(正整數)時另回本紀錄之有效視窗cooldownMs、until與cooling(現在是否仍在視窗內)；未給則只回紀錄本身。
- * state非物件或不可讀、id非非空字串、cooldownMaxMs給了而非正整數或讀取拋錯(不論cooldownMs有無給)時同步throw；無紀錄、紀錄畸形、store讀不出時回null
+ * state非物件或不可讀、id非非空字串、opt給了而非一般物件或其鍵讀取拋錯、cooldownMaxMs給了而非正整數(不論cooldownMs有無給)時同步throw；無紀錄、紀錄畸形、store讀不出時回null
  *
  * @param {Object} state 輸入遞補層狀態物件或store{get,set}
  * @param {String} id 輸入條目id
@@ -458,13 +470,13 @@ function coolEntry(state, id, opt = {}) {
  */
 function coolingOf(state, id, opt = {}) {
     let isStore = checkTarget('coolingOf', state, id)
-    let maxMs = strictMaxMsOf('coolingOf', opt) //給了而無效即拒(不論cooldownMs有無給; 先於store讀取)
+    let ro = readCoolOpt('coolingOf', opt) //只含自有鍵、無原型之快照(同coolEntry); 非一般物件即拒
+    opt = ro.o
+    opt.cooldownMaxMs = strictMaxMsOf('coolingOf', ro.src) //給了而無效即拒(不論cooldownMs有無給; 先於store讀取)
     let st = readState(state, isStore)
     if (st === null) {
         return null
     }
-    opt = omitOwn(opt, ['cooldownMaxMs']) //只含自有鍵、無原型之快照(dai1158; 同coolEntry), cooldownMaxMs不重讀
-    opt.cooldownMaxMs = maxMs
     let now = nowOf(opt.now)
     let rec = null
     try {

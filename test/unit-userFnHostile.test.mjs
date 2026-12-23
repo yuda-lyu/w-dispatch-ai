@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import http from 'http'
@@ -17,7 +18,6 @@ import createUsageCounter from '../src/wkf/createUsageCounter.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
 import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import { revoked, captureUnhandled } from './tools/userFnFormsForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { T_HTTP } from './tools/loadMarginForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 

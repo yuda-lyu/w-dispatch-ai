@@ -1,9 +1,9 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import assert from 'assert'
 import readEnvFile from '../src/readEnvFile.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import assert from 'assert'
 import getQuotaClaude from '../src/quota/getQuotaClaude.mjs'
 import fakeServerForQuotaTest from './tools/fakeServerForQuotaTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

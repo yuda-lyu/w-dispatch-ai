@@ -2,12 +2,12 @@ import fs from 'fs'
 import path from 'path'
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
-import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import fsReadJson from 'wsemi/src/fsReadJson.mjs'
-import fsWriteJson from 'wsemi/src/fsWriteJson.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import stateFileOf from './stateFileOf.mjs'
+import writeStateJson from './writeStateJson.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 
 
@@ -48,7 +48,7 @@ import { callHookSync } from '../callUserFn.mjs'
  * stamp可注入時間戳函數(排程環境建議注入時區錨定者)，寫入時補進at欄位供人工debug
  *
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
- * @param {String} [opt.file=null] 輸入狀態檔完整路徑字串，與dir/name二擇一
+ * @param {String} [opt.file=null] 輸入狀態檔完整路徑字串，與dir/name二擇一，並給時以file為準；file、dir、name給了而非非空字串或含NUL字元者同步throw(不改寫到別處)
  * @param {String} [opt.dir=null] 輸入狀態目錄字串，與name組成檔案路徑
  * @param {String} [opt.name='ai-cursor.json'] 輸入狀態檔名字串，預設'ai-cursor.json'
  * @param {Array} [opt.ownKeys=['at']] 輸入本層自用、不屬於套件狀態之欄位名字串陣列，get時剔除set時補回，預設['at']
@@ -71,15 +71,7 @@ function createFileStore(opt = {}) {
     }
     opt = ro.o
 
-    let file = get(opt, 'file', null)
-    if (!isestr(file)) {
-        let dir = get(opt, 'dir', null)
-        if (!isestr(dir)) {
-            throw new Error('createFileStore: file or dir is required')
-        }
-        let name = get(opt, 'name', null)
-        file = path.join(dir, isestr(name) ? name : 'ai-cursor.json')
-    }
+    let file = stateFileOf('createFileStore', ro.src, 'ai-cursor.json')
 
     let ownKeys = get(opt, 'ownKeys', null)
     if (!isearr(ownKeys)) {
@@ -161,7 +153,7 @@ function createFileStore(opt = {}) {
                 catch {}
             }
             let out = { ...(isobj(state) ? state : {}), at }
-            fsWriteJson(file, out, { useFormat: true })
+            writeStateJson(file, out)
             shared.sig = sigOf(fileKey) //本行程自己之寫入不觸發重讀
         },
 

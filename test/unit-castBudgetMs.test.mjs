@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import castBudgetMs from '../src/castBudgetMs.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

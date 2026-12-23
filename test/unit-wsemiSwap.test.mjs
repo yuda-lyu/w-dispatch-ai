@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -24,7 +25,6 @@ import cliSpawnGate, { resolveSpawnGate, createGateState } from '../src/cliSpawn
 import toQuotaWindow from '../src/quota/toQuotaWindow.mjs'
 import { awaitUserFn } from '../src/callUserFn.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import { mock } from 'node:test'
 import { tailOf } from '../src/failureDiag.mjs'
 import { readOpencodeUpstream } from '../src/opencodeUpstream.mjs'
@@ -428,14 +428,14 @@ process.exit(0)
 
     describe('W6 spawnGate之debug警告', function() {
 
-        it('同一鍵每行程一次、格式同前、經log(level, msg)出口; debug非true不警告', function() {
+        it('同一鍵每行程一次、鍵名印完整路徑、經log(level, msg)出口; debug非true不警告', function() {
             getOptReader.resetWarned()
             let logs = []
             let sg = { maxCli: 'lots', debug: true, log: (level, msg) => logs.push([level, msg]) }
             for (let i = 0; i < 3; i++) {
                 resolveSpawnGate({ kind: 'opencode', spawnGate: sg, cores: 4, platform: 'win32' })
             }
-            assert.deepStrictEqual(logs, [['warn', '[w-dispatch-ai spawnGate] invalid opt.maxCli: must be a positive integer or false, using default 3']])
+            assert.deepStrictEqual(logs, [['warn', '[w-dispatch-ai] invalid opt.spawnGate.maxCli: must be a positive integer or false, using default 3']])
             logs.length = 0
             resolveSpawnGate({ kind: 'opencode', spawnGate: { ...sg, debug: 'true', maxCli: 'other' }, cores: 4, platform: 'win32' })
             assert.deepStrictEqual(logs, [])
@@ -447,7 +447,7 @@ process.exit(0)
             let cfg = resolveSpawnGate({ kind: 'opencode', spawnGate: { debug: true, log: (level, msg) => logs.push(msg), ticketDir: 'a\u0000b', images: ['??'] }, cores: 4, platform: 'win32' })
             assert.ok(cfg.ticketDir.endsWith('w-dispatch-ai-spawngate'), cfg.ticketDir)
             assert.deepStrictEqual(cfg.images, ['opencode.exe'])
-            assert.deepStrictEqual(logs.map((m) => /opt\.(\w+):/.exec(m)[1]).sort(), ['images', 'ticketDir'])
+            assert.deepStrictEqual(logs.map((m) => /opt\.spawnGate\.(\w+):/.exec(m)[1]).sort(), ['images', 'ticketDir'])
         })
 
     })

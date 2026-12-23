@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import providers from '../src/providers.mjs'
 import resolveProviders from '../src/resolveProviders.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import createFakeCli from './tools/fakeCliForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -52,13 +52,14 @@ describe('providers: codex:gpt-6-luna與claude:haiku-5.5(lh1252)', function() {
         assert.strict.deepEqual(['claude-api:haiku-5.5', 'anthropic:haiku-5.5'].map((id) => get(id).map((p) => [p.model, p.envVar])), [[['claude-haiku-5-5', 'ANTHROPIC_KEYS']], [['claude-haiku-5-5', 'ANTHROPIC_KEYS']]])
     })
 
-    it('S1、S2 位置: claude群為sonnet、opus-5.6、haiku-5.5, 緊接codex群為gpt-6-luna、gpt-5.6-luna、gpt-6.2-sol、gpt-6.1-terra、gpt-6.1-sol', function() {
+    it('S1、S2 位置: claude群為sonnet、opus-5.6、haiku-5.5、fable-5.2, 緊接codex群為gpt-6-luna、gpt-5.6-luna、gpt-6.2-sol、gpt-6.1-terra、gpt-6.1-sol', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf('claude:sonnet')
-        assert.strict.deepEqual(ids.slice(i, i + 9), [
+        assert.strict.deepEqual(ids.slice(i, i + 10), [
             'claude:sonnet',
             'claude:opus-5.6',
             HAIKU,
+            'claude:fable-5.2',
             LUNA6,
             'codex:gpt-5.6-luna',
             'codex:gpt-6.2-sol',

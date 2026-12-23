@@ -1,4 +1,5 @@
 import iseint from 'wsemi/src/iseint.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
 
 
 // castIntOr.mjs — 不是設定鍵之整數純量之正規化(單一份; 2026-12-22 rd1458: 併原castPintOr與castCountOr, 二者只差iseint之選項; 帳本R-COUNT-1、R-TIMEOUT-1)
@@ -34,7 +35,7 @@ function castIntOr(v, df, spec) {
     if (!iseint(v, spec)) {
         return df
     }
-    return Number(typeof v === 'string' ? v.trim() : v)
+    return Number(isstr(v) ? v.trim() : v)
 }
 
 

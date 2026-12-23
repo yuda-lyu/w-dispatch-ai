@@ -1,6 +1,9 @@
 import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import parseJsonLines from './parseJsonLines.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 
 
 // parseCodexEvents.mjs — 解析`codex exec --json`之stdout事件流(JSONL), 取出各命令之執行事件(2026-11-22 排程第448項③; 帳本R-CODEX-2)
@@ -44,24 +47,7 @@ let OUTPUT_MAX = 2 * 1024 * 1024
  */
 function parseCodexEvents(text) {
     let res = { hasEvents: false, commands: [] }
-    if (!isestr(text)) {
-        return res
-    }
-    for (let line of text.split('\n')) {
-        let s = line.replace(/\r$/, '').trim()
-        if (s === '') {
-            continue
-        }
-        let ev = null
-        try {
-            ev = JSON.parse(s)
-        }
-        catch {
-            ev = null
-        }
-        if (!isobj(ev)) {
-            continue
-        }
+    for (let ev of parseJsonLines(text)) {
         let type = get(ev, 'type', '')
         if (!isestr(type) || !KNOWN_TYPES.includes(type)) {
             continue
@@ -90,7 +76,7 @@ function parseCodexEvents(text) {
         res.commands.push({
             id: isestr(id) ? id : '',
             command: isestr(cmd) ? cmd : '',
-            exitCode: (typeof code === 'number' && Number.isFinite(code)) ? code : null,
+            exitCode: (isnbr(code) && isenum(code)) ? code : null,
             status: isestr(st) ? st : '',
             output: cut ? out.slice(0, OUTPUT_MAX) : out,
             outputTruncated: cut,

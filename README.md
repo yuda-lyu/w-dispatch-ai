@@ -168,7 +168,7 @@ let test = async () => {
     // => opencode: true 完成
 
     //以antigravity CLI(agy)呼叫, 預設(promptVia:'auto')不超過30000字元走--print旗標、超過改走stdin(stream-json, 需agy>=1.1.15), model須為`agy models`第一欄slug
-    let r3b = await wdi.dispatchAntigravity(prompt, { model: 'gemini-3.8-flash-low' })
+    let r3b = await wdi.dispatchAntigravity(prompt, { model: 'gemini-4-neon-low' })
     console.log('antigravity:', r3b.ok, r3b.stdout.trim())
     // => antigravity: true 完成
 
@@ -189,7 +189,7 @@ let test = async () => {
         { kind: 'opencode', model: 'opencode/deepseek-v4.1-flash-free', useStoredAuth: false, timeoutMs: 180000 },
         { kind: 'opencode', model: 'opencode/big-pickle', useStoredAuth: false, timeoutMs: 180000 },
         { kind: 'opencode', model: 'agnes-ai/agnes-2.0-flash', provider: 'agnes-ai', key: agnesKeys[0], config: configAgnes, timeoutMs: 180000 },
-        { kind: 'antigravity', model: 'gemini-3.8-flash-low' },
+        { kind: 'antigravity', model: 'gemini-4-neon-low' },
     ]
     for (let item of items) {
         let r = await wdi.dispatchAi(item.kind, prompt, item)
@@ -199,7 +199,7 @@ let test = async () => {
         // => dispatchAi opencode/deepseek-v4.1-flash-free: true 完成
         // => dispatchAi opencode/big-pickle: true 完成
         // => dispatchAi agnes-ai/agnes-2.0-flash: true 完成
-        // => dispatchAi gemini-3.8-flash-low: true 完成
+        // => dispatchAi gemini-4-neon-low: true 完成
     }
 
     //未知供應商回傳error結果物件, 不會reject
@@ -251,7 +251,7 @@ let test = async () => {
             },
             { id: 'claude:sonnet', kind: 'claude', model: 'sonnet' },
             { id: 'codex:gpt-5.6-luna', kind: 'codex', model: 'gpt-5.6-luna', sandbox: 'read-only' },
-            { id: 'agy:gemini-3.8-flash-low', kind: 'antigravity', model: 'gemini-3.8-flash-low' },
+            { id: 'agy:gemini-4-neon-low', kind: 'antigravity', model: 'gemini-4-neon-low' },
         ],
         budgetMs: 600000,
         onEvent: (ev) => console.log('  event:', ev.type, ev.keyId, ev.error || ''),
@@ -557,6 +557,29 @@ await test()
 142. ①**訂閱登入之 `codex` 因額度用盡而失敗時回 `errorType: 'quota'`**（Gitea #394，使用端建議）。**改前**：`dispatchCodex` 回 `errorType: 'exec'`，呼叫端分不出「程式出錯」與「額度用盡、等重置即可」，遞補層亦不入額度帳。**改後**：原判為 `'exec'` 之失敗，訊息以官方字樣起頭（`You’ve hit your usage limit`、`Your workspace is out of credits`、`You hit your spend cap set`）者改判——帶 `--json` 取最後一次嘗試之末一則 `turn.failed`（無則末一則 `error`）事件之訊息；不帶 `--json` 取 `stderr` 末一個非空列，且須為 `ERROR: <字樣>`（提示詞整份回顯於 `stderr`，故不以全文比對）。判中即回 `errorType: 'quota'`、`failureDetail`（遮蔽後之原因，400 字元內），重置時刻可得時另帶 `limitUntil`（ISO 字串）；**不帶 `failureKind`**；`ok`、`code`、`error`、`errorDetail`、`stdout`、`stderr`、`raw`、`codexRefsRemoved` 與 `onStdout`、`onStderr`、`onTrace` 回調所見不變。**重置時刻**：取訊息末尾之 `try again at 10:56 AM.`（當日）或 `try again at Oct 21st, 2026 12:40 AM.`（跨日），封至該分鐘之末、上限 8 天。**下列仍為 `'quota'` 但不帶 `limitUntil`**：無時刻（`try again later.`）、時刻無效或已過；只有時刻之形推得距現在逾 23 小時 50 分（印出後跨過午夜才解析）；訊息不帶時區名，以本行程之本地時區解讀，子行程收到之 `TZ` 與本行程之 `process.env.TZ` 不同（`opt.env` 給不同值、給空字串或清除）者不猜。**遞補層**：`limitUntil` 可得時以 `entry:<條目id>` 入額度帳（重置前直接略過該條目，含下一個行程），不寫條目冷卻、不計持久連敗；不可得時不入帳，與改前相同。**不變**：成功結果、`'validation'`、逾時、`'spawn'`、`'params'`。**使用端須做**：以 `errorType === 'exec'` 判斷 codex 失敗者（含 `coolDetect` 內之判斷），額度用盡一類改判 `'quota'`。
 143. ②**測試**：新增 `test/unit-codexLimitHit.test.mjs`（假 CLI；重置時刻之各形與跨午夜、時區、夏令、判定來源、重試只看最後一次、遞補層入帳與否），不呼叫任何 AI 服務。
 
+**晚於 1.0.169（da1472、da1472b，2026-12-23；決定連到哪裡、寫到哪裡、用哪把金鑰之設定，給了而無效即拒；重試時不再誤用前一次嘗試之輸出；agy 兩條目下架、Claude Fable 5.2 補收。**含行為改變（Breaking changes）**：見下列各條；內建 providers 41 → 42 條）**：
+144. ①**給了而無效之目標與金鑰來源不再改用預設**（帳本 R-TARGETOPT-1；「未給」只指 `undefined`、`null`）。訊息皆不回顯所給之值。
+     - **`getQuotaClaude`／`getQuotaCodex` 之 `usageUrl`、`profileUrl`**：改前給 `123` 或 `''` 時改用官方網址並帶權杖送出；改後回 `errorType: 'params'`，不連網。
+     - **`getQuotaClaude` 之 `profileFallback`、`getQuotaCodex` 之 `useAppServer`／`fallbackHttp`**：改前 `'false'`、`0` 視為開啟而仍連網或起子行程；改後只收真布林，其餘回 `params`。
+     - **`getQuotaClaude`／`getQuotaCodex`／`getQuotaAntigravity` 之第一個引數 `email`**：改前給了而非字串（例如把設定物件誤放在第一個引數）視為「不比對」，設定全數未生效而改查本機預設帳號；改後回 `params`，不讀憑證、不連網、不起子行程。`''` 仍為不比對。
+     - **`createFileStore`／`createUsageCounter` 之 `file`、`dir`、`name`**：改前 `{ file: 123, dir: 'X' }` 改寫到 `X/` 下之預設檔名；改後同步 throw，含 NUL 字元者亦同。`file` 與 `dir` 並給時仍以 `file` 為準。
+     - **`resolveCatalogue`／`createAiCaller` 之 `envFile`**：改前給 `123`、`''`、陣列時改用 `process.env` 之金鑰；改後同步 throw。
+     - **條目之 `envVar`（`resolveProviders`）**：改前無效者（如數字）視同未給，CLI 條目即改走登入態；改後同步 throw（條目已自帶 `keys` 者不判）。
+     - **`probeAnthropicKeys`／`probeAnthropicKey` 之 `fetch`**：改前給了而非函數時改用全域 `fetch` 而真的送出；改後不送請求，前者回 `params`，後者之分類為 `other`。
+     - **`coolEntry`／`coolingOf` 之 `opt`**：改前非一般物件（陣列、字串、類別實例等）視為未給；改後同步 throw。
+     - **使用端須做**：上列各鍵改給有效值，不使用者請勿給或給 `null`；以空字串表示「不設定」者改給 `null`。
+145. ②**重試後之失敗原因只看最後一次嘗試**（帳本 R-CLI-RETRYTAIL-1）：`maxRetries` 使四家 CLI 重試時，改前判讀用之輸出尾段可能留有前一次嘗試之字樣（例：第一次額度用盡、第二次以離開碼 1 失敗，結果誤標 `quota` 並帶 `limitUntil`）；改後於每次嘗試開始時清空。回傳之 `stdout`、`stderr`、`raw` 與各回調所見不變。使用端不需處理。
+146. ③**移除內建條目 `agy:gemini-3.8-flash-high`、`agy:gemini-4-argon-high`**（帳本 R-AGY-1）：兩模型已自 Antigravity 下架（agy 1.6.1 之 `agy models` 不列）。**使用端仍指名時**：`pick` 指名者列入回傳之 `missing`（附 `hints`），不拋錯；`patch` 指名者無作用。**使用端須做**：改用 `agy:gemini-4-hydrogen-high` 或 `agy:gemini-4-neon-high` 等現行條目；所用之舊版 agy 仍列該模型者，以 `extraProviders` 自帶同形條目（`addDirs: ['.']`、`skipPermissions: false`、`readOnly: true`）。
+147. ④**新增內建條目 `claude:fable-5.2`、`claude-api:fable-5.2`、`anthropic:fable-5.2`**（帳本 R-ANTHROPIC-3；`model` 皆為 `claude-fable-5-2`）：欄位比照同群之 opus 條目，各置於其群最末（單價為同群最高，每百萬 token 輸入 $8、輸出 $40，全取遞補時最後才試）；脈絡 1M tokens、最大輸出 128K tokens。訂閱登入（`claude:`）可用；兩條 API 計費條目須設 `ANTHROPIC_KEYS`，未設即略過。**使用此型號須允許 30 天資料保留**：官方文件載「Covered Models require 30-day data retention unless your organization qualifies to use them with zero data retention.」，採標準資料保留之 API 組織已符合，不符者 API 回 400（`invalid_request_error`）。**含行為改變**：全取（不給 `pick`）者之遞補鏈多此三條、少第 146 條之兩條，內建 providers 41 → 42 條（未設 `OPENCODE_GO_KEYS` 者 36 → 37 條）；不要者以 `pick` 排除。
+148. ⑤**其他改變**：
+     - **REST 四家之 `headers`**：大小寫不同之同名標頭，後者取代前者（呼叫端所給者取代預設）。改前兩者並送，被併成 `X, Y` 一個值。
+     - **金鑰變數名之大小寫**：`resolveProviders` 之 `env` 內，Windows 上變數名不分大小寫（同作業系統之規則）；其他平台維持區分。改前 Windows 上大小寫不同者視為未設。額度讀者之 `CODEX_HOME`、`CLAUDE_CONFIG_DIR` 等同。
+     - **安全、計費類純量 opt 之訊息**改為固定格式 `invalid opt.<鍵>: must be <種類>`（改前為 `<鍵> must be <種類> when given (got …); …`）；收與拒之範圍不變。比對訊息全文者須改。必填參數之訊息（如 `model must be a non-empty string`）不變。
+     - **`spawnGate.debug` 之警告**：鍵名改印完整路徑（`invalid opt.spawnGate.maxCli: …`）；預設為關閉者仍印 `off`。
+     - **`createFileStore`／`createUsageCounter` 之寫檔改為原子寫入**（同夾暫存檔寫完再改名；格式逐位元不變，舊檔照讀）：他行程不再讀到寫了一半之檔。Windows 上該檔被他行程開著時，重試約 0.3 秒後放棄該次寫檔而維持舊檔（行程內之狀態不受影響，下次寫入時一併寫出）；改前為就地覆寫。請勿長時間開著狀態檔。
+     - **`getQuotaAntigravity`**：agy 回應之 `num_turns` 為 `'0x10'`、`'Infinity'`、`Infinity` 時不再視為正數（agy 實際只回十進位整數）。
+149. ⑥**測試**：新增 `test/unit-targetOpts.test.mjs`（第 144 條各鍵；以替身計數證明 0 個請求、未起子行程）、`test/unit-quotaParamsShape.test.mjs`（額度讀者拒收時之完整結果形狀）、`test/unit-quotaReaderArgs.test.mjs`（額度讀者之端點預設、逾時、遮蔽名單）、`test/unit-coolNumKinds.test.mjs`（冷卻紀錄與現在時刻只認有限數值）、`test/unit-stateFileKinds.test.mjs`（狀態檔為連結時之處置、日期鍵）、`test/unit-agyNumTurns.test.mjs`（agy 之 `num_turns` 判定）、`test/unit-retryTail.test.mjs`（第 145 條，四家、兩個方向）、`test/unit-sharedInternals.test.mjs`（內部共用模組）、`test/unit-providersAgyRetiredFable.test.mjs`（第 146、147 條）；測試守門另把家目錄與設定目錄變數指到自建空夾，全套不讀本機憑證、不呼叫任何 AI 服務。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -619,8 +642,8 @@ Codex 0.149 起 Windows 預設走 elevated 沙箱（專用使用者 `CodexSandbo
 #### Options only for dispatchAntigravity:
 | key | type | default | description |
 | --- | --- | --- | --- |
-| `model` | String | `''` | 須為`agy models`**第一欄之slug**（如`gemini-3.8-flash-low`、`gemini-4-argon-high`、`gemini-4-hydrogen-high`〔Hydrogen之檔位為low／medium／high／xhigh〕），或其去掉檔位之基礎slug（如`gemini-4-argon`，agy接受、預設檔位medium，可搭配`effort`；以`agy -p /effort --model <slug> --output-format json`驗證）；agy錯誤訊息列出的是顯示名稱而非slug，勿照抄。**未給（`undefined`／`null`／`''`）時由agy決定，agy 1.4.0實測預設為Gemini 4 Argon (Medium)（耗用Argon之7天額度，預設可能隨agy版本變動）**；**給了而非原始非空字串以`params`拒絕、不起子進程**（不改用agy預設模型，第88條）；內建providers條目皆明給 |
-| `effort` | String | `''` | `'low'`、`'medium'`、`'high'`（以`agy -p /effort --model <slug> --output-format json`之available為準，不耗額度；Gemini 4 Argon與3.8 Flash皆無xhigh／max），需agy>=1.1.11；建議搭配不帶檔位之基礎slug（如`gemini-4-argon`，預設檔位medium），與帶檔位slug併用且檔位不一致時agy回conflicts錯誤；未給（`undefined`／`null`／`''`）不帶`--effort`，**給了而非原始非空字串以`params`拒絕、不起子進程**（不改用agy預設檔位，第88條） |
+| `model` | String | `''` | 須為`agy models`**第一欄之slug**（如`gemini-4-neon-low`、`gemini-helium-high`、`gemini-4-hydrogen-high`〔Hydrogen之檔位為low／medium／high／xhigh〕），或其去掉檔位之基礎slug（如`gemini-4-neon`，可搭配`effort`；以`agy -p /effort --model <slug> --output-format json`驗證）；agy錯誤訊息列出的是顯示名稱而非slug，勿照抄。**未給（`undefined`／`null`／`''`）時由agy決定，agy 1.4.0實測預設為Gemini 4 Argon (Medium)（耗用Argon之7天額度，預設可能隨agy版本變動）**；**給了而非原始非空字串以`params`拒絕、不起子進程**（不改用agy預設模型，第88條）；內建providers條目皆明給 |
+| `effort` | String | `''` | `'low'`、`'medium'`、`'high'`（以`agy -p /effort --model <slug> --output-format json`之available為準，不耗額度），需agy>=1.1.11；建議搭配不帶檔位之基礎slug（如`gemini-4-neon`），與帶檔位slug併用且檔位不一致時agy回conflicts錯誤；未給（`undefined`／`null`／`''`）不帶`--effort`，**給了而非原始非空字串以`params`拒絕、不起子進程**（不改用agy預設檔位，第88條） |
 | `promptVia` | String | `'auto'` | 提示詞傳法（Gitea #94）。`'argv'`：走`--print`旗標（命令列），超過30000字元回`prompt too long`（params，不spawn），行為同舊版；`'stdin'`：走`--input-format stream-json`，自stdin送一行NDJSON，**不受命令列上限約束**（本機agy 1.5.2實測37504字元成交），輸出解析`result`事件——`stdout`仍為純回覆文字（`result.response`，`validate`對它判定）、原始NDJSON放結果之`raw`、**無`result`事件一律失敗**（agy對不認得之輸入事件離開碼為0）；`'auto'`：不超過30000字元走argv（與舊版相同）、超過走stdin。需agy>=1.1.15（stdin路徑spawn前先以`agy --version`探測並快取，舊版回params錯誤並指引`agy update`）；stdin路徑下`extraArgs`不得含`--output-format`、`--input-format`、`--print`／`-p`／`--prompt`、`-i`／`--prompt-interactive`（回params錯誤）。無效值回退`'auto'` |
 | `skipPermissions` | Boolean | `true` | 是否帶`--dangerously-skip-permissions`旗標；未給（`undefined`、`null`）用`true`，給了而非布林以`params`拒絕、不起子進程（第79條）；**`false` 只擋工作區外之寫入，要真防寫請用下列 `readOnly`** |
 | `readOnly` | Boolean | `false` | **真防寫**（排程第 445 項，第 90 條）：`true` 加 `--settings '{"permissions":{"deny":["write_file(*)","command(*)"]}}'`（本次工作階段限定、不存檔），工作區內之寫入（檔案工具與 shell 指令）皆被擋、讀取照常；被擋時 agy 回 `ok: true` 與說明文字（非空）；未給（`undefined`、`null`）用 `false`（不帶旗標，行為同修前），給了而非布林以 `params` 拒絕、不起子進程；`extraArgs` 自帶 `--settings` 時與 `true` 並用以 `params` 拒絕；內建 agy 條目皆自帶 `true`（見「內建 CLI 條目之防寫機制對照」） |
@@ -669,7 +692,7 @@ Codex 0.149 起 Windows 預設走 elevated 沙箱（專用使用者 `CodexSandbo
 | `key` | String | `''` | API key，以`Bearer`置於`Authorization`標頭，省略（`undefined`、`null`、`''`）代表不帶認證；**給了非字串之值＝`params`拒絕、不送請求**（不靜默改送不帶認證之請求） |
 | `system` | String | `''` | system提示詞，置於messages首位 |
 | `body` | Object | `{}` | 額外請求本體（`temperature`、`max_tokens`、`response_format`等），同名鍵覆寫預設；給了而非一般物件（字串、數字、陣列等）以`params`拒絕、不送請求（第88條；四個REST轉接器同） |
-| `headers` | Object | `{}` | 額外請求標頭，同名鍵覆寫預設。**預設帶 `Accept-Encoding: identity`**：伺服器若壓縮了回應卻漏標 `Content-Encoding`，Node 內建 fetch 不會解壓，本轉接器只拿到亂碼而回 `INVALID_RESPONSE`（三個 REST 轉接器同步）。重現條件：安裝方 2026-09-24 於 Zen 長回應（約 35 秒）實測，fetch 所見標頭為 0 個、本體 9,224 bytes 為 brotli，改帶 identity 則為 22,124 bytes 之 JSON；本機同日取樣 7 次未重現，推測漏標只在特定條件（長回應）出現。要改回允許壓縮可給 `{ 'Accept-Encoding': 'gzip, deflate, br' }` |
+| `headers` | Object | `{}` | 額外請求標頭，同名鍵（**不分大小寫**）覆寫預設而不重複送出。**預設帶 `Accept-Encoding: identity`**：伺服器若壓縮了回應卻漏標 `Content-Encoding`，Node 內建 fetch 不會解壓，本轉接器只拿到亂碼而回 `INVALID_RESPONSE`（三個 REST 轉接器同步）。重現條件：安裝方 2026-09-24 於 Zen 長回應（約 35 秒）實測，fetch 所見標頭為 0 個、本體 9,224 bytes 為 brotli，改帶 identity 則為 22,124 bytes 之 JSON；本機同日取樣 7 次未重現，推測漏標只在特定條件（長回應）出現。要改回允許壓縮可給 `{ 'Accept-Encoding': 'gzip, deflate, br' }` |
 | `timeoutMs` | Integer | `300000` | 逾時毫秒，逾時中止請求（含回應串流讀取）；全套件統一預設 |
 | `maxRetries` | Integer | `0` | 失敗重試次數；**4xx(429除外)為客戶端錯誤不重試**，截斷（見`acceptTruncated`）亦不重試（同一請求必然再截斷），429/5xx/網路錯誤/逾時線性退避重試 |
 | `acceptTruncated` | Boolean | `false` | **截斷預設失敗**：`finish_reason`為`length`或`content_filter`時，於`validate`之前回`errorType: 'incomplete'`（結果帶`truncated: true`，遞補層整組跳過）。`true`才放行`length`之截斷：有`validate`交其裁決、無則直接接受，結果仍標`truncated: true`；`content_filter`與可見輸出為空者一律失敗（空輸出之訊息附`reasoning_tokens`，常見於推理耗盡`max_tokens`）。`dispatchApiOpenaiResponses`同規則（`status: 'incomplete'`即截斷；`failed`不屬截斷）。**1.0.37 起行為改變**（此前截斷內容會交給`validate`判斷）：**直接呼叫`dispatchAiFallback`或轉接器、且`validate`內含搶救策略者，須自行給`acceptTruncated: true`**（`dispatchAiFallback`會原樣轉傳給轉接器）；工作流層`callAi`之預設見`salvageTruncatedArray`列 |
@@ -704,7 +727,7 @@ Codex 0.149 起 Windows 預設走 elevated 沙箱（專用使用者 `CodexSandbo
 直呼 Anthropic Messages API（`POST <baseURL>/v1/messages`），僅供純文字生成；需要工具請用`claude`（給`key`）。請求形狀：標頭`x-api-key`（金鑰，**非**`Authorization: Bearer`）、`anthropic-version: 2023-06-01`、`Content-Type: application/json`、`Accept-Encoding: identity`；本體`{ model, max_tokens: 16000, messages: [{ role: 'user', content: prompt }], system?, output_config?: { effort } }`（**不送**`temperature`／`top_p`／`top_k`／`thinking`／`stream`／`tools`）。
 | key | type | default | description |
 | --- | --- | --- | --- |
-| `model` | String | 必填 | 模型ID，如`claude-opus-5-6`、`claude-sonnet-5-6`、`claude-haiku-5-5`（完整ID，不加日期後綴） |
+| `model` | String | 必填 | 模型ID，如`claude-opus-5-6`、`claude-sonnet-5-6`、`claude-haiku-5-5`、`claude-fable-5-2`（完整ID，不加日期後綴） |
 | `key` | String | `''` | API金鑰（`sk-ant-…`，`.env`慣用`ANTHROPIC_KEYS`），置於`x-api-key`標頭，省略（`undefined`、`null`、`''`）代表不帶（直連官方端點會401）；**給了非字串之值＝`params`拒絕、不送請求** |
 | `baseURL` | String | `https://api.anthropic.com` | 基底網址（不含`/v1`，尾端`/v1`會被去除），將接上`/v1/messages`；未給（`undefined`、`null`）用官方端點，**給了而非非空字串（含`''`）以`params`拒絕、不送請求**（不退回官方端點使金鑰改送官方，第79條） |
 | `system` | String | `''` | system提示詞，置於頂層`system`欄位 |
@@ -725,7 +748,7 @@ Codex 0.149 起 Windows 預設走 elevated 沙箱（專用使用者 `CodexSandbo
 | | CLI（要工具） | REST（純文字） |
 | --- | --- | --- |
 | kind | `claude` + `key` | `api-anthropic` |
-| 內建條目（`resolveProviders`） | `claude-api:opus-5.6`／`claude-api:sonnet-5.6`／`claude-api:haiku-5.5` | `anthropic:opus-5.6`／`anthropic:sonnet-5.6`／`anthropic:haiku-5.5` |
+| 內建條目（`resolveProviders`） | `claude-api:opus-5.6`／`claude-api:sonnet-5.6`／`claude-api:haiku-5.5`／`claude-api:fable-5.2` | `anthropic:opus-5.6`／`anthropic:sonnet-5.6`／`anthropic:haiku-5.5`／`anthropic:fable-5.2` |
 | 能力 | Claude Code 工具迴圈（唯讀白名單同`claude:`條目：`--tools Read,Glob,Grep --strict-mcp-config`） | 純文字、無寫檔能力 |
 | 金鑰去向 | 該次子進程環境之`ANTHROPIC_API_KEY` | `x-api-key`標頭 |
 | 與訂閱條目關係 | 與`claude:`同CLI、不同計費路徑，屬不同供應商 | — |
@@ -861,7 +884,7 @@ console.log(r.results[0])
 | `baseURL` | String | `'https://api.typesafe.ai/v1'` | 將於尾端接上`/systemone`；未給（`undefined`、`null`）用預設，**給了而非非空字串（含`''`）以`params`拒絕、不送請求**（第79條） |
 | `model` | String | `'jev-latest'` | 另有`'jev-preview'`；回應之實際版本見結果之`modelResolved`（如`'jev-1.13.0'`）；未給（`undefined`／`null`／`''`）用預設，**給了而非原始非空字串以`params`拒絕、不送請求**（不悄悄改用官方預設，第88條） |
 | `key` | String | `''` | API key（`.env` 慣用 `TYPESAFE_KEYS`），以`Bearer`置於`Authorization`標頭；省略（`undefined`、`null`、`''`）代表不帶認證，**給了非字串之值＝`params`拒絕、不送請求** |
-| `body`／`headers` | Object | `{}` | 額外請求本體／標頭，同名鍵覆寫預設（標頭預設同 `dispatchApiOpenaiCompat` 帶 `Accept-Encoding: identity`） |
+| `body`／`headers` | Object | `{}` | 額外請求本體／標頭，同名鍵覆寫預設（標頭名不分大小寫；標頭預設同 `dispatchApiOpenaiCompat` 帶 `Accept-Encoding: identity`） |
 | `timeoutMs`／`validate`／`maxRetries`／`retryDelayMs` | | | 同 `dispatchApiOpenaiCompat`（4xx 除 429 外不重試） |
 
 | 題型 `type` | `criteria` | 答案欄位 |
@@ -1177,7 +1200,7 @@ timeoutMs（單次嘗試，統一預設300000）
 | `runRolePipeline` | Σ各階段（**序列**） | ≈M×K×timeoutMs |
 | `runFanoutPipeline` | 上兩者相加 | ≈(2+M)×K×timeoutMs |
 
-量級感受：內建providers 41條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 5 條 Go 條目；未設者為 36 條），一個名額最壞41×300s＝205min（36 條時180min）；3階段RolePipeline最壞約10.3小時（36 條時約9.0小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
+量級感受：內建providers 42條全上陣時（含需設 `OPENCODE_GO_KEYS` 才會上陣之 5 條 Go 條目；未設者為 37 條），一個名額最壞42×300s＝210min（37 條時185min）；3階段RolePipeline最壞約10.5小時（37 條時約9.3小時；正常情況為秒級~分鐘級，最壞只在多家連環卡死時發生）。
 
 **外部調整四層**（細者覆蓋粗者，全部免改套件程式）：
 1. **全域**：`dispatchAiWkf({ defaults: { timeoutMs, budgetMs, minAttemptMs } })`
@@ -1410,7 +1433,7 @@ else {
 
 ```alias
 let { merged, env, resolved } = wdi.resolveCatalogue({
-    envFile: './.env',                       //env 與 envFile 二擇一: env 為物件則用之, 否則讀 envFile(不污染 process.env), 皆無用 process.env(此時回傳之 env 為 null)
+    envFile: './.env',                       //env 與 envFile 二擇一: env 為物件則用之, 否則讀 envFile(不污染 process.env), 皆無用 process.env(此時回傳之 env 為 null); envFile 給了而無效即 throw
     extraProviders: [                        //安裝方自帶條目: 新 id 追加於末端, 同 id 逐欄覆蓋(淺合併); 不改動輸入
         { id: 'my:model', kind: 'api-openai-compat', baseURL: 'https://example.com/v1', model: 'm1', envVar: 'MY_KEYS' },
         { id: 'claude:sonnet', effort: 'medium' },
@@ -1484,7 +1507,7 @@ let ans = wdi.parseIndexList('5,6,15,16,28 Wait, let me reconsider…', { max: 3
 ```alias
 import wdi from 'w-dispatch-ai'
 
-let r = await wdi.getQuotaClaude('me@example.com') //給email即「比對」本機登入帳號; 給''則不比對直接回報
+let r = await wdi.getQuotaClaude('me@example.com') //給email即「比對」本機登入帳號; 給''則不比對直接回報; 給了而非字串(如把設定物件放在第一個引數)回errorType 'params'
 console.log(r.ok, r.matched, r.email, r.plan)
 r.windows.forEach((w) => console.log(w.key, w.label, w.usedPercent, w.remainingPercent, w.resetAt, w.active, w.severity))
 // session 5小時 3 97 2026-... false normal
@@ -1527,9 +1550,7 @@ let a = await wdi.getQuotaAntigravity()  // source: 'agy-print-usage'; windows�
 ```alias
 let q = await wdi.getQuotaAntigravity()
 let low = (scope) => q.ok && q.windows.some((w) => w.scope === scope && w.remainingPercent !== null && w.remainingPercent <= 3)
-let has = (scope) => q.ok && q.windows.some((w) => w.scope === scope)
-let argonScope = has('Gemini 4 Argon') ? 'Gemini 4 Argon' : 'Gemini Models' //agy 1.5.20起「Gemini 4 Argon」群組已不在/usage(Argon併入「Gemini Models」, 見第101條)
-let providers = all.filter((p) => !(p.id === 'agy:gemini-4-argon-high' && low(argonScope)))
+let providers = all.filter((p) => !(p.id === 'agy:gemini-4-hydrogen-high' && low('Gemini Models'))) //群組不在/usage時low為false(視為未知, 不濾除)
 ```
 
 **errorType（quota 專用詞彙，與轉接器之 errorType 分開）**：`params`／`notfound`（憑證或執行檔不存在或無法執行、未登入）／`unsupported`（API key 或雲端模式無訂閱額度、agy 版本過舊）／`auth`（權杖被拒）／`forbidden`／`ratelimit`（查詢端點自身之 429，非訂閱額度用罄）／`http`／`parse`（回應無法解讀；agy 之 `/usage` 無 `groups` 陣列或有群組卻讀不出窗口亦歸此）／`timeout`／`network`／`toolarge`／`account`（帳號不符）／`exit`／`rpc`。

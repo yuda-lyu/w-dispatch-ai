@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import { parseLogFields, parseGoLimit, classifyLimitLine, printLogsOn, logFlagsToAdd, createLimitWatch, upstreamFromLines, LINE_MAX, KEEP_LINES } from '../src/opencodeLimit.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 
@@ -279,6 +279,15 @@ describe('opencodeLimit', function() {
             'other model',
             null,
         ])
+    })
+
+    it('upstreamFromLines: q.secrets所列之機密值(不合任何金鑰樣式者)亦遮蔽; secrets不是陣列或整個q未給時不拋錯、照常回傳', function() {
+        let lines = [L({ e: 'denied for plainword-123456 today' })]
+        let of = (...a) => upstreamFromLines(lines, ...a)?.upstream
+        assert.strict.deepEqual(
+            [of({ secrets: ['plainword-123456'] }), of({ secrets: 'plainword-123456' }), of({}), of(null), of()],
+            ['denied for *** today', ...Array(4).fill('denied for plainword-123456 today')],
+        )
     })
 
 })

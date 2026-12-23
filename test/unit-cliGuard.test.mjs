@@ -1,8 +1,8 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard, { findRealCli, pathWithoutRealCli } from './tools/cliGuardForTest.mjs'
 
 netGuard()

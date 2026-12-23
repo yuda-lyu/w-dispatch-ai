@@ -1,5 +1,6 @@
 import isestr from 'wsemi/src/isestr.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import strOneline from 'wsemi/src/strOneline.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import { UPSTREAM_MAX } from './opencodeUpstream.mjs'
 import { maskDiag } from './failureDiag.mjs'
@@ -413,7 +414,7 @@ function upstreamFromLines(lines, q = {}) {
         if (best === null) {
             return null
         }
-        let flat = maskDiag(best.text, (q && Array.isArray(q.secrets)) ? q.secrets : []).replace(/\s+/g, ' ').trim()
+        let flat = strOneline(maskDiag(best.text, (q && Array.isArray(q.secrets)) ? q.secrets : []))
         let upstream = strTruncate(flat, UPSTREAM_MAX, { ellipsis: '…', inclusive: true }) //超長者截至總長UPSTREAM_MAX(含刪節號)
         return upstream === '' ? null : { upstream, agent: best.agent }
     }

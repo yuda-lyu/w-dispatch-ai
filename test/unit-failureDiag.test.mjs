@@ -1,16 +1,16 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { maskDiag, tailOf, baseErrorOf, upstreamClassOf, composeError, addErrorDetail, addUpstream, finishOf, withOutputInfo, createTailCapture } from '../src/failureDiag.mjs'
+import { maskDiag, tailOf, baseErrorOf, upstreamClassOf, composeError, addErrorDetail, addUpstream, finishOf, withOutputInfo, createTailCapture, limitDetailOf } from '../src/failureDiag.mjs'
 import { getOpencodeLogPath, pickUpstream, readOpencodeUpstream } from '../src/opencodeUpstream.mjs'
 import diagCases from 'wsemi/src/_diagCases.mjs'
 import getDiagSecrets from 'wsemi/src/getDiagSecrets.mjs'
 import getErrorType from '../src/getErrorType.mjs'
 import { learnQuotaFromFailure, resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
 import { createQuotaGateState } from '../src/goQuotaGate.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -303,6 +303,11 @@ describe('failureDiag: finish／outputChars', function() {
         assert.strict.deepEqual(withOutputInfo({ ok: true }), { ok: true, finish: 'unknown', outputChars: 0 })
     })
 
+    it('limitDetailOf: 判定依據文字遮蔽金鑰、折為單行, 至多400字元(超長者末字為…並計入總長); 非字串回空字串', function() {
+        assert.strict.deepEqual([limitDetailOf('a\r\n  b\n\nc'), limitDetailOf('x'.repeat(400)), limitDetailOf('x'.repeat(401)), limitDetailOf(5)], ['a b c', 'x'.repeat(400), `${'x'.repeat(399)}…`, ''])
+        assert.strict.deepEqual(limitDetailOf('limit for sk-ant-api03-FAKEKEY1234567890abcd reached').includes('FAKEKEY'), false)
+    })
+
     it('createTailCapture: 只保留各自最後4096字元; reset清空', function() {
         let c = createTailCapture()
         c.pushErr('a'.repeat(5000))
@@ -396,6 +401,10 @@ describe('opencodeUpstream: 日誌路徑與擷取', function() {
         assert.strict.deepEqual(r.upstream.includes('\n'), false)
         assert.strict.deepEqual(r.upstream.includes('NOT-MINE') || r.upstream.includes('OLD-OUT'), false)
         assert.strict.deepEqual(r.file, f)
+        //secrets所列之機密值(不合任何金鑰樣式者)亦遮蔽
+        fs.writeFileSync(f, line(T - 2000, 'providerID=a modelID=b agent=build error.error="denied for plainword-123456 today"'))
+        let r2 = await readOpencodeUpstream({ model: 'a/b', tFailMs: T, durationMs: 1500, file: f, secrets: ['plainword-123456'] })
+        assert.strict.deepEqual(r2.upstream, 'denied for *** today')
     })
 
     it('readOpencodeUpstream: 失敗耗時超過60秒者(逾時)下界延至該次嘗試起點, 發生於起點後之原因行仍取得; 更早者不取', async function() {

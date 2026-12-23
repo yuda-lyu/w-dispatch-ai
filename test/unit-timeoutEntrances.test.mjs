@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import http from 'http'
 import path from 'path'
@@ -15,7 +16,6 @@ import fakeServerForApiTest from './tools/fakeServerForApiTest.mjs'
 import fakeServerForAnthropicTest from './tools/fakeServerForAnthropicTest.mjs'
 import delayProxyForTest from './tools/delayProxyForTest.mjs'
 import { CASES, PAIRS, DF, TIMER_MAX } from './tools/timeoutCasesForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()

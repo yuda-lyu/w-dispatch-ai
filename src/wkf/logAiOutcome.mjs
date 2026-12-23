@@ -6,7 +6,10 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
+import strOneline from 'wsemi/src/strOneline.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import isnbr from 'wsemi/src/isnbr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 import { ownRead } from '../ownObj.mjs'
 import { maskApiKeys } from '../redactText.mjs'
@@ -81,7 +84,7 @@ function oneline(s, n) {
     catch {
         t = ''
     }
-    let line = t.replace(/\s+/g, ' ').trim()
+    let line = strOneline(t)
     if (!iseint(n, { use: 'count' })) {
         return line
     }
@@ -194,7 +197,7 @@ function prefixOf(tag) {
  * @returns {String} 回傳字串
  */
 function keyText(keyIndex) {
-    return (typeof keyIndex === 'number' && Number.isFinite(keyIndex)) ? `／key#${keyIndex + 1}` : ''
+    return (isnbr(keyIndex) && isenum(keyIndex)) ? `／key#${keyIndex + 1}` : ''
 }
 
 
@@ -205,7 +208,7 @@ function keyText(keyIndex) {
  * @returns {Number|null} 回傳分鐘數
  */
 function minutesOf(ms) {
-    return (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) ? Math.round(ms / 60000) : null
+    return (isnbr(ms) && isenum(ms) && ms > 0) ? Math.round(ms / 60000) : null
 }
 
 
@@ -223,9 +226,9 @@ function usedDetail(r) {
     if (isobj(u)) {
         let p = u.prompt_tokens ?? u.input_tokens
         let c = u.completion_tokens ?? u.output_tokens
-        if (typeof p === 'number' && typeof c === 'number') {
+        if (isnbr(p) && isnbr(c)) {
             let rs = get(u, 'completion_tokens_details.reasoning_tokens', null)
-            parts.push(`tokens ${p}+${c}${(typeof rs === 'number' && rs > 0) ? `（含思考 ${rs}）` : ''}`)
+            parts.push(`tokens ${p}+${c}${(isnbr(rs) && rs > 0) ? `（含思考 ${rs}）` : ''}`)
         }
     }
     let s = parts.join('，')
@@ -250,7 +253,7 @@ function triedText(t) {
     let ocText = Object.prototype.hasOwnProperty.call(OUTCOME_TEXT, oc) ? OUTCOME_TEXT[oc] : oc
     let reason = isestr(t.reason) ? t.reason : t.error
     let why = [isestr(t.errorType) ? t.errorType : '', oneline(reason, 80)].filter((v) => v !== '').join('／')
-    let sec = (typeof t.durationMs === 'number' && Number.isFinite(t.durationMs)) ? `，${(t.durationMs / 1000).toFixed(1)}s` : ''
+    let sec = (isnbr(t.durationMs) && isenum(t.durationMs)) ? `，${(t.durationMs / 1000).toFixed(1)}s` : ''
     return `${isestr(t.providerId) ? t.providerId : '?'}${keyText(t.keyIndex)}（${ocText}${why === '' ? '' : `：${why}`}${sec}）`
 }
 

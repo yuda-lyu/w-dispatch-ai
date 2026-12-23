@@ -1,10 +1,10 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import fs from 'fs'
 import path from 'path'
 import { spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import assert from 'assert'
 import claudeLimitUntilOf from '../src/claudeLimitUntil.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard()
 

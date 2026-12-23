@@ -1,6 +1,6 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import providers from '../src/providers.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 
 netGuard(process.env.WDA_ONLINE_TESTS === '1' ? { allow: ['opencode.ai'] } : {})
 

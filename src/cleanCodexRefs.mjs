@@ -1,4 +1,5 @@
 import isestr from 'wsemi/src/isestr.mjs'
+import sep from 'wsemi/src/sep.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
 
 
@@ -28,24 +29,8 @@ let DELETE_TIMEOUT_MS = 15000
 //一次最多刪除之ref個數(異常大量時之上限, 剩餘者留待下次)
 let MAX_DELETE = 2000
 
-//移除之git環境變數(令git依cwd尋找repo)
-let DROP_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']
-
-
-/**
- * 取子行程環境之差異物件(把會改變git所選repo之變數自繼承環境移除: 本行程環境內名稱相符者〔不分大小寫〕以undefined標記，execCli併入process.env時以之遮蔽繼承值)
- *
- * @returns {Object} 回傳環境差異物件(無相符變數時為空物件)
- */
-function gitEnvDrop() {
-    let env = {}
-    for (let k of Object.keys(process.env)) {
-        if (DROP_ENV.includes(k.toUpperCase())) {
-            env[k] = undefined
-        }
-    }
-    return env
-}
+//自繼承環境移除之git環境變數(令git依cwd尋找repo): 值為undefined者execCli不交給子行程(Windows不分大小寫)
+let GIT_ENV = { GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined }
 
 
 /**
@@ -62,7 +47,7 @@ function gitEnvDrop() {
  */
 async function runGit(args, cwd, timeoutMs, input = '') {
     try {
-        let opt = { cwd, env: gitEnvDrop(), timeoutMs, maxBuffer: 16 * 1024 * 1024, failOnTruncated: true }
+        let opt = { cwd, env: GIT_ENV, timeoutMs, maxBuffer: 16 * 1024 * 1024, failOnTruncated: true }
         if (input !== '') {
             opt.input = input
         }
@@ -101,8 +86,7 @@ async function listCodexRefs(cwd) {
         return { ok: false, refs: new Set() }
     }
     let refs = new Set()
-    for (let line of g.stdout.split('\n')) {
-        let s = line.replace(/\r$/, '').trim()
+    for (let s of sep(g.stdout, '\n')) { //切行、修剪(含行尾\r)、去空行
         if (s.startsWith(REF_PREFIX) && s.length > REF_PREFIX.length) {
             refs.add(s)
         }

@@ -1,3 +1,4 @@
+import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
 import fs from 'fs'
 import os from 'os'
@@ -8,7 +9,6 @@ import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import { baseErrorOf } from '../src/failureDiag.mjs'
 import { OUTPUT_TOKEN_MAX_ENV, DEFAULT_OUTPUT_TOKEN_MAX } from '../src/outputTokenMax.mjs'
 import createFakeOpencodeEvents from './tools/fakeOpencodeEventsForTest.mjs'
-import netGuard from './tools/netGuardForTest.mjs'
 import cliGuard from './tools/cliGuardForTest.mjs'
 
 netGuard()
@@ -113,7 +113,7 @@ describe('dispatchOpencode之輸出上限注入與截斷偵測', function() {
             let bad = []
             for (let b of [0, -1, 1.5, 'abc', '', true, Infinity, {}, [], 10n]) {
                 let t = await run('echo-env', { outputTokenMax: b })
-                bad.push([t.ok, t.errorType, t.attempts, /^outputTokenMax must be a positive integer/.test(String(t.error))])
+                bad.push([t.ok, t.errorType, t.attempts, t.error === 'invalid opt.outputTokenMax: must be a positive integer'])
             }
             assert.strict.deepEqual(bad, bad.map(() => [false, 'params', 0, true]))
         })

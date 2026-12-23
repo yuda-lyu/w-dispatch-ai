@@ -5,12 +5,13 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
-import castTimerMs from './castTimerMs.mjs'
+import readTimerMs from './readTimerMs.mjs'
 import splitKeys from './splitKeys.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { errField, errMsg, probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
-import { readStrOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readFunOpt } from './readSafeOpt.mjs'
 import { redactApiKeyText } from './redactText.mjs'
+import snapArr from './snapArr.mjs'
 import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
 
 
@@ -134,8 +135,13 @@ async function probeOnce(key, opt) {
         ...patch,
     })
 
-    let fetchFn = get(opt, 'fetch', null)
-    if (!isfun(fetchFn)) {
+    //fetch, 未給用全域fetch; 給了而非函數不送請求(帳本R-TARGETOPT-1: 不改走全域fetch而真的送出金鑰)
+    let rfetch = readFunOpt(get(opt, 'fetch', null), 'fetch')
+    if (rfetch.err !== '') {
+        return mk({ detail: rfetch.err })
+    }
+    let fetchFn = rfetch.value
+    if (fetchFn === null) {
         fetchFn = (isfun(fetch)) ? fetch : null
     }
     if (fetchFn === null) {
@@ -152,7 +158,7 @@ async function probeOnce(key, opt) {
     if (!isestr(model)) {
         model = DEFAULT_MODEL
     }
-    let timeoutMs = castTimerMs(get(opt, 'timeoutMs', null), DEFAULT_TIMEOUT_MS)
+    let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
     let red = (s) => strTruncate(redactApiKeyText(s, [key]), 200)
 
     let controller = new AbortController()
@@ -293,24 +299,20 @@ async function probeAnthropicKeys(keys, opt = {}) {
     if (rbase.err !== '') {
         return paramsFail(rbase.err)
     }
+    let rfetch = readFunOpt(get(opt, 'fetch', null), 'fetch') //同probeAnthropicKey: 給了而非函數不改走全域fetch
+    if (rfetch.err !== '') {
+        return paramsFail(rfetch.err)
+    }
     let list = []
     if (isestr(keys)) {
         list = splitKeys(keys).keys
     }
     else if (isarr(keys)) {
-        try {
-            let n = keys.length
-            if (!Number.isInteger(n) || n < 0) {
-                return paramsFail('keys is not readable: length is not a valid array length')
-            }
-            if (n > MAX_PROBE_KEYS) {
-                return paramsFail(`keys has too many elements (more than ${MAX_PROBE_KEYS})`)
-            }
-            list = Array.from({ length: n }, (_, i) => keys[i]) //物化(只讀一次; 元素或length之讀取拋錯以params回報, 不reject)
+        let r = snapArr(keys, 'keys', MAX_PROBE_KEYS)
+        if (r.err !== '') {
+            return paramsFail(r.err)
         }
-        catch {
-            return paramsFail(`keys is not readable: ${REASON_UNREADABLE}`) //同上: 元素之getter拋出之訊息可能夾帶金鑰
-        }
+        list = r.list
     }
     let model = rmodel
     if (!isestr(model)) {
