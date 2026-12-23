@@ -58,6 +58,7 @@
 | 2026-12-22 da1446(內建 Claude 條目升為 Opus 5.6／Sonnet 5.6;`api-anthropic` 認得 `schema_enforcement_failed`) | `sgud/state/state_anthropic.md` 一、三 | da1446:未發布(晚於 1.0.166;README 第 137 條,含破壞性變更:五個 `-5.5` id 改 `-5.6`);新增 `unit-providersClaude56`;下游同步(主控)與兩項待裁示見該檔〈三〉 |
 | 2026-12-22 rd1458(讀設定鍵之次數與毫秒改用 wsemi `rd.int`;`createUsageCounter` 之 `keepDays` 給了而無效即拒) | `sgud/rule/rulebook_count.md` R-COUNT-1 | rd1458:1.0.168(README 第 138 條,含行為改變:`keepDays` 無效時建立即拋);`castPintOr`／`castCountOr` 併為 `castIntOr`(只用於非設定鍵之純量);`cooldownMaxMs` 給了而無效即拒已由主控裁定並於 dq1467 實作;`cooldownGrowth`／`cooldownMs` 無效仍取預設(維持) |
 | 2026-12-22 dq1467(排程第 1467 項,Gitea #390;訂閱 claude 額度用盡改標 `errorType 'quota'`、帶 `limitUntil`,只有時刻之重置訊息亦解析;`cooldownMaxMs` 給了而無效即拒) | `sgud/rule/rulebook_claudelimit.md` R-SPAWNGATE-8、`rulebook_cooling.md` | dq1467:1.0.168(README 第 139～141 條,含行為改變);新增 `unit-claudeLimitClockOnly`、`unit-claudeLimitHit`、`unit-dispatchClaudeLimit`、`unit-cooldownMaxMsReject` |
+| 2026-12-23 cx1488(排程第 1488 項,Gitea #394;ChatGPT 訂閱 codex 額度用盡改標 `errorType 'quota'`、帶 `limitUntil`) | `sgud/rule/rulebook_codexlimit.md` R-SPAWNGATE-9 | cx1488:晚於 1.0.168(README 第 142～143 條,含行為改變);新增 `unit-codexLimitHit`;`createTail` 移至 `src/createTail.mjs` 共用;已知缺口:agy 額度用盡仍回 `'exec'`;`dispatchClaude` 重試時尾段不清空(`rulebook_codexlimit.md` 已知限制②,待裁示) |
 | 自專案端執行殼移入之 AI 件(da40／da42／da52／r3da) | `sgud/state/state_aishell.md` 〇之19 | 執行殼移入之 8 個匯出、逐次 budgetMs、oneline／strTruncate |
 
 ## 二、功能現況(對應帳本與測試)

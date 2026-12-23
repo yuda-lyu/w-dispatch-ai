@@ -11,7 +11,7 @@ import date2dayTZ from 'wsemi/src/date2dayTZ.mjs'
 //   (使用端2026-11-06日誌實見; 分隔符為U+00B7, 日期為`月縮寫 日`, 時間為`h(am|pm)`或`h:mm(am|pm)`, 括號內為IANA時區名);
 //   重置在24小時內時只有時刻、沒有日期: `You've hit your weekly limit · resets 7am (Asia/Taipei)`(2026-12-22排程第1467項實遇)。
 //   本檔只解析這兩種形式(含`hit your <任意詞> limit`之詞變化); 無時區、無resets、無時刻、無法解析之時區名一律回null(不入帳、回到逐次查詢)。
-//   codex／antigravity之額度字樣本套件未見過, 不內建(由呼叫端經opt.quotaUntilOf注入, 見dispatchAiFallback.mjs)。
+//   codex之訂閱額度用盡由codexLimitHit.mjs判定; antigravity之額度字樣本套件未內建(由呼叫端經opt.quotaUntilOf注入, 見dispatchAiFallback.mjs)。
 //   此為與failureKind.mjs「對claude官方字樣之例外」同理之唯一內建字樣: 官方字串、版本間穩定度未知, 解析不到時只是少一次入帳。
 //
 // 【時間推算】括號內時區之牆上時間以wsemi time2msTZ換算為絕對時刻(含夏令時間; 本檔不自寫偏移推算與曆法; 帳本R-DATE-1)。
@@ -188,4 +188,4 @@ function claudeLimitUntilOf(text, now = Date.now(), opt = {}) {
 
 
 export default claudeLimitUntilOf
-export { LIMIT_RE, DEFAULT_CAP_MS }
+export { LIMIT_RE, DEFAULT_CAP_MS, MONTHS, dayStr, hmsOf, wallToUtc } //後四者供codexLimitHit.mjs以同一套牆上時間規則換算

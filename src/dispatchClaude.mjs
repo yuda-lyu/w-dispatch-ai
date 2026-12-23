@@ -5,7 +5,6 @@ import isestr from 'wsemi/src/isestr.mjs'
 import getEnvValue from 'wsemi/src/getEnvValue.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
-import strTruncate from 'wsemi/src/strTruncate.mjs'
 import getCliArgs from './getCliArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli from './runExecCli.mjs'
@@ -17,8 +16,9 @@ import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { redactApiKeyText, redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 import { classifyCliFailure } from './failureKind.mjs'
-import { maskDiag } from './failureDiag.mjs'
+import { limitDetailOf } from './failureDiag.mjs'
 import claudeLimitHitOf from './claudeLimitHit.mjs'
+import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from './createTail.mjs'
 import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 
 
@@ -130,10 +130,8 @@ import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 //預設值
 let DEFAULT_EXE = 'claude'
 
-//交叉確認單次逾時上限(毫秒)與保留之輸出尾段長度(字元; stream-json之result事件在輸出尾端)
+//交叉確認單次逾時上限(毫秒)
 let CROSSCHECK_MAX_TIMEOUT_MS = 30000
-let TAP_STDOUT_CHARS = 65536
-let TAP_STDERR_CHARS = 16384
 
 
 //本轉接器自用之設定鍵, 其餘鍵一律原樣轉傳execCli
@@ -247,28 +245,6 @@ function buildKeyEnv(base, key) {
     }
     env.ANTHROPIC_API_KEY = key
     return env
-}
-
-
-/**
- * 建立保留輸出尾段之記錄器(僅供失敗分類，不外送)
- *
- * @param {Number} cap 輸入保留之最大字元數
- * @returns {Object} 回傳物件，內含push(接收一塊輸出)與text(取目前保留之尾段)
- */
-function createTail(cap) {
-    let s = ''
-    return {
-        push: (chunk) => {
-            if (isstr(chunk) && chunk !== '') {
-                s += chunk
-                if (s.length > cap) {
-                    s = s.slice(s.length - cap)
-                }
-            }
-        },
-        text: () => s,
-    }
 }
 
 
@@ -562,8 +538,7 @@ async function dispatchClaude(prompt, opt = {}) {
     if (isSub && out.ok !== true && out.errorType === 'exec') {
         let hit = claudeLimitHitOf(tap.stdout.text(), tap.stderr.text())
         if (hit !== null) {
-            let failureDetail = strTruncate(maskDiag(hit.detail, []).replace(/\s+/g, ' ').trim(), 400, { ellipsis: '…', inclusive: true })
-            out = { ...out, errorType: 'quota', failureDetail, ...(hit.until !== null ? { limitUntil: hit.until } : {}) }
+            out = { ...out, errorType: 'quota', failureDetail: limitDetailOf(hit.detail), ...(hit.until !== null ? { limitUntil: hit.until } : {}) }
         }
     }
 

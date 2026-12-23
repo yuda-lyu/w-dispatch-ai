@@ -692,7 +692,7 @@ async function subGateDecide(sq, state, saveState) {
 
 
 /**
- * 條目失敗後學習重置時刻(CLI文字命中)：注入之quotaUntilOf優先，其次(僅claude)內建Claude Code官方額度字樣，再次(僅claude)結果之limitUntil(dispatchClaude判定)；有值即以entry:<id>入帳
+ * 條目失敗後學習重置時刻(CLI文字命中)：注入之quotaUntilOf優先，其次(僅claude)內建Claude Code官方額度字樣，再次(claude、codex)結果之limitUntil(dispatchClaude、dispatchCodex判定)；有值即以entry:<id>入帳
  *
  * validation失敗(stdout為模型輸出)與索引式id(entryKey為null)不處理；永不拋錯
  *
@@ -721,8 +721,8 @@ function learnQuotaFromFailure(sq, state, saveState, r, quotaUntilOf) {
             let text = [baseErrorOf(get(r, 'error', null)), get(r, 'stderr', null), get(r, 'stdout', null)].filter(isestr).join('\n')
             untilMs = toMs(claudeLimitUntilOf(text, nowMs))
         }
-        if (!Number.isFinite(untilMs) && sq.kind === 'claude') {
-            //轉接器已判定之重置時刻(dispatchClaude之limitUntil; 排程第1467項): stream-json／json輸出之訊息在末尾之result事件, 不在上列error尾段與stdout前500字元內
+        if (!Number.isFinite(untilMs) && (sq.kind === 'claude' || sq.kind === 'codex')) {
+            //轉接器已判定之重置時刻(dispatchClaude、dispatchCodex之limitUntil; 排程第1467、1488項): 訊息在輸出末尾(claude之result事件、codex之turn.failed), 不在error尾段與stdout前500字元內
             untilMs = toMs(get(r, 'limitUntil', null))
         }
         if (!Number.isFinite(untilMs) || untilMs <= nowMs) {

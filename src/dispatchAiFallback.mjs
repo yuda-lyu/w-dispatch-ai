@@ -147,7 +147,7 @@ import { isTimeoutLike } from './attemptDeadline.mjs'
 //     端點失敗、欄位缺少、percent非數字、未知狀態字一律不擋(fail-open; 端點雖已載於官方Go頁〈Usage〉節, 形狀曾變過), 失敗發quota-gate-error事件; quotaGate為本層自用鍵(FALLBACK_KEYS與ENTRY_KEYS), 不轉傳轉接器。
 //     (2026-11-07 Gitea #93)同一個quotaGate擴及訂閱類條目——claude(無金鑰者)、codex、antigravity(見subQuotaGate.mjs檔頭): 選到該條目、呼叫轉接器前先看額度帳(store.quota; now<until即略過),
 //     再以三家既有讀者(getQuotaClaude／getQuotaCodex／getQuotaAntigravity)查用量, 任一視窗usedPercent≥門檻(預設95)即略過(判定與Go共用quotaJudge.mjs; 讀者失敗一律不擋), 並於重置時刻可解析時入帳;
-//     條目失敗後, 結果文字命中Claude Code官方額度字樣(帶重置時刻)或呼叫端注入之opt.quotaUntilOf回傳時刻, 以entry:<id>入帳(事件source 'limit-text')。
+//     條目失敗後, 結果文字命中Claude Code官方額度字樣(帶重置時刻)、claude與codex轉接器之limitUntil, 或呼叫端注入之opt.quotaUntilOf回傳時刻, 以entry:<id>入帳(事件source 'limit-text')。
 //     略過同Go: 事件quota-skip(source 'usage-api'／'ledger'、tried outcome 'quota-skip'、合成失敗結果errorType 'quota'、failureKind 'no-credit'、attempts 0、不呼叫轉接器), 但不寫條目冷卻、不影響cooldownMs既有語意。
 //     預設開啟(額度≥門檻時改為略過不派); quotaGate: false(呼叫層或條目)全關; 預設只作用於真的該CLI(exe為claude／codex／agy)。
 //     (2026-11-09 Gitea #116)額度帳記入帳時之帳號識別(account, 讀者回應email之雜湊, 不存email本文), 讀帳命中後依節流判準(有帳號識別者每accountCheckMs〔預設30分鐘〕、無帳號識別之長視窗帳每recheckEveryMs〔預設6小時〕)
@@ -689,7 +689,7 @@ function judgeBudgetCut(o) {
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入CLI類條目spawn前之機器級守門設定(false關閉；未給為預設：只對opencode啟用，claude、codex、antigravity預設不限；物件可覆寫maxCli、ramUsedMax、cpuMax、pollMs、gateWaitMaxMs等)，放頂層為各條目之共用預設、條目自帶者整個取代；守門等待計入budgetMs、可被shouldStop中止，見cliSpawnGate.mjs檔頭，預設undefined
  * @param {Boolean|Object} [opt.quotaGate=undefined] 輸入用量門檻設定(false關閉；物件逐鍵覆寫)，條目同名鍵優先，本層自用鍵不轉傳。作用於兩類條目：①OpenCode Go條目(provider為opencode-go且有金鑰)——rollingMax、weeklyMax、monthlyMax(0~100，預設各95，false關閉該視窗)、cacheMs(60000)、timeoutMs(5000)，達門檻之金鑰被略過，見goQuotaGate.mjs檔頭；②訂閱類條目(Gitea #93；claude無金鑰者、codex、antigravity，預設只作用於exe為claude／codex／agy者，明給true或物件則不論exe)——claudeMax、codexMax、antigravityMax(0~100，預設各95，false關閉該家)、windowMax(物件，視窗label→門檻或false)、cacheMs(claude／codex讀者家族快取，60000)、timeoutMs(15000)、antigravityCacheMs(300000)、antigravityTimeoutMs(60000)、readers({ claude, codex, antigravity }之(opt)=>Promise讀者函數，預設為三家既有讀者)、accountCheckMs(有帳號識別之帳之重探間隔，1800000；Gitea #116)、recheckEveryMs(無帳號識別之長視窗帳之重探間隔，21600000；Gitea #116)，任一視窗達門檻即略過、並於重置時刻可解析時寫入store.quota(含帳號識別account雜湊；之後的呼叫含下一個行程在重置前不再查詢，但依accountCheckMs／recheckEveryMs到期才以讀者比對帳號與重探，帳號改變或用量已低於門檻即作廢並發quota-ledger-void事件；換帳號後可呼叫forgetQuota明示清帳)，見subQuotaGate.mjs檔頭。兩類皆為端點或讀者失敗與欄位缺少不擋(fail-open)，預設undefined
  * @param {String} [opt.goKeyOrder='monthlyReset'] 輸入OpenCode Go條目(provider為opencode-go)有2把以上金鑰時之金鑰嘗試順序，條目同名鍵優先(逐層判定，無效值視為該層未給)，本層自用鍵不轉傳：'monthlyReset'(預設)嘗試前先並行查各把用量(沿用quotaGate之快取，同一把cacheMs內不重查)，依usage.monthly.resetsAt由早到晚排序(月額度重置較近者先用)，查不到重置時刻(用量查詢失敗、月視窗或resetsAt缺漏、無法解析)者排在有值者之後、同時刻或皆缺漏者維持給定順序，排序結果即嘗試順序(不套游標輪替)，達門檻或被限之金鑰照舊被quotaGate略過；'given'照給定順序(自游標起輪替，修前之行為)；單把金鑰、非Go條目、quotaGate為false時不查不排；有排序時發key-order事件(只帶金鑰序號與重置時刻)；給了無效值視為未給，預設'monthlyReset'
- * @param {Function} [opt.quotaUntilOf=null] 輸入訂閱類條目(claude無金鑰者、codex、antigravity)失敗後由完整失敗結果判定「額度重置時刻」之同步函數(r)=>Date|ISO字串|毫秒數|null，有效且在未來即以entry:<id>寫入store.quota並發source為limit-text之quota-skip事件，該條目在重置前之後續呼叫直接略過(逾現在加8天者截斷)；拋錯、回傳Promise、回傳無效值皆視同null；優先於內建之Claude Code官方額度字樣解析(claude條目另內建「You've hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)」之解析)；codex、antigravity之額度字樣本套件未見過、不內建，須由觀察到字樣的呼叫端注入；本層自用鍵不轉傳；僅對明給id之條目生效，預設null
+ * @param {Function} [opt.quotaUntilOf=null] 輸入訂閱類條目(claude無金鑰者、codex、antigravity)失敗後由完整失敗結果判定「額度重置時刻」之同步函數(r)=>Date|ISO字串|毫秒數|null，有效且在未來即以entry:<id>寫入store.quota並發source為limit-text之quota-skip事件，該條目在重置前之後續呼叫直接略過(逾現在加8天者截斷)；拋錯、回傳Promise、回傳無效值皆視同null；優先於內建之重置時刻判定(claude條目依Claude Code官方額度字樣「You've hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)」與結果之limitUntil；codex條目依結果之limitUntil)；antigravity之額度字樣本套件未內建，須由觀察到字樣的呼叫端注入；本層自用鍵不轉傳；僅對明給id之條目生效，預設null
  * @param {Function} [opt.shouldStop=null] 輸入中止判定函數()=>Boolean，於每次嘗試之間與CLI類spawnGate守門等待中檢查，回傳true即停止遞補回報ABORTED(不中止進行中之嘗試)——供呼叫端於成果已無人接收時(如客戶端斷線)止損；經工作流層原樣轉傳，中止後各後續呼叫進門即回ABORTED令整條工作流快速收束；回調須為同步函數(回傳值恰為true才中止)，拋出例外或回傳Promise(承接其rejection)皆視同false，預設null
  * @param {*} [opt.meta=undefined] 輸入呼叫端自有資訊，保留鍵保證永不轉傳各轉接器，預設undefined
  * @param {Function} [opt.onEvent=null] 輸入事件回調函數(ev)=>{}，ev.type可為'try'、'ok'、'next-key'、'skip-group'、'budget-out'、'aborted'、'quota-skip'(用量達門檻而略過某把金鑰(Go)或某訂閱類條目，未送請求；帶windows、until、cached、error，另帶source：'usage-api'由用量查詢判定、'ledger'由額度帳(store.quota)命中而未查詢、'limit-text'訂閱類條目失敗後由結果文字解析出重置時刻並已入帳〔此事件於該次失敗之後發出，windows為空，該次嘗試之tried照舊〕)、'quota-gate-error'(用量查詢失敗而不擋，帶errorType、code，同一把金鑰或同一讀者家族快取期間內只發一次)、'quota-ledger-void'(Gitea #116：訂閱類條目之額度帳經帳號比對或定期重探而作廢，該次判定改走用量讀者；帶key〔被作廢之帳鍵〕、reason〔'account-changed'登入帳號與入帳時不同、'recheck-below'重探時用量已低於門檻〕、until、source、accountFrom／accountTo〔帳號識別雜湊前8碼或null，不含email〕，先於該次之quota-skip或try事件)、'key-order'(排程第977項：Go條目之多把金鑰依月額度重置時刻排序[goKeyOrder 'monthlyReset']後、該組首個try之前發出一次，帶providerId、mode('monthlyReset')、order[{ keyIndex(金鑰序號，依嘗試順序), resetsAt(月視窗重置時刻ISO字串，查不到為null) }]，不帶金鑰與其指紋；goKeyOrder為'given'、單把金鑰、非Go條目、quotaGate為false時不發)、'cooled'(冷卻觸發，帶error與cooldownMs，僅cooldownMs>0時出現；條目層者每次呼叫每條目至多一則，cooldownMs為本次有效視窗，另帶n與reason('timeout'、'rate-limit'、'detect'、'quota'、'budget'、'streak')，reason為streak時另帶streak、errorType、keys、attempted；沒額度之金鑰冷卻與整組沒額度之條目冷卻另帶scope('key'或'entry')與failureKind)、'budget-cut'(嘗試之逾時被本層期限封頂且整鏈已用盡、差額≥minAttemptMs，帶error、errorType、appliedTimeoutMs、entryTimeoutMs、durationMs；隨即回budget exhausted，不發skip-group／group-exhausted)、'skip-key'(本次呼叫內已知沒額度之金鑰被略過而未送請求，僅Anthropic官方端點條目，帶failureKind與error)、'context-too-long'(脈絡過長，整個呼叫隨即結束，帶failureKind與error)、'group-exhausted'(本組未成交而試完，每次呼叫每組恰一次，位於本組最後一個next-key或skip-group之後、下一組首個try之前；帶keys(有效金鑰數，0代表登入態之單一虛擬金鑰)、attempted(本組實際嘗試數，不含skip-key)、by('all-keys'每把皆換鑰失敗，或'skip-group'以與金鑰無關之失敗收尾)、errorTypes(本組各次嘗試之errorType依序)、error(本組最後一次錯誤)，有failureKind時另帶failureKinds，組內每一把皆沒額度時另帶quotaExhausted: true；成交、預算用盡、中止之組不發，亦不寫入tried)；失敗事件(next-key/skip-group)另帶errorType、stdout(被拒回覆)與stderr(錯誤輸出)供診斷，後兩者於失敗路徑已由轉接器截斷；回調拋出例外或回傳被reject之Promise皆不影響主流程(不等待其結果)，預設null
@@ -860,7 +860,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
     //goKeyOrder(多把Go金鑰之嘗試順序; 見goQuotaGate.mjs檔頭【多把金鑰之嘗試順序】): 呼叫層設定, 條目之同名鍵優先(逐層判定, 無效值視為該層未給); 為本層自用鍵, 不轉傳轉接器
     let goKeyOrderRaw = get(opt, 'goKeyOrder', undefined)
 
-    //quotaUntilOf, 訂閱類條目失敗後由結果判定重置時刻之注入函數(同coolDetect之哲學: codex／agy額度字樣本套件未見過、不猜, 由觀察到字樣的呼叫端維護); 非函數視為未給
+    //quotaUntilOf, 訂閱類條目失敗後由結果判定重置時刻之注入函數(同coolDetect之哲學: agy額度字樣本套件未內建、不猜, 由觀察到字樣的呼叫端維護; claude、codex由轉接器判定); 非函數視為未給
     let quotaUntilOf = get(opt, 'quotaUntilOf', null)
     if (!isfun(quotaUntilOf)) {
         quotaUntilOf = null
@@ -1035,7 +1035,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
         }
         let noCreditIdx = new Set() //本組內已知沒額度之金鑰索引(本次嘗試失敗者，或本次呼叫內已知而略過者)
         let adapterQuota = false //本組之實際嘗試由轉接器回報額度用盡(errorType 'quota'、failureKind 'no-credit'; 見檔頭【轉接器回報之額度用盡】)
-        let ledgeredQuota = false //本組之嘗試為額度用盡(errorType 'quota')且已記入額度帳entry:<id>(訂閱claude; 2026-12-22排程第1467項): 由帳略過至重置時刻, 不另以持久連敗寫條目冷卻
+        let ledgeredQuota = false //本組之嘗試為額度用盡(errorType 'quota')且已記入額度帳entry:<id>(訂閱claude、codex; 排程第1467、1488項): 由帳略過至重置時刻, 不另以持久連敗寫條目冷卻
         let skipGroup = false
         let groupStart = tried.length //本組於tried之起點, 供組盡事件取本組各次嘗試
         for (let a = 0; a < order.length && !skipGroup; a++) {
@@ -1279,7 +1279,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             lastResult = r
             lastMeta = { providerId: id, keyIndex, kind, model }
 
-            //訂閱類條目之失敗結果若帶重置時刻(Claude Code官方額度字樣, 或呼叫端注入之opt.quotaUntilOf判定)即以entry:<id>入帳, 之後的呼叫(含下一個行程)在重置前直接略過;
+            //訂閱類條目之失敗結果若帶重置時刻(Claude Code官方額度字樣、claude與codex轉接器之limitUntil, 或呼叫端注入之opt.quotaUntilOf判定)即以entry:<id>入帳, 之後的呼叫(含下一個行程)在重置前直接略過;
             //本次嘗試之tried與下方失敗分流照舊(此處只多發一個source為limit-text的quota-skip事件); 不入帳者(無時刻、validation失敗、索引式id)完全不影響既有行為
             if (sq !== null) {
                 let lt = learnQuotaFromFailure(sq, state, saveState, r, quotaUntilOf)

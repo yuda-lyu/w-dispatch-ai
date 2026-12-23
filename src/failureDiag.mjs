@@ -418,4 +418,22 @@ function createTailCapture() {
 }
 
 
-export { DIAG_TAIL_MAX, DIAG_KEEP, DIAG_PATTERNS, maskDiag, tailOf, baseErrorOf, upstreamClassOf, composeError, addErrorDetail, addUpstream, finishOf, withOutputInfo, createTailCapture }
+/**
+ * 組出額度用盡之failureDetail：經maskDiag遮蔽、換行與連續空白併為一格、至多400字元(含…)；dispatchClaude與dispatchCodex共用
+ *
+ * @param {String} text 輸入判定依據之文字
+ * @returns {String} 回傳failureDetail字串
+ * @example
+ *
+ * import { limitDetailOf } from './src/failureDiag.mjs'
+ *
+ * console.log(limitDetailOf('You’ve hit your usage limit.\n  Try again later.'))
+ * // => 'You’ve hit your usage limit. Try again later.'
+ *
+ */
+function limitDetailOf(text) {
+    return strTruncate(maskDiag(text, []).replace(/\s+/g, ' ').trim(), 400, { ellipsis: '…', inclusive: true })
+}
+
+
+export { DIAG_TAIL_MAX, DIAG_KEEP, DIAG_PATTERNS, maskDiag, tailOf, baseErrorOf, upstreamClassOf, composeError, addErrorDetail, addUpstream, finishOf, withOutputInfo, createTailCapture, limitDetailOf }

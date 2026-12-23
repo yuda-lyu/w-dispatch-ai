@@ -157,3 +157,11 @@
 - **官方訊息有只有時刻之形**:重置在 24 小時內時為 `resets 7am (<IANA>)`,不含日期;以「解析得到重置時刻」當作「是否用盡」之判準會漏掉這一形.命中與解析分開判定.
 - **失敗結果之 `stdout` 只留前 500 字元**:`--output-format json`／`stream-json` 之 `result` 事件在末尾,要判定須在 `onStdout` 另錄尾段(`createTail`),不能讀結果之 `stdout`.
 - **派工前守門之用量快取是行程內全域**:測試以 `quotaGate.readers` 替身回報「無視窗」時,結果寫入該快取;`--parallel` 下同一 worker 之後續測試檔沿用,他檔之查詢次數斷言因此落空(單跑皆綠、全套才紅).給 `quotaGate.state: createQuotaGateState()` 即各自獨立.
+
+## 2026-12-23 cx1488:ChatGPT訂閱codex額度用盡改標 `quota`(帳本 R-SPAWNGATE-9)
+
+- **旁接 `onStdout`／`onStderr` 之尾段記錄會跨嘗試累積**:`maxRetries` 大於0時,前次嘗試之官方訊息會被當成本次;以 `onTrace` 之 `spawn`(每次嘗試一次,含內部重試)清空.`runExecCli` 自己之診斷擷取即同一作法.
+- **`codex exec` 不帶 `--json` 時提示詞整份回顯於 `stderr`**:判定只看末一個非空列且須以 `ERROR: ` 起頭,不得以全文比對字樣.
+- **只有時刻之重置訊息是印出當日之時刻**:解析晚於印出而跨過午夜時會取到次日,推得距現在逾23小時50分者不採.
+- **依本地時區換算之測試,期望值以本地時區之「3天後中午」組出**:任一時刻、時區皆在8天上限內且不落夏令空窗;純函數另以時區名與固定「現在」直測.
+- 假CLI之入口檔為 ESM(`createFakeCli`),內容須用 `import`,用 `require` 者靜默失敗(子行程拋錯、結果像是沒有輸出).

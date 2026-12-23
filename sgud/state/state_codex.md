@@ -18,6 +18,7 @@
 | 功能 | 帳本 | 測試 |
 |---|---|---|
 | codex 條目(luna／terra／sol)欄位比照、強度必傳、terra 在 sol 之前 | `rulebook_codex.md` R-CODEX-1 | `test/unit-providersCodexEntries.test.mjs`、`test/unit-providers.test.mjs`(通則) |
+| ChatGPT 訂閱額度用盡回 `errorType 'quota'`、帶 `limitUntil`、遞補層入帳(cx1488) | `rulebook_codexlimit.md` R-SPAWNGATE-9 | `test/unit-codexLimitHit.test.mjs` |
 
 ## 三、已知待辦
 

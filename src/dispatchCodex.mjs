@@ -12,6 +12,9 @@ import runExecCli from './runExecCli.mjs'
 import { asText } from './callUserFn.mjs'
 import castTimerMs from './castTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
+import codexLimitHitOf, { zoneOfChild } from './codexLimitHit.mjs'
+import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from './createTail.mjs'
+import { limitDetailOf } from './failureDiag.mjs'
 
 
 // dispatchCodex.mjs — 以OpenAI Codex CLI呼叫GPT模型
@@ -35,6 +38,12 @@ import dfTimeoutMs from './dfTimeoutMs.mjs'
 //   ['--config', 'windows.sandbox="unelevated"'](隔離較弱)。不設為win32預設:
 //   那會在已完成設定的機器上默默降級沙箱, 拿全體使用者的隔離換一個一次性環境問題。
 //   詳見README「Options only for dispatchCodex」之診斷段。
+//
+// 【訂閱額度用盡改標errorType 'quota'(2026-12-23 排程第1488項, Gitea #394)】
+//   範圍: errorType為'exec'之失敗(本轉接器無金鑰, 一律走Codex CLI之登入態)。判定與重置時刻之推定見codexLimitHit.mjs檔頭。
+//   結果: errorType 'quota'、failureDetail、可得時之limitUntil; 不帶failureKind(遞補層以額度帳entry:<id>略過, 同dispatchClaude)。
+//   ok、code、error、errorDetail、stdout、stderr、raw、codexRefsRemoved與呼叫端回調所見皆不變。
+//   判定用之輸出尾段以onStdout／onStderr另錄(不外送), 於每次spawn(含execCli依maxRetries之內部重試)重置, 只看最後一次嘗試。
 
 
 //預設值
@@ -71,7 +80,7 @@ let ACC_MAX = 32 * 1024 * 1024
  * @param {String|Function} [opt.validate=undefined] 輸入stdout驗證規則字串或自訂驗證函數，規則字串支援'nonempty'、'json'、'min:100'，多規則可用逗號串接，自訂函數可回傳Promise(以resolve值判定，與子進程共用該次嘗試之timeoutMs)，拋錯或reject視同驗證失敗(OUTPUT_VALIDATION_FAILED，stderr前綴'validate threw: 訊息')，逾時亦同(前綴'validate timed out: did not settle within Ns')，durationMs含驗證時間，預設undefined代表不驗證
  * @param {Number} [opt.maxRetries=0] 輸入失敗後最大重試次數非負整數(0至4294967295之整數或其十進位數字字串，Infinity、小數、負數、'0x10'與超過上限者視為未給)，預設0
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入spawn前之機器級守門設定：未給為預設(codex預設不限，守門為no-op、零成本)，false關閉，物件可明給maxCli(數codex.exe)、ramUsedMax、cpuMax等逐次開啟，等待不計入timeoutMs，見cliSpawnGate.mjs檔頭，預設undefined
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N: <stderr尾段>`(至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(終止原因簡值，codex輸出不揭露故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；失敗(離開碼非零、訊號結束、逾時；其中ChatGPT訂閱額度用盡者errorType為'quota'，另帶failureDetail與可得時之limitUntil，見檔頭)時error為`Exit code N: <stderr尾段>`(至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(終止原因簡值，codex輸出不揭露故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
  * @example
  * //need codex cli in system PATH
  *
@@ -190,6 +199,29 @@ async function dispatchCodex(prompt, opt = {}) {
         }
     }
 
+    //輸出尾段記錄(供額度用盡判定; 不外送、不改變呼叫端回調所見): execCli失敗結果之stdout只留前500字元, 事件流之turn.failed在末尾會被截掉, 故另錄尾段;
+    //於每次spawn重置, 只看最後一次嘗試(不帶--json時stderr無分段記號, 不重置則前次嘗試之末列殘留而誤判)
+    let tap = { stdout: createTail(TAP_STDOUT_CHARS), stderr: createTail(TAP_STDERR_CHARS) }
+    for (let [name, t] of [['onStdout', tap.stdout], ['onStderr', tap.stderr]]) {
+        let fn = get(optCli, name, null)
+        optCli[name] = (chunk) => {
+            t.push(chunk)
+            if (isfun(fn)) {
+                return fn(chunk) //呼叫端回調之回傳值與拋錯交execCli處理(同未介入時)
+            }
+        }
+    }
+    let userTrace = get(optCli, 'onTrace', null)
+    optCli.onTrace = (ev) => {
+        if (get(ev, 'type', '') === 'spawn') {
+            tap.stdout.reset()
+            tap.stderr.reset()
+        }
+        if (isfun(userTrace)) {
+            return userTrace(ev)
+        }
+    }
+
     //收尾清除Codex於目標repo留下之refs/codex/*(排程第388項②; 見cleanCodexRefs.mjs檔頭): 派工前取refs/codex/下既有ref為基準, 派工後只刪新出現者(最佳努力, 不拋錯);
     //cwd不是git repo、git不存在者無基準而略過; opt.cleanCodexRefs為false關閉(預設開)
     //cleanCodexRefs為破壞性(刪ref)之開關: 給了而非布林以params拒絕(不退回「開」而刪其不要刪之ref; 帳本R-SAFEOPT-1), 未給(undefined、null)為開
@@ -209,6 +241,14 @@ async function dispatchCodex(prompt, opt = {}) {
         timeoutMs,
         spawnGateKind: 'codex',
     })
+
+    //一般執行失敗: 訂閱額度用盡者改標errorType 'quota', 帶failureDetail與可得之limitUntil(與dispatchClaude、dispatchOpencode之同名欄位同義; 見檔頭)
+    if (r.ok !== true && r.errorType === 'exec') {
+        let hit = codexLimitHitOf(tap.stdout.text(), tap.stderr.text(), Date.now(), zoneOfChild(renv.env))
+        if (hit !== null) {
+            r = { ...r, errorType: 'quota', failureDetail: limitDetailOf(hit.detail), ...(hit.until !== null ? { limitUntil: hit.until } : {}) }
+        }
+    }
 
     //收尾: 成功與失敗皆清; 有清除者結果另帶codexRefsRemoved(個數), 無則結果形狀不變
     if (before.ok) {
