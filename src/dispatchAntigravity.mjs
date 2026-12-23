@@ -4,8 +4,9 @@ import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { readStrOpt, readBoolOpt, readDirsOpt, readEnvOpt, readNameOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readBoolOpt, readDirsOpt, readEnvOpt, readNameOpt, readArgsOpt } from './readSafeOpt.mjs'
 import getCliArgs from './getCliArgs.mjs'
+import findFlagArg from './findFlagArg.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
 import onAttemptStart from './onAttemptStart.mjs'
@@ -99,30 +100,11 @@ let STDIN_CONFLICT_FLAGS = ['output-format', 'input-format', 'print', 'p', 'prom
 let READ_ONLY_CONFLICT_FLAGS = ['settings'] //readOnly為true時extraArgs不得出現之旗標名(同上不分單雙橫線與`=值`), 見檔頭【真防寫】
 let READ_ONLY_DENY_RULES = ['write_file(*)', 'command(*)'] //readOnly之deny規則(write_file與command缺一不可, 見檔頭【真防寫】)
 let READ_ONLY_SETTINGS = JSON.stringify({ permissions: { deny: READ_ONLY_DENY_RULES } }) //以--settings內聯傳入(本次工作階段限定、不存檔)
-let FLAG_NAME_RE = /^--?([^=\s]+)(?:=|$)/ //自命令列字串取旗標名(Go flag套件單雙橫線皆可)
 let ACC_MAX = 32 * 1024 * 1024 //stdin路徑累積agy stdout全文之上限(字元), 超出部分不再累積(execCli預設maxBuffer為10MB, 此值恆不先到)
 
 
 //本轉接器自用之設定鍵, 其餘鍵一律原樣轉傳execCli
 let OWN_KEYS = ['exe', 'model', 'effort', 'skipPermissions', 'readOnly', 'printTimeout', 'addDirs', 'extraArgs', 'input', 'promptVia']
-
-
-/**
- * 找出extraArgs中旗標名在指定清單內之旗標(不分單雙橫線與`=值`寫法)
- *
- * @param {Array} extraArgs 輸入呼叫端額外命令列旗標，非陣列視為無
- * @param {Array} names 輸入旗標名字串陣列(不含橫線)
- * @returns {String} 回傳第一個命中之原字串，無命中為''
- */
-function findFlagArg(extraArgs, names) {
-    for (let s of getCliArgs(extraArgs)) {
-        let m = FLAG_NAME_RE.exec(s)
-        if (m && names.includes(m[1])) {
-            return s
-        }
-    }
-    return ''
-}
 
 
 /**
@@ -220,7 +202,7 @@ function reshapeAgyResult(r, raw, last) {
  * @param {Boolean} [opt.readOnly=false] 輸入是否令agy真防寫之布林值(排程第445項，帳本R-AGY-5)：true代表加`--settings`帶`permissions.deny`之`write_file(*)`與`command(*)`(本次工作階段限定、不存檔)，工作區內之寫入(檔案工具與shell指令)皆被擋、讀取照常；不帶skipPermissions:false時工作區內寫入照樣落地(該旗標只擋工作區外)，故需要防寫者請給true(內建agy條目皆自帶)；被擋時agy多以ok:true回覆說明文字，不是空輸出；未給(undefined、null)用false(不帶旗標，行為同修前)，給了而非布林以params回報、不起子進程；與extraArgs自帶之`--settings`並用時以params回報(不依賴agy對重複旗標之合併語意)；與skipPermissions正交(agy 1.5.12本機實測：併skipPermissions:true之deny規則仍擋下工作區內寫入，故只把skipPermissions改true不足以取得寫入能力，須同時readOnly:false)
  * @param {String} [opt.printTimeout=''] 輸入agy自身等待上限字串(如'10m'、'630s')，預設''代表由timeoutMs推導(加30秒，恆大於timeoutMs令外層先逾時；agy自身逾時是離開碼0之部分輸出，不是錯誤，故一般無須手動設)
  * @param {Array} [opt.addDirs=自動納入cwd] 輸入加入workspace之目錄字串陣列，逐項展開為`--add-dir`。agy以自身scratch目錄為工作區而不採子進程cwd，故未給本參數時自動納入有效cwd令檔案可視範圍與其他CLI轉接器一致；明示給陣列(含空陣列[]代表不揭露任何目錄)則完全尊重呼叫端(含有效字串者無效元素略過)；給了而非陣列、不可讀或元素全無效者以params回報、不起子進程(不退回[cwd]；排程第553項)
- * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列(如--output-format、--json-schema、--mode)，將接於固定旗標之後、`--print`(argv路徑)或`--input-format stream-json --output-format stream-json`(stdin路徑，此路徑下extraArgs不得含衝突旗標，見promptVia)之前，預設[]
+ * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列(如--output-format、--json-schema、--mode)，將接於固定旗標之後、`--print`(argv路徑)或`--input-format stream-json --output-format stream-json`(stdin路徑，此路徑下extraArgs不得含衝突旗標，見promptVia)之前，預設[]；未給(undefined、null)為無，給了而非字串陣列(字串、數字、物件，或含非字串元素)以params回報、不起子進程(不略過；影響安全之opt，帳本R-SAFEOPT-1規則13)
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將強制關閉子進程及其子孫程序，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
  * @param {String} [opt.cwd=process.cwd()] 輸入子進程工作目錄字串，未給(undefined、null)用process.cwd()，給了而非非空字串(含'')以params回報、不起子進程(排程第553項)。注意本參數不影響agy之檔案可視範圍(agy以自身scratch目錄為工作區)，可視範圍由addDirs決定(未給addDirs時自動納入本目錄)
  * @param {String|Function} [opt.validate=undefined] 輸入stdout驗證規則字串或自訂驗證函數，規則字串支援'nonempty'、'json'、'min:100'，多規則可用逗號串接，自訂函數可回傳Promise(以resolve值判定，與子進程共用該次嘗試之timeoutMs)，拋錯或reject視同驗證失敗(OUTPUT_VALIDATION_FAILED，stderr前綴'validate threw: 訊息')，逾時亦同(前綴'validate timed out: did not settle within Ns')，durationMs含驗證時間，預設undefined代表不驗證
@@ -364,8 +346,12 @@ async function dispatchAntigravity(prompt, opt = {}) {
         addDirArgs.push('--add-dir', d)
     }
 
-    //extraArgs
-    let extraArgs = get(opt, 'extraArgs', null)
+    //extraArgs(可載權限、工具、設定檔、強度等旗標): 未給(undefined、null)為無; 給了而非字串陣列以params回報、不起子行程(修前非陣列或非字串元素被略過, 所要之限制旗標悄悄不見; 規則13)
+    let rargs = readArgsOpt(get(opt, 'extraArgs', null), 'extraArgs')
+    if (rargs.err !== '') {
+        return getErrorResult(rargs.err)
+    }
+    let extraArgs = rargs.args
 
     //readOnly為true時extraArgs不得自帶--settings(含=值與單橫線寫法): 不依賴agy對重複--settings之合併語意(未實測), 於spawn前以params拒絕(attempts 0)
     if (readOnly) {

@@ -1,4 +1,5 @@
 import isestr from 'wsemi/src/isestr.mjs'
+import stripVt from './stripVt.mjs'
 
 
 // opencodeDeny.mjs — opencode之`ask`權限被自動拒絕(整個工作階段結束、離開碼仍為0)之判讀(2026-11-22 排程第454項; 帳本R-OCDENY-1)
@@ -32,10 +33,6 @@ import isestr from 'wsemi/src/isestr.mjs'
 //簽章行: `permission requested: <類別> (<樣式>); auto-rejecting`(類別為英數與底線; 樣式可含括號)
 let RE_DENY_LINE = /permission requested:\s*([A-Za-z_][A-Za-z0-9_-]*)\s*\((.*)\)\s*;\s*auto-rejecting/
 
-//ANSI色碼(刻意比對控制字元ESC以去除色碼)
-// eslint-disable-next-line no-control-regex
-let RE_ANSI = /\u001b\[[0-9;]*m/g
-
 //單行與緩衝上限(逐行判讀, 超長行不判)
 let LINE_MAX = 4000
 
@@ -46,7 +43,7 @@ let DOOM_LOOP = 'doom_loop'
 /**
  * 判讀單一行是否為「ask被自動拒絕」之簽章行
  *
- * @param {String} line 輸入一行文字(可含ANSI色碼)
+ * @param {String} line 輸入一行文字(可含色碼、清行、游標移動等終端控制序列)
  * @returns {Object|null} 回傳{ category, pattern }(類別與樣式字串)，非簽章行回傳null
  * @example
  *
@@ -63,7 +60,7 @@ function parseDenyLine(line) {
     if (!isestr(line) || line.length > LINE_MAX) {
         return null
     }
-    let m = RE_DENY_LINE.exec(line.replace(RE_ANSI, ''))
+    let m = RE_DENY_LINE.exec(stripVt(line)) //去終端控制序列而非只去色碼: 清行、游標移動等控制碼夾在簽章字樣之間時, 只去色碼即認不出(見stripVt.mjs)
     if (m === null) {
         return null
     }

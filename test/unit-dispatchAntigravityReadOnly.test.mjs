@@ -161,7 +161,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             checkSafeOpts('antigravity', { readOnly: true, skipPermissions: false }),
             checkSafeOpts('antigravity', { readOnly: false }),
             checkSafeOpts('antigravity', {}),
-            checkSafeOpts('claude', { readOnly: 'x' }), //他 kind 不判
+            checkSafeOpts('codex', { readOnly: 'x' }), //無此選項之 kind 不判(claude 自 2026-12-24 起亦有 readOnly, 見 unit-dispatchClaudeReadOnly)
         ]
         assert.strict.deepEqual(r, [true, true, true, '', '', '', ''])
     })
@@ -178,7 +178,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
         assert.strict.deepEqual([r.ok, r.tried.map((t) => [t.providerId, t.errorType]), logOf(), tries.length], [false, [['agy:ro-bad', 'params']], [], 0])
     })
 
-    it('R10 內建 agy 條目(8 條)皆自帶 readOnly:true 與 skipPermissions:false、addDirs[.]; 其餘 kind 之內建條目不帶 readOnly', function() {
+    it('R10 內建 agy 條目皆自帶 readOnly:true 與 skipPermissions:false、addDirs[.]; 另只有 claude 條目帶 readOnly, 其餘 kind 不帶', function() {
         //2026-11-30 da762b(主控裁示第5項)新增 agy:gemini-4-neon-high、agy:gemini-4-carbon-high(欄位比照 Hydrogen, 緊接 Argon 之後; 見 unit-providersCodexAgyNewEntries): 5 → 7 條
         //2026-12-19 da1374(第1374項)新增 agy:gemini-helium-high(欄位比照 Hydrogen, 緊接 Carbon 之後; 見 unit-providersAgyHelium): 7 → 8 條
         //2026-12-23 da1472(第1472項)移除已下架之 agy:gemini-3.8-flash-high、agy:gemini-4-argon-high: 8 → 6 條
@@ -187,7 +187,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
         let r = [
             agy.map((p) => p.id),
             agy.every((p) => p.readOnly === true && p.skipPermissions === false && Array.isArray(p.addDirs) && p.addDirs.join() === '.'),
-            others.some((p) => Object.hasOwn(p, 'readOnly')),
+            [...new Set(others.filter((p) => Object.hasOwn(p, 'readOnly')).map((p) => p.kind))], //claude 條目之 readOnly 見 unit-dispatchClaudeReadOnly
         ]
         assert.strict.deepEqual(r, [[
             'agy:gemini-4-hydrogen-high',
@@ -196,7 +196,7 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
             'agy:gemini-helium-high',
             'agy:claude-sonnet-5-5-high',
             'agy:claude-opus-5-5-high',
-        ], true, false])
+        ], true, ['claude']])
     })
 
     it('R12 文件: README 載明 readOnly 選項列、第90條、防寫對照表之 antigravity 列與邊界段(只擋工作區外、真防寫之實測、command 缺一不可、需寫入者之覆寫); 不得再有「是否另收窄工作區待裁示」之過時敘述', function() {

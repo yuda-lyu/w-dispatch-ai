@@ -13,7 +13,7 @@ import onAttemptStart from './onAttemptStart.mjs'
 import { asText, REASON_NOT_SERIALIZABLE } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, checkConfigOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, readArgsOpt, checkConfigOpt } from './readSafeOpt.mjs'
 import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import parseOpencodeEvents from './parseOpencodeEvents.mjs'
@@ -298,7 +298,7 @@ function getFormatArg(args) {
  * @param {Boolean} [opt.useStoredAuth=true] 輸入未注入金鑰時是否沿用本機auth.json之登入布林值，false代表注入空憑證令本次以匿名存取(適用opencode之免費模型，避免結果隨本機登入帳號而異)；已同時給key與provider時不作用，預設true；給了而非布林(如'false'、0)者以params回報、不起子進程(不視為true沿用登入)
  * @param {Object|String} [opt.config=null] 輸入opencode設定內容物件或其JSON字串，將以OPENCODE_CONFIG_CONTENT逐次注入，供補上第三方provider之定義，預設null代表沿用使用者既有設定檔；未給(undefined、null)與''沿用既有設定，給了而非字串亦非一般物件(數字、布林、陣列、Map、函數、包裝物件等)以params回報、不起子進程(不悄悄沿用既有設定；既有設定內可載model與provider之預設，帳本R-SAFEOPT-1規則11)；不可讀(已撤銷之Proxy等)或不可序列化(BigInt、循環參照)者亦以params回報
  * @param {String} [opt.agent='build'] 輸入opencode代理名稱字串，預設'build'
- * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，將接於固定旗標之後，預設[]
+ * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，將接於固定旗標之後，預設[]；未給(undefined、null)為無，給了而非字串陣列(字串、數字、物件，或含非字串元素)以params回報、不起子進程(不略過；影響安全之opt，帳本R-SAFEOPT-1規則13)
  * @param {Object} [opt.env=undefined] 輸入本次調用額外注入之環境變數物件，同時給予key與provider時會再併入OPENCODE_AUTH_CONTENT，預設undefined；給了而非物件(字串、數字、陣列等)或不可讀者以params回報、不起子進程(不視為未給)；各變數之值須為字串(undefined代表移除該變數，合法；null、數字、布林、物件等以params回報，不轉成字面字串'null'、'123'等交子進程；帳本R-SAFEOPT-1規則11)
  * @param {Number|String} [opt.outputTokenMax=128000] 輸入單次回應輸出上限(token)正整數(數字或數字字串)，注入子進程環境OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX(reasoning與output合計，實際上限取此值與模型型錄limit.output之較小者；opencode自身預設32000)；給了有效值即蓋過呼叫端環境；未給(undefined、null)時，呼叫端環境(opt.env或process.env)已設有效值者原樣保留，否則用套件預設128000；給了而無效(0、負數、小數、非數字、''、Infinity、布林等)以params回報、不起子進程(不悄悄改用預設而使輸出上限與計費改變；帳本R-SAFEOPT-1規則11)；調高會使可用輸入約減少同量，見outputTokenMax.mjs檔頭，預設128000
  * @param {Boolean} [opt.continueLoopOnDeny=false] 輸入是否把`experimental.continue_loop_on_deny: true`併入注入之config布林值(排程第454項)，true代表`ask`權限被自動拒絕時只把錯誤交回模型、工作階段續跑(權限規則不變)，非true視為未給；預設false(不開)：被拒即結束者由本轉接器回errorType 'denied'(見檔頭【ask被自動拒絕】)。唯讀條目(edit deny、bash ask)不建議加：被鎖擋下之回覆會變成「看似成功」而遞補鏈不換家。config為JSON字串時須可解析為物件(否則以params回報)，其`experimental`下之其他鍵保留
@@ -410,8 +410,12 @@ async function dispatchOpencode(prompt, opt = {}) {
         agent = DEFAULT_AGENT
     }
 
-    //extraArgs
-    let extraArgs = get(opt, 'extraArgs', null)
+    //extraArgs(可載權限、工具、設定檔、強度等旗標): 未給(undefined、null)為無; 給了而非字串陣列以params回報、不起子行程(修前非陣列或非字串元素被略過, 所要之限制旗標悄悄不見; 規則13)
+    let rargs = readArgsOpt(get(opt, 'extraArgs', null), 'extraArgs')
+    if (rargs.err !== '') {
+        return getErrorResult(rargs.err)
+    }
+    let extraArgs = rargs.args
 
     //截斷偵測(detectTruncation, 預設false): 預設格式下終止原因不可見, 須改用`--format json`事件流(見parseOpencodeEvents.mjs檔頭);
     //呼叫端未自給--format時由本轉接器加上並把輸出還原為預設格式(rewrite); 呼叫端自給json者視為要原始事件, 不改寫輸出只加判定欄位; 自給其他格式者無從偵測

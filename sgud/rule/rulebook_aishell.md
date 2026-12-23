@@ -14,7 +14,7 @@
   3. **遞補歷程耗時 `toFixed(1)`、冷卻分鐘數 `Math.round(cooldownMs / 60000)`**(原契約 `core/ai/logAiOutcome.mjs:75,117`):盤點 `Grep "toFixed\|Math.round" src/wkf/logAiOutcome.mjs`.`cooldownMs` 無效(非數字、非有限、≤ 0)時寫「冷卻視窗內」;不足 30 秒者 `Math.round` 得 `0 分鐘內`(原契約如此,未另加特例).**刻意不套(保留 1.0.63 擴充,專案方不反對)**:金鑰冷卻行(`scope==='key'`,「降至組內最後」)與「冷卻視窗內」字樣.
   4. **`createAiCaller.callAI` 零供應商 `error`**(原契約 `core/ai/caller.mjs:97,18-20`):`無可用的 AI 供應商${skipped.length ? `（${skipped.join('、')}）` : ''}`,只列 skipped(各形如 `id（ENVVAR 無金鑰）`),missing 不進 error(由 `providersMissing` 與 `logAiOutcome` 之 ERROR 行表達).`providersSkipped`/`providersMissing`/`attempts`/`tried` 不變.
   5. **`makeArrayCoverageValidator` 之 `indices` 非陣列**(原契約 `core/ai/parsers.mjs:118`):`TypeError('makeArrayCoverageValidator 之 indices 須為陣列')`.
-  盤點/重跑:`npx mocha --no-parallel test/unit-execShellContract.test.mjs test/unit-logAiOutcome.test.mjs test/unit-createAiCaller.test.mjs test/unit-makeArrayCoverageValidator.test.mjs`(經 `node C:/opensrcOper/tools/quiet-run.mjs --lock`).
+  盤點/重跑:`npx mocha --no-parallel test/unit-execShellContract.test.mjs test/unit-logAiOutcome.test.mjs test/unit-createAiCaller.test.mjs test/unit-makeArrayCoverageValidator.test.mjs`(經主控之測試閘 `quiet-run.mjs --lock`).
 
 ## R-CATALOGUE-1 目錄展開(`src/resolveCatalogue.mjs`)
 
@@ -24,7 +24,7 @@
 3. `resolveCatalogue(opt)`:`env` 為物件則用之,否則 `envFile` 有給才 `readEnvFile`,皆無交 `resolveProviders` 預設(`process.env`);逾時 patch 與 `opt.patch` 逐 id 淺合併、`opt.patch` 優先;回 `{ merged, env, resolved }`,`resolved` 即 `resolveProviders` 原始回傳(含 `warnings`).**(推定)** 皆無 env 時回傳之 `env` 為 `null`(不回 `process.env` 之參照,避免日誌誤傾印).`resolveProviders` 之 `splitSemicolon` 未開放(契約未列).
 4. 訊息字面保留(執行殼時代鍵名 `ai.extraProviders`),不改字——專案端與使用端有測試以字樣比對;改字須另案並通知使用端.
 
-盤點/重跑:`npx mocha --no-parallel test/unit-resolveCatalogue.test.mjs`(21 條;經 `node C:/opensrcOper/tools/quiet-run.mjs --lock`).建議檔 §7-2 驗收:`unit-resolveCatalogue` 之「逐id逾時優先於條目自帶…」.
+盤點/重跑:`npx mocha --no-parallel test/unit-resolveCatalogue.test.mjs`(21 條;經主控之測試閘 `quiet-run.mjs --lock`).建議檔 §7-2 驗收:`unit-resolveCatalogue` 之「逐id逾時優先於條目自帶…」.
 
 ## R-CALLER-1 原始遞補呼叫器(`src/createAiCaller.mjs`)
 

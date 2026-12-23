@@ -25,7 +25,7 @@
 
 ## R-OWNOPT-3 合併語意:`undefined` 視為未給(第 1158 項②;dspec K3)
 
-1. **規則**:兩層以上之設定合併(共用 ← 條目、defaults ← 呼叫端、callOpt ← 階段規格、patch ← 型錄)一律經 `mergeOwn`:後者之值為 `undefined` 者視為未給,**不蓋掉**前者之值(修前之展開語法 `{ ...a, ...b }` 會以 `undefined` 蓋掉);`null` 與其他值照常覆蓋(`null` 為「給了」,下游依各鍵之無效處置視為未給或拒絕)。
+1. **規則**:兩層以上之設定合併(共用 ← 條目、defaults ← 呼叫端、callOpt ← 階段規格、patch ← 型錄)一律經 `mergeOwn`:後者之值為 `undefined` 者視為未給,**不蓋掉**前者之值〔2026-12-24 起載有防寫設定之鍵(`LOCK_KEYS`:`readOnly`、`sandbox`、`config`)之 `null` 亦同,見 `rulebook_claudelock.md` 第 5 點〕(修前之展開語法 `{ ...a, ...b }` 會以 `undefined` 蓋掉);`null` 與其他值照常覆蓋(`null` 為「給了」,下游依各鍵之無效處置視為未給或拒絕)。
 2. **站點全集**(2026-12-14 之行號;`git grep -n "mergeOwn(" -- src` 可重盤):`dispatchAiFallback.mjs:948`、`:1148`(共用 ← 條目)、`dispatchAiWkf.mjs:138`、`:153`、`:156`、`:159`、`:162`(defaults ← 呼叫端、綁定函數)、`wkf/callAiWithFallback.mjs:109`、`:302`、`:306`、`wkf/runFanout.mjs:151`、`:179`、`:194`、`wkf/runFanoutPipeline.mjs:95`、`wkf/runRolePipeline.mjs:135`、`:152`、`resolveCatalogue.mjs:91`、`:263`、`resolveProviders.mjs:232`、`:238`、`quota/getQuotaCodex.mjs:418`、`:440`、`cliSpawnGate.mjs:489`、`runExecCli.mjs:606`。
 3. **對應測試**:`unit-ownOptNested`「合併語意(N4)」9 案、`unit-ownObj`(`mergeOwn` 各案)。
 4. **等價註記**:經 `readOwnOpt` 取得之快照本就丟棄 `undefined` 值(`if (v !== undefined) o[k] = v`),故少數站點於「兩邊皆為快照」時 `Object.assign` 與 `mergeOwn` 行為相同;仍一律用 `mergeOwn`(單一寫法、不依賴上游已丟棄)。mutcheck 之等價判定見 `state_ownopt.md` 〇之21。

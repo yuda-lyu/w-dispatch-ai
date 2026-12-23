@@ -6,6 +6,7 @@ import isestr from 'wsemi/src/isestr.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
+import stripVt from './stripVt.mjs'
 import providersDefault from './providers.mjs'
 import runExecCli from './runExecCli.mjs'
 import getErrorType from './getErrorType.mjs'
@@ -53,9 +54,6 @@ let DEFAULT_TIMEOUT_MS = 30000
 //opencode自家provider之model前綴(`opencode models`以provider/model逐行列出)
 let OC_PREFIX = 'opencode/'
 
-//ANSI控制序列(終端上色), 以char code組成避免於正規表示式字面寫控制字元
-let ANSI_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*[A-Za-z]`, 'g')
-
 //模型id行: provider/model, 兩段以上以斜線相連, 不含空白(排除橫幅與警告行)
 let MODEL_LINE_RE = /^[A-Za-z0-9][\w.-]*(\/[\w.:+-]+)+$/
 
@@ -72,7 +70,7 @@ function isFreeText(s) {
 
 
 /**
- * 解析`opencode models`之stdout為模型id陣列(去色、逐行、僅取符合provider/model形狀者、去重並保留順序)
+ * 解析`opencode models`之stdout為模型id陣列(去終端控制序列、逐行、僅取符合provider/model形狀者、去重並保留順序)
  *
  * @param {String} stdout 輸入`opencode models`之標準輸出字串
  * @returns {Array} 回傳模型id字串陣列
@@ -80,7 +78,8 @@ function isFreeText(s) {
 function parseModelIds(stdout) {
     let ids = []
     let seen = new Set()
-    for (let s of sep(String(stdout).replace(ANSI_RE, ''), '\n')) { //切行、修剪(含行尾\r)、去空行
+    //去終端控制序列而非只去色碼: 游標顯隱、標題等控制碼留在行首時該行不符provider/model形狀, 其模型即被當成未列出(見stripVt.mjs)
+    for (let s of sep(stripVt(stdout), '\n')) { //切行、修剪(含行尾\r)、去空行
         if (MODEL_LINE_RE.test(s) && !seen.has(s)) {
             seen.add(s)
             ids.push(s)
@@ -114,7 +113,7 @@ function normalizeQueryResult(v) {
     let t = getErrorType(v)
     let errorType = t === 'spawn' ? 'notfound' : (t === 'timeout' ? 'timeout' : 'exit')
     let err = isestr(v.error) ? v.error : 'unknown error'
-    let tail = isestr(v.stderr) ? v.stderr.replace(ANSI_RE, '').trim() : ''
+    let tail = isestr(v.stderr) ? stripVt(v.stderr).trim() : ''
     return { ok: false, stdout: '', errorType, error: strTruncate(`${err}${tail !== '' ? ` | ${tail}` : ''}`, 500) }
 }
 

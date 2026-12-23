@@ -716,7 +716,7 @@
 let OC_READONLY = { edit: 'deny', bash: 'ask' }
 
 
-//claude條目共用之機械防寫(單一來源): 白名單而非黑名單。
+//claude條目共用之機械防寫: 各條目給readOnly: true, 由dispatchClaude加上白名單旗標(旗標之單一來源為claudeArgs.mjs之READ_ONLY_ARGS): 白名單而非黑名單。
 //  原為黑名單['--disallowedTools','Write,Edit,NotebookEdit,Bash'], 2026-09-23金絲雀實測已失效——
 //  Windows版Claude Code(2.1.280)另有PowerShell工具不在黑名單內, opus-5.5與sonnet皆改用
 //  PowerShell之Set-Content寫檔落地(以--output-format stream-json之tool_use確認); 此外工具清單尚含
@@ -725,16 +725,18 @@ let OC_READONLY = { edit: 'deny', bash: 'ask' }
 //  --tools Read,Glob,Grep  只開放讀檔三工具(內建工具之白名單);
 //  --strict-mcp-config     排除所有MCP工具(--tools不管MCP, 單用時claude.ai Docs之寫入工具仍在)。
 //  同日實測: 工具清單恰為Glob,Grep,Read; 要求寫檔(含指明可用PowerShell)未落地; 讀檔正常作答。
-//  代價: 失去WebFetch/WebSearch等網路讀取工具; 需要時於條目覆寫extraArgs自行加入。
+//  代價: 失去WebFetch/WebSearch等網路讀取工具; 需要時於條目覆寫readOnly為false, 並於extraArgs自給所要之工具白名單。
+//  以選項而非extraArgs表示之理由: 條目之extraArgs被覆寫(patch、extraProviders)時是整組取代, 鎖與強度會一併消失而無任何訊息; 現覆寫其他欄位皆不影響鎖,
+//  要關閉須明給readOnly: false(給null視為未給, 見ownObj.mjs之LOCK_KEYS); extraArgs自帶同類旗標者以params拒絕。
+//  各條目另給extraArgs: []: 呼叫層共用之extraArgs(可能是寫給他家CLI之旗標)不流入本群條目, 要另加旗標者於條目覆寫extraArgs。
 //  邊界(2026-09-23查官方permissions文件): 此鎖只管模型可用之工具; 資料夾未受信任時-p仍會執行該專案
 //  .claude/settings.json之hooks與env(官方列為「Used」)。於不信任之目錄派工可於條目另加
 //  '--setting-sources user'(同日實測可與本鎖及skip並用); 更嚴之'--restricted'須搭配skipPermissions:false
 //  (restricted拒絕bypassPermissions, 同日實測帶skip即報錯)。勿帶--bare(不讀OAuth登入, 見dispatchClaude檔頭)。
-let CLAUDE_READONLY = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
 
 
 //各條目之思考強度(單一來源, 2026-09-30使用者指示一律high): 各家參數不同, 條目引用下列常數而不手寫。
-//  claude   --effort(low/medium/high/xhigh/max): 未給時-p實測為medium(Claude Code 2.1.285, session紀錄之effort欄)。
+//  claude   條目欄位effort(由dispatchClaude轉為--effort; low/medium/high/xhigh/max): 未給時-p實測為medium(Claude Code 2.1.285, session紀錄之effort欄)。
 //  codex    --config model_reasoning_effort: 未給時沿用執行機之~/.codex/config.toml(本機為high), 再無則為模型預設
 //           (app-server model/list之defaultReasoningEffort, gpt-6.1-sol與gpt-6.1-terra皆為low)——明給令條目不隨安裝機之設定而變;
 //           同日實測--config覆寫優先於config.toml(給low時session記為low)。
@@ -756,14 +758,13 @@ let CLAUDE_READONLY = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
 //  anthropic: REST(kind api-anthropic)  條目欄位effort(轉為body.output_config.effort, 2026-10-24): 未給時API依模型預設——Opus 5.6、Sonnet 5.6與Haiku 5.5皆為medium(非high; Fable 5.2為high;
 //           Sonnet 5.5時期為high)——故各條皆明給EFFORT; 各模型皆為自適應思考(省略thinking即開), Opus 5.6、Sonnet 5.6與Fable 5.2不可關閉(disabled、budget_tokens、between_tools皆回400),
 //           條目不送thinking也不得以disabled關閉(上方測試守門)。
-//           claude-api:(CLI)同claude:條目以--effort表示。
+//           claude-api:(CLI)同claude:條目以欄位effort表示。
 //  agy      以模型slug之檔位表示(gemini-4-hydrogen-high、gemini-4-neon-high、gemini-4-carbon-high、gemini-helium-high、claude-sonnet-5-5-high、claude-opus-5-5-high), 不另帶--effort
 //           (與slug檔位不一致時agy報conflicts)。各模型可選檔位因模型而異(2026-11-13: Gemini 4 Hydrogen為low/medium/high/xhigh; 2026-11-30: Neon同、Carbon為low/medium/high; 2026-12-19: Helium為low/medium/high/xhigh; 本目錄取high),
 //           以`agy -p /effort --model <slug> --output-format json`之available查(不耗額度; Git Bash下須加MSYS_NO_PATHCONV=1,
 //           否則/effort被改寫成路徑而當成提示詞送出)。
-//  注意: 條目覆寫extraArgs時須一併帶上本常數(與防寫常數), 否則回退各CLI之預設強度(codex條目之防寫為獨立之sandbox欄位, 不在extraArgs, 覆寫時只需帶強度)。
+//  注意: codex與opencode條目之強度在extraArgs, 覆寫extraArgs時須一併帶上, 否則回退各CLI之預設強度; claude條目之強度與防寫、codex條目之防寫(sandbox)皆為獨立欄位, 覆寫extraArgs不影響。
 let EFFORT = 'high'
-let CLAUDE_EFFORT = ['--effort', EFFORT]
 let CODEX_EFFORT = ['--config', `model_reasoning_effort="${EFFORT}"`]
 let OC_EFFORT = ['--variant', EFFORT]
 
@@ -1241,7 +1242,9 @@ let providers = [
         id: 'claude:sonnet', //當前為5.6
         model: 'sonnet',
         kind: 'claude',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
         //官方2026-09-28發布Sonnet 5.5; 2026-09-30於Claude Code 2.1.285以modelUsage實測別名已指向claude-sonnet-5-5。
         //2026-12-21發布Sonnet 5.6; 2026-12-22於Claude Code 2.1.354以modelUsage實測別名已指向claude-sonnet-5-6。
         //用別名則新版Sonnet發布即自動切換(與opus-5.6寫全名之取捨見該條)
@@ -1250,7 +1253,9 @@ let providers = [
         id: 'claude:opus-5.6',
         model: 'claude-opus-5-6',
         kind: 'claude',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
         //2026-09-23新增Opus 5.5(官方2026-09-22發布, API id claude-opus-5-5): Claude Code 2.1.280實測4.9~5.1s,
         //以--output-format json之modelUsage確認實際服務模型為claude-opus-5-5。
         //2026-12-22(da1446)換為Opus 5.6(官方2026-12-21發布, API id claude-opus-5-6): Claude Code 2.1.354以--output-format json之modelUsage
@@ -1262,7 +1267,9 @@ let providers = [
         id: 'claude:haiku-5.5',
         model: 'claude-haiku-5-5',
         kind: 'claude',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
         //2026-12-15新增Haiku 5.5之訂閱登入態版(使用者指示; 原只有API計費之claude-api:haiku-5.5、anthropic:haiku-5.5): 欄位比照claude:opus-5.6, 寫全名之理由同該條。
         //〔本機 lh1252〕(Claude Code 2.1.347, 經dispatchAiFallback、本條目設定、quotaGate:false, 工作夾為自成git之空夾): 簡答4.4s回OK、推理題2.6s答對、讀中文檔3.2s正確、
         //要求寫檔7.6s未落地(Write未開放); 另加--output-format json以modelUsage確認實際服務模型為claude-haiku-5-5
@@ -1271,7 +1278,9 @@ let providers = [
         id: 'claude:fable-5.2',
         model: 'claude-fable-5-2',
         kind: 'claude',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
         //2026-12-23新增Fable 5.2之訂閱登入態版(da1472; 依據見檔頭2026-12-23 da1472紀錄): 欄位比照claude:opus-5.6, 寫全名之理由同該條。
         //訂閱登入可用(2026-12-23以Claude Code訂閱實際呼叫一次成功: contextWindow 1000000、maxOutputTokens 128000); 使用此型號須允許30天資料保留(見檔頭2026-12-23 da1472紀錄)。
         //額度查詢另有「7天(Fable)」視窗(getQuotaClaude之scope), 訂閱額度閘依條目model計入該視窗(subQuotaGate)
@@ -1381,7 +1390,7 @@ let providers = [
     //══ 以下八條為「計費條目」(Anthropic Console之API金鑰, 全取遞補時最後才輪到; 先CLI後REST) ══
     //claude-api:四條(2026-10-24新增三條, 使用者指示; 2026-12-23加fable-5.2): Claude Code CLI + Anthropic Console之API金鑰計費(與上方claude:訂閱條目同CLI、不同計費路徑, 故為不同供應商)。
     //key由resolveProviders自.env的ANTHROPIC_KEYS展開、dispatchAiFallback逐把注入, dispatchClaude只放進該次子進程環境並移除其他憑證變數與繼承之父Claude Code session連結變數(於Claude Code工作階段內呼叫時, 否則子claude沿用父登入而無視key; 見該檔檔頭);
-    //防寫白名單與強度同claude:條目(CLAUDE_READONLY、CLAUDE_EFFORT)。模型寫完整ID(API計費下別名隨CLI版本漂移, 固定ID令計費與行為可預期)。
+    //防寫與強度同claude:條目(readOnly: true、effort)。模型寫完整ID(API計費下別名隨CLI版本漂移, 固定ID令計費與行為可預期)。
     //官方定價(官方文件pricing頁, 2026-12-22; Fable為2026-12-23)每百萬token: Opus 5.6 $4/$20、Sonnet 5.6 $2/$10、Haiku 5.5 $0.10/$0.50(提示詞≤100K tokens)、Fable 5.2 $8/$40。
     //驗證確實走API金鑰: extraArgs加['--output-format','stream-json','--verbose'], 首個system/init事件之apiKeySource須為'ANTHROPIC_API_KEY'。
     //限流/額度不足(2026-10-25起): 帶key之CLI失敗結果加failureKind(stream-json之assistant.error／api_error_status與Claude Code 2.1.302內嵌字樣; 字樣除「Credit balance is too low」外未實測),
@@ -1393,28 +1402,36 @@ let providers = [
         model: 'claude-opus-5-6',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
     },
     {
         id: 'claude-api:sonnet-5.6',
         model: 'claude-sonnet-5-6',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
     },
     {
         id: 'claude-api:haiku-5.5',
         model: 'claude-haiku-5-5',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
     },
     {
         id: 'claude-api:fable-5.2',
         model: 'claude-fable-5-2',
         kind: 'claude',
         envVar: 'ANTHROPIC_KEYS',
-        extraArgs: [...CLAUDE_READONLY, ...CLAUDE_EFFORT],
+        readOnly: true,
+        effort: EFFORT,
+        extraArgs: [],
         //2026-12-23新增(da1472; 未發真實請求): 置本群最末(單價為同群最高); 使用此型號須允許30天資料保留, 見anthropic:fable-5.2
     },
     //anthropic:四條(2026-10-24新增三條, 使用者指示; 2026-12-23加fable-5.2): REST直呼Anthropic Messages API(POST https://api.anthropic.com/v1/messages), 純文字生成、以Console之API金鑰計費。

@@ -16,15 +16,16 @@ netGuard()
 //   claude:sonnet(別名條目)之id與model不變; haiku三條與agy:claude-*-5-5-high不動(agy 1.6.1型錄尚無5.6)。
 
 
-let readonly = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config']
-let effort = ['--effort', 'high']
-let cli = [...readonly, ...effort]
+//CLI條目之防寫與強度欄位(2026-12-24起為獨立欄位; 前此兩者之旗標放在extraArgs)
+let cli = { readOnly: true, effort: 'high', extraArgs: [] }
+//上列欄位改版前之寫法, 供還原後比對雜湊
+let cliBefore = { extraArgs: ['--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--effort', 'high'] }
 
 //五個新條目之完整內容(逐欄; 多或少一欄即紅)
 let NEW = {
-    'claude:opus-5.6': { id: 'claude:opus-5.6', model: 'claude-opus-5-6', kind: 'claude', extraArgs: cli },
-    'claude-api:opus-5.6': { id: 'claude-api:opus-5.6', model: 'claude-opus-5-6', kind: 'claude', envVar: 'ANTHROPIC_KEYS', extraArgs: cli },
-    'claude-api:sonnet-5.6': { id: 'claude-api:sonnet-5.6', model: 'claude-sonnet-5-6', kind: 'claude', envVar: 'ANTHROPIC_KEYS', extraArgs: cli },
+    'claude:opus-5.6': { id: 'claude:opus-5.6', model: 'claude-opus-5-6', kind: 'claude', ...cli },
+    'claude-api:opus-5.6': { id: 'claude-api:opus-5.6', model: 'claude-opus-5-6', kind: 'claude', envVar: 'ANTHROPIC_KEYS', ...cli },
+    'claude-api:sonnet-5.6': { id: 'claude-api:sonnet-5.6', model: 'claude-sonnet-5-6', kind: 'claude', envVar: 'ANTHROPIC_KEYS', ...cli },
     'anthropic:opus-5.6': { id: 'anthropic:opus-5.6', model: 'claude-opus-5-6', kind: 'api-anthropic', envVar: 'ANTHROPIC_KEYS', effort: 'high' },
     'anthropic:sonnet-5.6': { id: 'anthropic:sonnet-5.6', model: 'claude-sonnet-5-6', kind: 'api-anthropic', envVar: 'ANTHROPIC_KEYS', effort: 'high' },
 }
@@ -81,10 +82,11 @@ describe('內建Claude條目: Opus 5.6／Sonnet 5.6(2026-12-22 da1446)', functio
         ])
     })
 
-    it('只改了id與model: 把新id與型號換回舊值後, 逐條雜湊與改名前之目錄相同(其餘欄位未動)', function() {
+    it('只改了id與model(CLI條目另把防寫與強度自extraArgs移為欄位): 把新id、型號與該三欄換回舊寫法後, 逐條雜湊與改名前之目錄相同(其餘欄位未動)', function() {
         let got = Object.entries(RENAMED).map(([oldId, newId]) => {
-            let p = byId(newId)
-            return [oldId, hashOf({ ...p, id: oldId, model: p.model.replace(/-5-6$/, '-5-5') })]
+            let { readOnly, effort, extraArgs, ...rest } = byId(newId)
+            let old = rest.kind === 'claude' ? cliBefore : { effort }
+            return [oldId, hashOf({ ...rest, ...old, id: oldId, model: rest.model.replace(/-5-6$/, '-5-5') })]
         })
         assert.strict.deepEqual(got, Object.entries(HASH_BEFORE))
     })

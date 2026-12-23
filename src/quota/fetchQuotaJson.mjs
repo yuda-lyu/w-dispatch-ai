@@ -1,12 +1,11 @@
 import get from 'lodash-es/get.js'
 import isestr from 'wsemi/src/isestr.mjs'
-import isstr from 'wsemi/src/isstr.mjs'
 import getErrorMessage from 'wsemi/src/getErrorMessage.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
-import isfun from 'wsemi/src/isfun.mjs'
 import { quietReader } from '../readOwnOpt.mjs'
 import readTimerMs from '../readTimerMs.mjs'
+import readBodyCapped from '../readBodyCapped.mjs'
 import dfQuotaTimeoutMs from './dfQuotaTimeoutMs.mjs'
 import redactText from '../redactText.mjs'
 import { errField } from '../callUserFn.mjs'
@@ -26,84 +25,14 @@ import { snapOwn, ownRead } from '../ownObj.mjs'
 //
 // 【為何有redact與maxBodyBytes】錯誤訊息會夾帶回應本文片段, 若對端把請求標頭回顯(除錯頁、代理錯誤頁),
 //   權杖或帳號ID便會流入log; 呼叫端把機密值交給redact, 進訊息前一律替換。本文大小上限則防止
-//   異常回應(例如導向到整頁HTML或無限串流)撐爆記憶體; 額度端點正常回應不到10KB, 1MB綽綽有餘。
+//   異常回應(例如導向到整頁HTML或無限串流)撐爆記憶體; 額度端點正常回應不到10KB, 1MB綽綽有餘;
+//   讀取本體並設上限之實作與REST轉接器共用單一來源(../readBodyCapped.mjs)。
 //   兩者皆參考同類工具codex-reset-checker之做法。遮蔽規則與REST轉接器共用單一來源(../redactText.mjs);
 //   網路層錯誤之訊息另附cause.code(2026-10-14起; undici之message僅為'fetch failed', 不附碼則無從分辨連線拒絕、DNS或憑證錯誤)。
 
 
 //回應本文預設上限位元組
 let DEFAULT_MAX_BODY_BYTES = 1048576
-
-
-/**
- * 解析content-length標頭值(2026-12-15 da1221 第5項)
- *
- * 只收純十進位數字字串(去前後空白後), 其餘一律視為「未給」(回null), 由其後之串流上限把關:
- * 修前以Number()轉換, 對'abc'得NaN而悄悄略過預檢(意圖不明), 對'1e9'、'Infinity'、'0x10'、'-5'、'1.5'等非標準寫法則依JS數值語法解讀,
- * 與HTTP規格之1*DIGIT不一致(合法之content-length只有十進位非負整數)。多值('5, 5')亦非單一十進位數字, 視為未給。
- *
- * @param {*} v 輸入標頭值(Headers.get之回傳: 字串或null)
- * @returns {Number|null} 回傳非負整數(可為超過安全整數之近似值, 供與上限比大小), 無效或未給為null
- */
-function parseContentLength(v) {
-    if (!isstr(v)) {
-        return null
-    }
-    let s = v.trim()
-    if (!/^[0-9]+$/.test(s)) {
-        return null
-    }
-    return Number(s)
-}
-
-
-/**
- * 讀取回應本文, 超過上限即中止
- *
- * @param {Object} r 輸入fetch之Response
- * @param {Number} maxBytes 輸入上限位元組
- * @returns {Promise} 回傳物件{ok, text, bytes}, 超限時ok為false且bytes為已讀位元組(或content-length)
- */
-async function readBodyCapped(r, maxBytes) {
-
-    //content-length, 先擋明顯超限者, 不必開始讀; 無效或未給者(null)不預檢, 仍走下方之串流上限
-    let cl = parseContentLength(r.headers.get('content-length'))
-    if (cl !== null && cl > maxBytes) {
-        return { ok: false, text: '', bytes: cl }
-    }
-
-    //無串流介面時退回text(), 讀完再量
-    let body = r.body
-    if (!body || !isfun(body.getReader)) {
-        let t = await r.text()
-        let n = Buffer.byteLength(t)
-        if (n > maxBytes) {
-            return { ok: false, text: '', bytes: n }
-        }
-        return { ok: true, text: t, bytes: n }
-    }
-
-    //串流讀取, 邊讀邊量, 超限即取消
-    let reader = body.getReader()
-    let chunks = []
-    let total = 0
-    while (true) {
-        let { done, value } = await reader.read()
-        if (done) {
-            break
-        }
-        total += value.byteLength
-        if (total > maxBytes) {
-            try {
-                await reader.cancel()
-            }
-            catch (err) {}
-            return { ok: false, text: '', bytes: total }
-        }
-        chunks.push(Buffer.from(value))
-    }
-    return { ok: true, text: Buffer.concat(chunks).toString('utf8'), bytes: total }
-}
 
 
 /**
@@ -244,7 +173,7 @@ async function fetchQuotaJson(url, opt = {}) {
                 ac.abort()
                 return rs(false, r.status, null, `response body too large: ${rb.bytes} bytes over limit ${maxBodyBytes}`, 'toolarge')
             }
-            text = rb.text
+            text = rb.raw.toString('utf8')
         }
         catch (err) {
             if (errField(err, 'name') === 'AbortError') {

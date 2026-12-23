@@ -15,6 +15,7 @@ import { secretHeaderValues, redactApiKeyText, redactDeep } from './redactText.m
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { safeValidateAsync } from './checkTruncation.mjs'
 import describeNonJsonBody from './describeNonJsonBody.mjs'
+import readBodyCapped, { MAX_REST_BODY_BYTES, BODY_TOO_LARGE } from './readBodyCapped.mjs'
 import { readAttemptHints } from './attemptDeadline.mjs'
 import retryRestCall from './retryRestCall.mjs'
 import mergeHeaders from './mergeHeaders.mjs'
@@ -127,6 +128,7 @@ async function callOnce(url, headers, bodyText, ids, timeoutMs, validator, secre
     let res = null
     let raw = new Uint8Array(0)
     let txt = ''
+    let tooLarge = false //本體是否逾上限(MAX_REST_BODY_BYTES; 見readBodyCapped.mjs)
     try {
         res = await fetch(url, {
             method: 'POST',
@@ -134,7 +136,12 @@ async function callOnce(url, headers, bodyText, ids, timeoutMs, validator, secre
             body: bodyText,
             signal: controller.signal,
         })
-        raw = new Uint8Array(await res.arrayBuffer())
+        let rb = await readBodyCapped(res, MAX_REST_BODY_BYTES)
+        tooLarge = !rb.ok
+        if (tooLarge) {
+            controller.abort() //不再收其餘本體
+        }
+        raw = rb.raw
         txt = new TextDecoder('utf-8').decode(raw)
     }
     catch (err) {
@@ -151,6 +158,15 @@ async function callOnce(url, headers, bodyText, ids, timeoutMs, validator, secre
         return mkResult({ error: `FETCH_ERROR: ${cause}`, errorType: 'fetch' })
     }
     clearTimeout(timer)
+
+    //本體逾上限(不論HTTP狀態): 內容已捨棄, 以既有之「回應無效」類回報; 遞補層於HTTP 2xx時據前綴整組跳過(見readBodyCapped.mjs)
+    if (tooLarge) {
+        return mkResult({
+            code: res.status,
+            error: BODY_TOO_LARGE,
+            errorType: 'invalid-response',
+        })
+    }
 
     //HTTP非2xx, 原始回應本體放stderr(401/400之detail.message、422之detail陣列皆在其中)
     if (!res.ok) {

@@ -3,6 +3,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import trim from 'wsemi/src/trim.mjs'
+import stripVt from './stripVt.mjs'
 import { parseJsonLine } from './parseJsonLines.mjs'
 import { normalizeFinishReason, TRUNCATION_REASONS } from './checkTruncation.mjs'
 
@@ -35,18 +36,13 @@ import { normalizeFinishReason, TRUNCATION_REASONS } from './checkTruncation.mjs
 let EOL = os.EOL
 
 
-//ANSI色碼(刻意比對控制字元ESC以去除色碼)
-// eslint-disable-next-line no-control-regex
-let RE_ANSI = /\u001b\[[0-9;]*m/g
-
-
 //已知事件類型(opencode 1.19.5 run --format json): 其餘類型(含日後新增者)略過、不計入hasEvents——
 //整串都不是已知類型時(例如日後改名)hasEvents為false, 呼叫端沿用原輸出, 不會把一串未識別之事件當成「回應為空」
 let KNOWN_TYPES = ['step_start', 'step_finish', 'text', 'reasoning', 'error', 'tool_use']
 
 
 /**
- * 還原一個錯誤事件之人讀訊息(取error.data.message, 否則error.name, 再否則'unknown error'; 去ANSI色碼與開頭之'Error: ')
+ * 還原一個錯誤事件之人讀訊息(取error.data.message, 否則error.name, 再否則'unknown error'; 去終端控制序列與開頭之'Error: ')
  *
  * @param {Object} err 輸入錯誤事件之error欄位
  * @returns {String} 回傳訊息字串
@@ -59,7 +55,7 @@ function errorMessageOf(err) {
     if (!isestr(msg) || msg.trim() === '') {
         msg = 'unknown error'
     }
-    msg = msg.replace(RE_ANSI, '').trim()
+    msg = stripVt(msg).trim() //去終端控制序列而非只去色碼: 游標移動、清行等控制碼留在行首時, 下方之'Error: '前綴比對失敗(見stripVt.mjs)
     if (msg.startsWith('Error: ')) {
         msg = msg.slice(7)
     }

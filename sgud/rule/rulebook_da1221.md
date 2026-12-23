@@ -29,6 +29,8 @@
 
 ## R-FETCHQUOTA-1 `fetchQuotaJson` 之 `content-length` 明確判定
 
+> 2026-12-24:判定件 `parseContentLength` 移至 `src/readBodyCapped.mjs`,四家 REST 與金鑰探測共用(R-BODYCAP-1,`rulebook_response.md`);規則不變.
+
 1. **規則**:`content-length` 只收純十進位數字字串(`/^[0-9]+$/`,去頭尾空白後);非字串、空字串、`1e9`、`Infinity`、`0x10`、小數、負數、含雜字元者**視為未給**,不略過預檢亦不當成超大,仍走串流上限(`maxBodyBytes`).有效值大於上限者預檢即拒(`toolarge`).
 2. **對應測試**:`unit-fetchQuotaJsonContentLength`(7 案;修前鏡像 2 紅 5 綠);既有 `unit-fetchQuotaJson`(8 案)不變.
 3. **mutcheck 等價註記**:`cl !== null` 之守衛於行為上冗餘(`null > n` 為 false,`maxBytes` 恆 ≥ 1)、正則 `[0-9]+` 改 `[0-9]*` 亦同(空字串轉 0 不大於上限);二者保留為可讀性與防禦.

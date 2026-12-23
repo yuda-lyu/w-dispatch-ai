@@ -45,7 +45,7 @@
 
 - 旗標組裝:`Grep "readOnly|READ_ONLY" src/dispatchAntigravity.mjs`——`--settings` 只出現在 `readOnly ? […] : []` 一處;`OWN_KEYS` 含 `readOnly`(不外傳 execCli)。
 - 安全 opt 判定:`Grep "readOnly" src/readSafeOpt.mjs`——`SAFE_SPEC.antigravity` 含 `['readOnly','bool']`。
-- 內建條目:`Grep "readOnly: true" src/providers.mjs`——恰 5 筆,皆在 `kind:'antigravity'` 條目內。
+- 內建條目:`Grep "^\s+readOnly: true" src/providers.mjs`——`kind:'antigravity'` 條目每條一筆(2026-12-24 時 6 筆);另 `kind:'claude'` 條目 8 筆屬 R-CLAUDE-LOCK-1(`rulebook_claudelock.md`),其餘 kind 不得有。
 - 文件:`Grep "readOnly" README.md`——選項表一列、行為變更第 90 條、「內建 CLI 條目之防寫機制對照」之 antigravity 列與邊界段。
 
 #### 判準

@@ -8,6 +8,7 @@ import { probeReadable, REASON_UNREADABLE } from './callUserFn.mjs'
 import { snapOwn, ownRead } from './ownObj.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import snapArr, { pickStrs } from './snapArr.mjs'
+import { checkClaudeArgs } from './claudeArgs.mjs'
 
 
 // readSafeOpt.mjs — 影響安全或計費之純量opt「給了而無效即拒絕」之判定單一來源(內部模組; 帳本R-SAFEOPT-1; 比照readKeyOpt.mjs之金鑰型opt)
@@ -25,16 +26,17 @@ import snapArr, { pickStrs } from './snapArr.mjs'
 //                 空陣列[]為合法(明示不揭露任何目錄); 含有效字串者無效元素照舊略過(同readKeys, 不因同組有無效元素而拒絕整組);
 //   readEnvOpt  : 非一般物件(陣列、字串、數字等)或不可讀(拋錯之getter、已撤銷之Proxy); 用於env(額度讀者、四家CLI、filterOpencodeFree之子行程環境; resolveProviders／resolveCatalogue之金鑰來源)
 //                 與exes(resolveProviders／resolveCatalogue之kind→執行檔路徑)——「給了而非物件」不視為未給(子行程不得因此悄悄繼承process.env、金鑰來源不得悄悄改用process.env、執行檔不得悄悄改用PATH上之預設);
+//   readArgsOpt : extraArgs(四家CLI)——非陣列、不可讀、元素數逾上限, 或含非字串元素(見下【extraArgs】);
 //   readProviderOpt: dispatchOpencode之provider——只在key有效時才判(provider無效則key不被注入而悄悄改用auth.json既有登入＝計費路徑改變); ''與未給維持現狀(文件載明之預設／常見值)。
 //
 // 【影響計費之opt(2026-11-23 tdai2, 帳本R-SAFEOPT-1規則11、12)】給了而無效時會改變計費(改用CLI預設模型、預設effort、預設輸出上限、預設max_tokens、實際發出請求)者, 一律「給了而無效即拒絕」:
 //   readNameOpt  : model(四家CLI)、dispatchAntigravity之effort——未給(undefined、null)與''(文件載明之預設, 代表不帶旗標)為未給; 原始非空字串有效; 其餘無效(無效則整段旗標不出現而改用CLI預設);
-//   readEnumOpt  : dispatchApiAnthropic之effort——未給與''為未給; 須在允許集合(ANTHROPIC_EFFORTS)內(無效則不送而由API依模型預設);
+//   readEnumOpt  : dispatchApiAnthropic、dispatchClaude之effort——未給與''為未給; 須在允許集合(ANTHROPIC_EFFORTS)內(無效則不送而由API或CLI依模型預設);
 //   readTokenMaxOpt: dispatchOpencode之outputTokenMax——未給(undefined、null)為未給; 有效之正整數(數字或數字字串)採用; 其餘(含'')無效(無效則改用預設128000或呼叫端環境);
 //   readFunOpt   : dispatchApiAnthropic／dispatchClaude(交叉確認)之fetch——未給為未給; 須為函數(非函數則改走全域fetch＝真實請求);
 //   checkReadObj : 四個REST轉接器之body(已物化之值)——未給為未給; 須為一般物件(非物件則額外本體被略過而用預設max_tokens等);
 //   dispatchClaude之crossCheck經readBoolOpt(非布林則視為true而多發一則REST請求)。
-//   不改變計費者(maxRetries、timeoutMs、retryDelayMs、stopOnLimit、promptVia、printTimeout、acceptTruncated、detectTruncation、continueLoopOnDeny、validate、system、headers、agent、config、crossCheckBaseURL、crossCheckModel、extraArgs等)維持K3(無效視為未給); 盤點見sgud/state/state_tdai2.md。
+//   不改變計費者(maxRetries、timeoutMs、retryDelayMs、stopOnLimit、promptVia、printTimeout、acceptTruncated、detectTruncation、continueLoopOnDeny、validate、system、headers、agent、config、crossCheckBaseURL、crossCheckModel等)維持K3(無效視為未給); 盤點見sgud/state/state_tdai2.md。
 //
 // 【env各變數之值、exes各kind之值(2026-11-23 tdai2, 規則11)】env之值須為字串(undefined為合法: wsemi execCli載明「值為undefined代表移除該變數」, 實測Node spawn不傳該變數; null、數字、布林、物件等非字串給了即拒絕——
 //   實測Node將其轉成字面字串'null'、'123'、'true'、'[object Object]', Symbol則拋TypeError); exes之值須為非空字串(undefined、null為未給該kind)。
@@ -44,12 +46,19 @@ import snapArr, { pickStrs } from './snapArr.mjs'
 // 【2026-11-23 tdai2b(排程第601項之主控裁定; 規則11補)】①patch內逐id之值須為一般物件(undefined、null為未給該id): readPatchOpt(與exes同源readMapOpt, 物化一次、於副本上驗全部值, 訊息不回顯id與值);
 //   ②resolveCatalogue之catalogue給了而非陣列同步throw(assertArrOpt, 與pick同一判定; 未給才用內建目錄, 其內含付費條目);
 //   ③dispatchOpencode之config給了而非字串亦非一般物件即拒絕(checkConfigOpt; ''與字串有效, 不可讀者之訊息同修前; 無效則沿用使用者既有設定, 其內可載model、provider之預設); agent維持(退回build, 屬權限面而非計費)。
+// 【extraArgs(規則13)】原列「維持K3」, 理由只談計費; 但extraArgs可載權限、工具白名單、設定檔與強度等旗標, 屬影響安全之opt: 給了而非字串陣列時,
+//   修前整組或該元素被略過, 所要之限制旗標悄悄不見(單一字串則被當成一個參數)。空陣列與空字串元素為合法(空字串原樣轉傳: 其為某些旗標之有效值, 見getCliArgs.mjs)。
+//   claude另判與readOnly、effort衝突之旗標(claudeArgs.mjs), 遞補層與轉接器同源。
+//
 // 【訊息(K9)】六個純量讀取器(str、bool、name、enum、tokmax、fun)經wsemi rd.strict系判定, 訊息為`invalid opt.<鍵>: must be <種類>`(V19); 結構型讀取器(dirs、env、exes、patch、obj、config、provider)
 //   只寫參數名、期望之種類與typeof。兩者皆不回顯值(值可能為路徑、網址或含金鑰之物件); 物件類之值判定訊息只寫不合規之個數與其中首個之typeof, 不寫變數名／kind名(名稱亦由呼叫端給定)。
 
 
 //MAX_DIRS, addDirs陣列元素數上限(超過視為給了而無效, 同readKeyOpt之MAX_KEYS)
 let MAX_DIRS = 10000
+
+//MAX_ARGS, extraArgs陣列元素數上限(同上)
+let MAX_ARGS = 10000
 
 
 //given, 是否「給了」(undefined、null為未給)
@@ -95,7 +104,7 @@ function readStrOpt(v, name) {
 
 
 /**
- * 判定布林型之安全opt(skipPermissions)：未給(undefined、null)回null值；原始布林回該值；其餘(給了而無效)回錯誤訊息
+ * 判定布林型之安全opt(skipPermissions、readOnly)：未給(undefined、null)回null值；原始布林回該值；其餘(給了而無效)回錯誤訊息
  *
  * @param {*} v 輸入opt之值
  * @param {String} name 輸入參數名稱字串，用於錯誤訊息
@@ -136,6 +145,36 @@ function readDirsOpt(v, name) {
         return { dirs: null, err: `${name} has no valid directory: ${nbad} element(s) are not non-empty strings${note}` }
     }
     return { dirs: strs, err: '' }
+}
+
+
+/**
+ * 判定命令列參數陣列型之安全opt(四家CLI之extraArgs)：未給(undefined、null)回空陣列；全部元素皆為原始字串之陣列回其物化副本(空陣列、空字串元素為合法)；其餘(給了而無效)回錯誤訊息
+ *
+ * 與readDirsOpt不同：含任一非字串元素即拒絕，不略過該元素(略過即少了呼叫端所要之旗標或旗標值)
+ *
+ * @param {*} v 輸入opt之值
+ * @param {String} name 輸入參數名稱字串，用於錯誤訊息
+ * @returns {Object} 回傳物件，內含args(字串陣列；未給或無效為空陣列)、err(給了而無效時之訊息；否則空字串，訊息不含值本身)
+ */
+function readArgsOpt(v, name) {
+    if (!given(v)) {
+        return { args: [], err: '' }
+    }
+    let e = checkArrOpt(v, name)
+    if (e !== '') {
+        return { args: [], err: e }
+    }
+    let note = `; an invalid ${name} is rejected instead of silently falling back to the default`
+    let r = snapArr(v, name, MAX_ARGS, note)
+    if (r.err !== '') {
+        return { args: [], err: r.err }
+    }
+    let nbad = r.list.filter((s) => !isstr(s)).length
+    if (nbad > 0) {
+        return { args: [], err: `${name} must be an array of strings when given (${nbad} element(s) are not strings)${note}` }
+    }
+    return { args: r.list, err: '' }
 }
 
 
@@ -390,12 +429,12 @@ function readNameOpt(v, name) {
 }
 
 
-//ANTHROPIC_EFFORTS, dispatchApiAnthropic之effort允許集合(單一來源: 轉接器送出前與遞補層判定共用)
+//ANTHROPIC_EFFORTS, dispatchApiAnthropic與dispatchClaude之effort允許集合(單一來源: 轉接器送出前與遞補層判定共用; 後者對應claude --effort之可選值)
 let ANTHROPIC_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 
 /**
- * 判定列舉型之計費相關opt(dispatchApiAnthropic之effort)：未給(undefined、null)與''(文件載明之預設，代表不送)回null值；在允許集合內之原始字串回該字串；其餘(給了而無效)回錯誤訊息
+ * 判定列舉型之計費相關opt(dispatchApiAnthropic、dispatchClaude之effort)：未給(undefined、null)與''(文件載明之預設，代表不送)回null值；在允許集合內之原始字串回該字串；其餘(給了而無效)回錯誤訊息
  *
  * 無效時修前不送output_config.effort，改由API依模型決定檔位(計費隨之改變)，故給了而無效即拒絕；訊息列出允許之集合(dspec V19)而不寫給定之值
  *
@@ -507,13 +546,13 @@ function readProviderOpt(v, keyed, name = 'provider') {
 
 //SAFE_SPEC, 各kind(同adapters.mjs之鍵)之轉接器自身須判定之安全相關opt(鍵名與判定種類)——供遞補層於發出try事件之前判定(checkSafeOpts)
 //種類: str(readStrOpt)、bool(readBoolOpt)、dirs(readDirsOpt)、env(checkObjOpt加'env', 給了而非物件、或資料屬性之值非字串即拒絕; 只驗形狀與資料屬性之值、不執行getter)、provider(readProviderOpt, 僅key有效時判)、
-//      name(readNameOpt: model、effort)、enum(readEnumOpt, 第三元素為允許集合)、tokmax(readTokenMaxOpt)、fun(readFunOpt)、obj(checkObjOpt只驗形狀: body)、config(checkConfigOpt: opencode之config, tdai2b); 帳本R-SAFEOPT-1規則11
+//      name(readNameOpt: model、effort)、enum(readEnumOpt, 第三元素為允許集合)、tokmax(readTokenMaxOpt)、fun(readFunOpt)、obj(checkObjOpt只驗形狀: body)、config(checkConfigOpt: opencode之config, tdai2b)、args(readArgsOpt: extraArgs, 規則13); 帳本R-SAFEOPT-1規則11
 //api-anthropic／api-openai-compat／api-openai-responses之model為必填(轉接器已於未給或無效時以params回報), 不列入; api-typesafe-systemone之model為選填(未給用官方預設), 列入(name)
 let SAFE_SPEC = {
-    'claude': [['exe', 'str'], ['cwd', 'str'], ['skipPermissions', 'bool'], ['env', 'env'], ['model', 'name'], ['crossCheck', 'bool'], ['fetch', 'fun']],
-    'codex': [['exe', 'str'], ['cwd', 'str'], ['sandbox', 'str'], ['cleanCodexRefs', 'bool'], ['env', 'env'], ['model', 'name']],
-    'opencode': [['exe', 'str'], ['cwd', 'str'], ['useStoredAuth', 'bool'], ['provider', 'provider'], ['env', 'env'], ['model', 'name'], ['outputTokenMax', 'tokmax'], ['config', 'config']],
-    'antigravity': [['exe', 'str'], ['cwd', 'str'], ['skipPermissions', 'bool'], ['readOnly', 'bool'], ['addDirs', 'dirs'], ['env', 'env'], ['model', 'name'], ['effort', 'name']],
+    'claude': [['exe', 'str'], ['cwd', 'str'], ['skipPermissions', 'bool'], ['readOnly', 'bool'], ['env', 'env'], ['model', 'name'], ['effort', 'enum', ANTHROPIC_EFFORTS], ['crossCheck', 'bool'], ['fetch', 'fun'], ['extraArgs', 'args']],
+    'codex': [['exe', 'str'], ['cwd', 'str'], ['sandbox', 'str'], ['cleanCodexRefs', 'bool'], ['env', 'env'], ['model', 'name'], ['extraArgs', 'args']],
+    'opencode': [['exe', 'str'], ['cwd', 'str'], ['useStoredAuth', 'bool'], ['provider', 'provider'], ['env', 'env'], ['model', 'name'], ['outputTokenMax', 'tokmax'], ['config', 'config'], ['extraArgs', 'args']],
+    'antigravity': [['exe', 'str'], ['cwd', 'str'], ['skipPermissions', 'bool'], ['readOnly', 'bool'], ['addDirs', 'dirs'], ['env', 'env'], ['model', 'name'], ['effort', 'name'], ['extraArgs', 'args']],
     'api-anthropic': [['baseURL', 'str'], ['effort', 'enum', ANTHROPIC_EFFORTS], ['body', 'obj'], ['fetch', 'fun']],
     'api-typesafe-systemone': [['baseURL', 'str'], ['model', 'name'], ['body', 'obj']],
     'api-openai-compat': [['body', 'obj']],
@@ -579,6 +618,9 @@ function checkSafeOpts(kind, opt, ctx = {}) {
             else if (type === 'fun') {
                 r = readFunOpt(v, key)
             }
+            else if (type === 'args') {
+                r = readArgsOpt(v, key)
+            }
             else if (type === 'config') {
                 r = { err: checkConfigOpt(v, key) } //opencode之config: 字串或一般物件(只驗形狀, 不序列化、不執行getter)
             }
@@ -589,6 +631,15 @@ function checkSafeOpts(kind, opt, ctx = {}) {
                 return r.err
             }
         }
+
+        //claude: 各鍵皆有效後, 判extraArgs是否含與readOnly、effort衝突之旗標(與dispatchClaude同源)
+        if (kind === 'claude') {
+            return checkClaudeArgs({
+                readOnly: ownRead(opt, 'readOnly'),
+                effort: readEnumOpt(ownRead(opt, 'effort'), 'effort', ANTHROPIC_EFFORTS).value,
+                extraArgs: readArgsOpt(ownRead(opt, 'extraArgs'), 'extraArgs').args,
+            })
+        }
     }
     catch {
         return `safe opt is not readable: ${REASON_UNREADABLE}` //同上
@@ -597,4 +648,4 @@ function checkSafeOpts(kind, opt, ctx = {}) {
 }
 
 
-export { ANTHROPIC_EFFORTS, readStrOpt, readBoolOpt, readDirsOpt, readEnvOpt, readExesOpt, readPatchOpt, checkObjOpt, assertObjOpt, checkArrOpt, assertArrOpt, readProviderOpt, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, checkConfigOpt, checkSafeOpts }
+export { ANTHROPIC_EFFORTS, readStrOpt, readBoolOpt, readDirsOpt, readArgsOpt, readEnvOpt, readExesOpt, readPatchOpt, checkObjOpt, assertObjOpt, checkArrOpt, assertArrOpt, readProviderOpt, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, checkConfigOpt, checkSafeOpts }

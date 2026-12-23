@@ -11,7 +11,8 @@ import runExecCli from './runExecCli.mjs'
 import { asText } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { readStrOpt, readBoolOpt, readEnvOpt, readNameOpt, readFunOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readBoolOpt, readEnvOpt, readNameOpt, readFunOpt, readEnumOpt, readArgsOpt, ANTHROPIC_EFFORTS } from './readSafeOpt.mjs'
+import { checkClaudeArgs, READ_ONLY_ARGS } from './claudeArgs.mjs'
 import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { redactApiKeyText, redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
@@ -128,6 +129,13 @@ import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 //   證據: 以onStdout／onStderr另錄尾段(同上節; stream-json／json輸出之result事件在尾端, execCli失敗結果之stdout只留前500字元)。
 
 
+// 【防寫: opt.readOnly(帳本R-CLAUDE-LOCK-1)】
+//   true時加`--tools Read,Glob,Grep --strict-mcp-config`(白名單; 旗標與衝突清單見claudeArgs.mjs, 實測經過見providers.mjs〈claude條目共用之機械防寫〉段)。
+//   與skipPermissions正交: 預設skipPermissions為true時仍加`--dangerously-skip-permissions`(-p不因權限確認而卡住), 模型可用之工具已只剩讀檔三項。
+//   預設false(中間層不因安全性改預設), 內建claude與claude-api條目皆自帶true。取代「以extraArgs自帶同一組旗標」之舊寫法: 條目之extraArgs被整組覆寫時, 鎖不再隨之消失。
+//   邊界: 只管模型可用之工具; 資料夾未受信任時-p仍會執行該專案.claude/settings.json之hooks與env(可另於extraArgs加`--setting-sources user`)。
+
+
 //預設值
 let DEFAULT_EXE = 'claude'
 
@@ -136,7 +144,7 @@ let CROSSCHECK_MAX_TIMEOUT_MS = 30000
 
 
 //本轉接器自用之設定鍵, 其餘鍵一律原樣轉傳execCli
-let OWN_KEYS = ['exe', 'model', 'key', 'skipPermissions', 'extraArgs', 'input', 'crossCheck', 'crossCheckBaseURL', 'crossCheckModel', 'fetch']
+let OWN_KEYS = ['exe', 'model', 'effort', 'key', 'skipPermissions', 'readOnly', 'extraArgs', 'input', 'crossCheck', 'crossCheckBaseURL', 'crossCheckModel', 'fetch']
 
 
 //key模式下自子進程環境移除之憑證變數(單一來源; 序位與理由見檔頭【key模式之憑證優先序】)
@@ -318,7 +326,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
  * 未給model時不帶`--model`旗標，由CLI自行決定使用模型；
  * 預設帶`--dangerously-skip-permissions`令非互動之`-p`模式不因權限確認而卡住，
  * 惟prompt含不可信內容(例如待摘要之網頁)時該內容之指示亦將無權限閘門執行，
- * 可給予skipPermissions為false保留CLI權限閘門；
+ * 可給予skipPermissions為false保留CLI權限閘門，或給予readOnly為true令模型只有讀檔工具；
  * 本函數不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} prompt 輸入提示詞字串，一律以stdin傳入子進程(Claude Code之stdin上限10MB，超過即非零離開)
@@ -331,7 +339,9 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
  * @param {String} [opt.crossCheckBaseURL='https://api.anthropic.com'] 輸入交叉確認之API基底網址字串，預設官方端點；CLI經ANTHROPIC_BASE_URL導向他處者請同步給予
  * @param {String} [opt.crossCheckModel='claude-haiku-5-5'] 輸入交叉確認用模型ID字串，預設claude-haiku-5-5(最便宜)
  * @param {Boolean} [opt.skipPermissions=true] 輸入是否帶`--dangerously-skip-permissions`旗標布林值，false代表保留CLI權限閘門，未給(undefined、null)用true，給了而非布林以params回報、不起子進程(不退回true；排程第553項)
- * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，將接於固定旗標之後，預設[]
+ * @param {Boolean} [opt.readOnly=false] 輸入是否機械防寫之布林值：true代表加`--tools Read,Glob,Grep --strict-mcp-config`(只開放讀檔三工具並排除所有MCP工具；模型無法寫檔或執行指令，讀檔照常，亦失去WebFetch、WebSearch等工具)，與skipPermissions正交；extraArgs已含--tools、--allowedTools(--allowed-tools)、--mcp-config、--strict-mcp-config、--dangerously-skip-permissions、--allow-dangerously-skip-permissions者並用時以params拒絕；未給(undefined、null)用false(不帶旗標)，給了而非布林以params回報、不起子進程(不退回false)
+ * @param {String} [opt.effort=''] 輸入思考強度字串，可選'low'、'medium'、'high'、'xhigh'、'max'，對應`--effort`旗標；未給(undefined、null、'')不帶旗標由CLI決定，給了而不在其內以params回報、不起子進程(影響計費之opt，帳本R-SAFEOPT-1規則11)；extraArgs已含--effort者並用時以params拒絕
+ * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，將接於固定旗標之後，預設[]；未給(undefined、null)為無，給了而非字串陣列(字串、數字、物件，或含非字串元素)以params回報、不起子進程(不略過；影響安全之opt，帳本R-SAFEOPT-1規則13)
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將強制關閉子進程及其子孫程序，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
  * @param {String} [opt.cwd=process.cwd()] 輸入子進程工作目錄字串，未給(undefined、null)用process.cwd()，給了而非非空字串(含'')以params回報、不起子進程(排程第553項)
  * @param {String|Function} [opt.validate=undefined] 輸入stdout驗證規則字串或自訂驗證函數，規則字串支援'nonempty'、'json'、'min:100'，多規則可用逗號串接，自訂函數可回傳Promise(以resolve值判定，與子進程共用該次嘗試之timeoutMs)，拋錯或reject視同驗證失敗(OUTPUT_VALIDATION_FAILED，stderr前綴'validate threw: 訊息')，逾時亦同(前綴'validate timed out: did not settle within Ns')，durationMs含驗證時間，預設undefined代表不驗證
@@ -398,6 +408,13 @@ async function dispatchClaude(prompt, opt = {}) {
     }
     let model = rmodel.value
 
+    //effort為影響計費之opt: 未給(undefined、null、'')不帶`--effort`由CLI自行決定強度; 給了而不在允許集合內以params回報、不起子行程(規則11)
+    let reffort = readEnumOpt(get(opt, 'effort', null), 'effort', ANTHROPIC_EFFORTS)
+    if (reffort.err !== '') {
+        return getErrorResult(reffort.err)
+    }
+    let effort = reffort.value
+
     //crossCheck與fetch亦為影響計費之opt(僅API金鑰在場且失敗時才發交叉確認之REST請求): crossCheck給了而非布林(修前視為true而多發請求)、fetch給了而非函數(修前改走全域fetch而發出真實請求)以params回報、不起子行程(規則11)
     let rcc = readBoolOpt(get(opt, 'crossCheck', null), 'crossCheck')
     if (rcc.err !== '') {
@@ -415,20 +432,39 @@ async function dispatchClaude(prompt, opt = {}) {
     }
     let skipPermissions = rskip.value === null ? true : rskip.value
 
+    //readOnly(機械防寫, 見檔頭【防寫】): 未給(undefined、null)用false(不帶旗標); 給了而非布林以params回報、不起子行程(不退回false放寬; 帳本R-SAFEOPT-1、R-CLAUDE-LOCK-1)
+    let rro = readBoolOpt(get(opt, 'readOnly', null), 'readOnly')
+    if (rro.err !== '') {
+        return getErrorResult(rro.err)
+    }
+    let readOnly = rro.value === true
+
     //cwd(原樣留在optCli轉傳execCli): 修前非字串由execCli退回process.cwd()(在別的目錄動手)
     let rcwd = readStrOpt(get(opt, 'cwd', null), 'cwd')
     if (rcwd.err !== '') {
         return getErrorResult(rcwd.err)
     }
 
-    //extraArgs
-    let extraArgs = get(opt, 'extraArgs', null)
+    //extraArgs(可載權限、工具、設定檔、強度等旗標): 未給(undefined、null)為無; 給了而非字串陣列以params回報、不起子行程(修前非陣列或非字串元素被略過, 所要之限制旗標悄悄不見; 規則13)
+    let rargs = readArgsOpt(get(opt, 'extraArgs', null), 'extraArgs')
+    if (rargs.err !== '') {
+        return getErrorResult(rargs.err)
+    }
+    let extraArgs = rargs.args
+
+    //extraArgs含與readOnly或effort衝突之旗標: 於起子行程前以params拒絕(不依賴CLI對重複旗標之處置; 判定與遞補層同源, 見claudeArgs.mjs)
+    let conflict = checkClaudeArgs({ readOnly, effort, extraArgs })
+    if (conflict !== '') {
+        return getErrorResult(conflict)
+    }
 
     //args
     let args = getCliArgs(
         '-p',
         skipPermissions ? '--dangerously-skip-permissions' : [],
         isestr(model) ? ['--model', model] : [],
+        readOnly ? READ_ONLY_ARGS : [],
+        isestr(effort) ? ['--effort', effort] : [],
         extraArgs,
     )
 

@@ -17,7 +17,7 @@
 - **新增條目之實測紀錄格式**(沿用既有條目):匿名 CLI 簡答、推理題、read 工具讀相對路徑(cwd 指向探針目錄,內有 `MARKER.txt`)、寫檔金絲雀(須被 `OC_READONLY` 擋下:檢查檔案未落地)、`opencode models opencode --verbose` 取 context／output／輸入模態／檔位／release_date、REST 匿名(含同時段已收錄條目之對照組,以區分「該模型被擋」與「閘門整體行為變了」)、針在乾草堆脈絡測試(`--format json` 取伺服器回報之 token).**2026-10-30 之新事實**:匿名 REST 對所有免費模型現回 429 `FreeUsageLimitError`(「Free usage limit reached. Free models work in OpenCode」),不再是先前記載之 403 `FreeTierError`;下架之 minimax 之 REST 為 400「Model is unavailable」.
 - **脈絡上限之「含 completion 預留」**:伺服器訊息「maximum context length is 262144 tokens. You requested a total of N tokens: X from the input messages and 32000 for the completion」——上限是輸入＋completion 預留之和,opencode 預設預留 32000,故輸入實際上限 ≈ 型錄值 − 32000.測 ContextOverflow 時行程可能比事件晚很久才結束(本次事件約 5s、行程 66s).`--format json` 之 `step_finish.part.tokens` 可得伺服器回報之總 token.
 - **變異驗證用副本目錄**:`./tmp/run01/mut/` 放 `src` 與相關 `test` 之副本,逐一套用單行或多行變異後跑 mocha、還原,不動 repo 之 `src`/`test`;副本位於 repo 之 `tmp` 下,`node_modules` 由上層解析,不需 junction.整批變異於同一次 `quiet-run --lock` 取鎖內跑完(31 個約 82 秒).providers.mjs 為 CRLF,變異腳本讀入時先正規化為 LF 再比對(副本不回寫 repo).
-- **工具/守門的坑**:①`quiet-run.mjs` 在 `C:/opensrcOper/tools/`(不是 `C:/opensrc/tools/`);②`npx eslint src test` 須加 `--ext .mjs`;③Bash 內 `grep -c -v $'\r$'` 在本環境不可靠(全部回 0),查行尾改用 node 讀檔計 `\r\n`(原因未查,2026-10-30 實測 `git ls-files --eol` 與 `grep -c` 結果相矛盾).
+- **工具/守門的坑**:①`quiet-run.mjs` 在主控專案之 `tools/`(不在自有套件庫內);②`npx eslint src test` 須加 `--ext .mjs`;③Bash 內 `grep -c -v $'\r$'` 在本環境不可靠(全部回 0),查行尾改用 node 讀檔計 `\r\n`(原因未查,2026-10-30 實測 `git ls-files --eol` 與 `grep -c` 結果相矛盾).
 
 ## OpenCode Zen 改名 Console:路徑對齊與免費額度用盡下的收錄判斷(2026-11-03 da63,Gitea #63;帳本 `rulebook_console.md` R-CONSOLE-1、`rulebook_opencodefree.md` R-OCFREE-2⑥)
 

@@ -3,7 +3,7 @@ import { omitOwn } from './ownObj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { readStrOpt, readBoolOpt, readEnvOpt, readNameOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readBoolOpt, readEnvOpt, readNameOpt, readArgsOpt } from './readSafeOpt.mjs'
 import parseCodexEvents from './parseCodexEvents.mjs'
 import { listCodexRefs, removeNewCodexRefs } from './cleanCodexRefs.mjs'
 import getCliArgs from './getCliArgs.mjs'
@@ -74,7 +74,7 @@ let ACC_MAX = 32 * 1024 * 1024
  * @param {String} [opt.exe='codex'] 輸入codex執行檔名稱或絕對路徑字串，給予名稱時由execCli自系統PATH解析(.cmd/.bat只給檔名時依cmd.exe語意先搜cwd再搜PATH，cwd不可信時請給絕對路徑)，未給(undefined、null)用'codex'，給了而非非空字串(含'')以params回報、不起子進程(不退回預設；排程第553項)
  * @param {String} [opt.model=''] 輸入模型ID字串，例如'gpt-6-luna'、'gpt-6.1-terra'、'gpt-6.2-sol'，預設''代表不帶`-m`旗標(此時由CLI依config.toml之model或官方推薦預設決定)；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用CLI預設模型；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {String} [opt.sandbox='workspace-write'] 輸入沙箱模式字串，例如'read-only'、'workspace-write'、'danger-full-access'，未給(undefined、null)用'workspace-write'，給了而非非空字串(含'')以params回報、不起子進程(不退回'workspace-write'放寬沙箱；排程第553項)
- * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，例如['--config', 'model_reasoning_effort="max"']，將接於固定旗標之後，預設[]。帶`--json`時stdout為JSONL事件流(不改)，結果另帶raw(該次嘗試之完整事件流文字)與commands(各命令之完成事件陣列，各項含id、command、exitCode、status、output、outputTruncated；output即Codex實際收到之命令輸出，供審查引用與原文不符時分辨「讀檔失真」或「模型引用錯」；成功與失敗皆帶，事件流無任何已知事件者不帶)
+ * @param {Array} [opt.extraArgs=[]] 輸入額外命令列旗標字串陣列，例如['--config', 'model_reasoning_effort="max"']，將接於固定旗標之後，預設[]；未給(undefined、null)為無，給了而非字串陣列(字串、數字、物件，或含非字串元素)以params回報、不起子進程(不略過；影響安全之opt，帳本R-SAFEOPT-1規則13)。帶`--json`時stdout為JSONL事件流(不改)，結果另帶raw(該次嘗試之完整事件流文字)與commands(各命令之完成事件陣列，各項含id、command、exitCode、status、output、outputTruncated；output即Codex實際收到之命令輸出，供審查引用與原文不符時分辨「讀檔失真」或「模型引用錯」；成功與失敗皆帶，事件流無任何已知事件者不帶)
  * @param {Boolean} [opt.cleanCodexRefs=true] 輸入是否於派工結束後清除Codex於cwd所在git repo新留下之`refs/codex/*`布林值(只刪派工前不存在、前綴為`refs/codex/`者，不碰其他ref；最佳努力，git不存在或cwd非repo者略過)，false代表不清；有清除者結果另帶codexRefsRemoved(個數)，預設true
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將強制關閉子進程及其子孫程序，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
  * @param {String} [opt.cwd=process.cwd()] 輸入子進程工作目錄字串，未給(undefined、null)用process.cwd()，給了而非非空字串(含'')以params回報、不起子進程(排程第553項)；亦為cleanCodexRefs清除refs/codex/*所在之git repo
@@ -155,8 +155,13 @@ async function dispatchCodex(prompt, opt = {}) {
         return getErrorResult(renv.err)
     }
 
-    //extraArgs(只讀一次並展開為字串陣列, 供args與`--json`判定共用)
-    let extraList = getCliArgs(get(opt, 'extraArgs', null))
+    //extraArgs(可載權限、工具、設定檔、強度等旗標): 未給(undefined、null)為無; 給了而非字串陣列以params回報、不起子行程(修前非陣列或非字串元素被略過, 所要之限制旗標悄悄不見; 規則13)
+    let rargs = readArgsOpt(get(opt, 'extraArgs', null), 'extraArgs')
+    if (rargs.err !== '') {
+        return getErrorResult(rargs.err)
+    }
+    let extraArgs = rargs.args
+    let extraList = getCliArgs(extraArgs) //供args與`--json`判定共用
 
     //args, --skip-git-repo-check令非git倉庫之工作目錄亦可執行, 缺此旗標codex會拒絕執行
     let args = getCliArgs(

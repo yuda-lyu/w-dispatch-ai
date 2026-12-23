@@ -118,6 +118,12 @@ let hashOf = (p) => crypto.createHash('sha256').update(JSON.stringify(canon(p)))
 //註: 日後合法修改這33條(如依下架判準移除某條)時, 須依該次之任務書更新本表並於案名或註解寫明依據, 不得為過測試而改表
 //2026-12-22 da1446任務書(主控): Claude內建五條改名並換型號(Opus 5.5／Sonnet 5.5 → 5.6), 僅更新該五列之id與雜湊; 「除id與model外逐欄未動」另由unit-providersClaude56以改名前雜湊對照
 //2026-12-23 da1472任務書(主控, 第1472項): agy:gemini-3.8-flash-high、agy:gemini-4-argon-high已自Antigravity下架而移除, 刪該兩列(33 → 31列); 其餘31列之雜湊與相對順序未改一個字
+//2026-12-24 任務書(主控): kind為claude之條目把防寫與強度自extraArgs移為readOnly、effort兩欄(帳本R-CLAUDE-LOCK-1); 本表不改, A1比對前以beforeLock把該三欄還原為舊寫法(其餘欄位有任何變動仍轉紅)
+let beforeLock = (p) => {
+    let { readOnly, effort, extraArgs, ...rest } = p
+    let moved = p.kind === 'claude' && readOnly === true && effort === 'high' && Array.isArray(extraArgs) && extraArgs.length === 0
+    return moved ? { ...rest, extraArgs: ['--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--effort', 'high'] } : p
+}
 let HASH31 = [
     ['oc:agnes-ai/agnes-3.0-flash', '44f136113eb8'],
     ['oc:opencode/big-pickle', 'd7814d8fdaa3'],
@@ -184,7 +190,7 @@ describe('常設規則: 有免費模型即自動實測與收錄, 資料隱私由
                 [HASH31.length, new Set(HASH31.map((x) => x[0])).size, orig.length, providers.length],
                 [31, 31, 31, 42], //2026-12-23 da1472: 41 → 42(移除agy兩條下架條目、新增fable-5.2三條); 其前: //2026-12-15 lh1252: 39 → 41; 2026-12-17 da1295: 41 → 40(移除ocgo: muse-ember-1.1-free, 原33條不變); 2026-12-19 da1374: 40 → 41(新增agy:gemini-helium-high, 原33條不變)
             )
-            assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(p)]), HASH31)
+            assert.strict.deepEqual(orig.map((p) => [p.id, hashOf(beforeLock(p))]), HASH31)
         })
 
         it('A1b 雜湊函式有鑑別力: 改一個欄位值、增一個欄位、刪巢狀欄位、對調兩條之順序皆使A1之比對轉紅; 且各條皆可JSON往返而不遺失(無函式或undefined)', function() {

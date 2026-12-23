@@ -88,7 +88,7 @@ function mergeCatalogue(catalogue, extraProviders) {
     for (let s of snaps) {
         let k = out.findIndex((p) => isobj(p) && ownRead(p, 'id') === s.id)
         if (k >= 0) {
-            out[k] = { ...mergeOwn(out[k], s) }
+            out[k] = { ...mergeOwn(out[k], s) } //防寫鎖之鍵給null亦視為未給(見ownObj.mjs之LOCK_KEYS)
         }
         else {
             out.push({ ...s })
@@ -171,12 +171,12 @@ function timeoutPatch(merged, opt = {}) {
  *
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
  * @param {Array} [opt.catalogue=內建目錄] 輸入條目物件陣列，未給(undefined、null)用內建目錄；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不改用含付費條目之內建目錄；空陣列為合法之空目錄)
- * @param {Array} [opt.extraProviders=[]] 輸入安裝方自帶條目物件陣列(各須含id；新id追加、同id逐欄覆蓋)，預設[]
+ * @param {Array} [opt.extraProviders=[]] 輸入安裝方自帶條目物件陣列(各須含id；新id追加、同id逐欄覆蓋；覆寫內之鍵給undefined視為未給，防寫鎖readOnly給null亦視為未給(保留條目原值，要關閉須明給false))，預設[]
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列(順序即遞補優先序)，查無之id列入resolved.missing，預設null代表全取；空陣列亦全取；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不視為未給而全取，含付費條目)
  * @param {Object} [opt.env=null] 輸入金鑰來源物件(變數名 → 逗號分隔之金鑰字串)，與envFile二擇一，預設null；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不改讀envFile或process.env)；各變數之值須為字串(undefined視為缺值)，值為null、數字、布林、物件等同步throw
  * @param {String} [opt.envFile=null] 輸入.env檔路徑字串，env未給時以readEnvFile讀入(不污染process.env)，預設null；給了而非非空字串或含NUL字元者同步throw(不改用process.env之金鑰)
  * @param {Object} [opt.exes=null] 輸入kind對執行檔絕對路徑之物件，預設null；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各kind之值須為非空字串(undefined、null視為未給該kind)，值為空字串、數字、物件等同步throw
- * @param {Object} [opt.patch=null] 輸入id對部分欄位之物件，淺合併覆寫且優先於逾時三層，預設null；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各id之值須為一般物件(undefined、null視為未給該id)，值為字串、數字、陣列、Map等同步throw(不略過而丟掉覆寫之欄位如model)
+ * @param {Object} [opt.patch=null] 輸入id對部分欄位之物件，淺合併覆寫且優先於逾時三層，預設null；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各id之值須為一般物件(undefined、null視為未給該id)，值為字串、數字、陣列、Map等同步throw(不略過而丟掉覆寫之欄位如model)；覆寫內之鍵給undefined視為未給，防寫鎖readOnly給null亦視為未給(保留條目原值，要關閉須明給false)
  * @param {Object} [opt.providerTimeouts=null] 輸入逐id逾時毫秒物件，逾時三層之最優先層，預設null
  * @param {Number} [opt.timeoutMs=null] 輸入全域逾時毫秒正整數，逾時三層之最後備援，預設null
  * @returns {Object} 回傳物件，內含merged(合併後條目陣列)、env(實際使用之金鑰來源物件，交resolveProviders預設時為null)、resolved(resolveProviders之原始回傳：providers、table、skipped、missing、hints、warnings)

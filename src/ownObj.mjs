@@ -6,7 +6,8 @@
 //   dspec〈輸入參數之檢測機制〉V4/V11: 只讀自有屬性、每鍵一次。故內部交接物件一律以無原型之快照承載: 沒有原型就沒有可被污染之繼承鍵。
 // 【六個函數】(snapOwn、snapChain、mergeOwn、omitOwn、ownGet、ownRead)
 //   snapOwn(v): 取一個物件之自有可列舉字串鍵之快照(無原型; 每鍵只讀一次, getter只被呼叫一次); 值原樣保留(含undefined, 供env、headers、body等「資料對映」使用, 不改其語意)
-//   mergeOwn(...srcs): 由左而右合併多個物件之自有可列舉字串鍵(無原型); 值為undefined者視為未給、不蓋掉前者(K3: 「給了undefined」＝未給; 展開語法會以undefined蓋掉預設)
+//   mergeOwn(...srcs): 由左而右合併多個物件之自有可列舉字串鍵(無原型); 值為undefined者視為未給、不蓋掉前者(K3: 「給了undefined」＝未給; 展開語法會以undefined蓋掉預設);
+//     防寫鎖之鍵(LOCK_KEYS)另將null視為未給: 轉接器把這些鍵之null當「未給」而用預設(不防寫), 覆寫寫了null(例如自設定檔讀得之空值)時, 前者所帶之防寫即悄悄消失(2026-12-24; 帳本R-CLAUDE-LOCK-1第5點)
 //   omitOwn(obj, keys): 取obj之自有可列舉字串鍵、剔除keys者(無原型; 取代lodash omit, 其會連繼承之可列舉鍵一併複製)
 //   ownGet(v, k, dflt): 單鍵之自有讀取(每次重讀呼叫端物件之站點用); undefined、null視為未給回dflt
 //   ownRead(v, k, dflt): 單鍵之自有讀取、原值交回(含null; 供須分辨「給了null」與「未給」之站點, 如env變數值之型別判定);
@@ -94,8 +95,12 @@ function snapChain(v) {
 }
 
 
+//LOCK_KEYS, 載有防寫設定之鍵(claude與antigravity之readOnly、codex之sandbox、opencode之config): 合併時null亦視為未給, 不蓋掉前者; 要關閉須明給值(readOnly: false等)
+let LOCK_KEYS = ['readOnly', 'sandbox', 'config']
+
+
 /**
- * 由左而右合併多個物件之自有可列舉字串鍵(無原型)；值為undefined者視為未給，不蓋掉前者
+ * 由左而右合併多個物件之自有可列舉字串鍵(無原型)；值為undefined者視為未給，不蓋掉前者；防寫鎖之鍵(readOnly、sandbox、config)之null亦同
  *
  * @param {...*} srcs 輸入多個物件(null、undefined、原始值略過)
  * @returns {Object} 回傳無原型物件
@@ -106,15 +111,19 @@ function snapChain(v) {
  * console.log(mergeOwn({ a: 1, b: 2 }, { a: undefined, b: 3, c: 4 }))
  * // => [Object: null prototype] { a: 1, b: 3, c: 4 }
  *
+ * console.log(mergeOwn({ readOnly: true, model: 'm' }, { readOnly: null, model: null }))
+ * // => [Object: null prototype] { readOnly: true, model: null }
+ *
  */
 function mergeOwn(...srcs) {
     let o = Object.create(null)
     for (let s of srcs) {
         for (let k of ownKeysOf(s)) {
             let v = s[k]
-            if (v !== undefined) {
-                o[k] = v
+            if (v === undefined || (v === null && o[k] !== undefined && LOCK_KEYS.includes(k))) {
+                continue
             }
+            o[k] = v
         }
     }
     return o

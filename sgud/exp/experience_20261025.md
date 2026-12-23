@@ -51,7 +51,7 @@
 - **回呼類問題以「站點 × 回傳形態」逐格子行程實測**:`tmp/asyncval-20261014/cell.mjs`(一格一子行程,guard 模式掛 unhandledRejection 記錄、有記錄者再以 raw 模式(不掛)取離開碼;6 秒看門狗＋keep-alive 計時器判永不落定)＋`run-matrix.mjs`(並行 6、各用一埠)＋`gen-matrix.mjs`(由實測 JSON 與應然規則產表並核對原型)。390 格約 4 分鐘;應然規則寫成函數,原型改完重跑即得「原型符合 N/390」。
 - **回傳形態要含惡意拋出值與 thenable**:已撤銷 Proxy 會讓 catch 內之 `get(err,'message')`/`String(err)` 再拋(REST 與 prompt 因而 reject);then 會拋錯之自訂 thenable、晚於上限才 reject 之 Promise 都要列。
 - **mocha `--parallel` 之假綠**:測試期間之未處理 rejection 若交 mocha,mocha 先判該測試失敗、測試之斷言再判一次 → `ERR_MOCHA_MULTIPLE_DONE`,多檔並行時主行程**不印摘要且離開碼 0**(單檔或 `--no-parallel` 正常)。修前紅之測試要自行收集 rejection(暫移既有監聽、finally 復原,見原型 `test/tools/userFnFormsForTest.mjs` 之 `captureUnhandled`);判讀 mocha 結果一律確認摘要行存在。
-- **改「內部」匯出前先查下游深層匯入**:w-knowledge-extract 以 `w-dispatch-ai/src/checkTruncation.mjs` 之 `safeValidate(ev, s).pass` 同步取用;改 async 會使其條目驗證恆失敗。改簽章前以子代理掃 C:\opensrc 全部 repo 與技能根(`rg --hidden --no-ignore` 補查),相容則新增函數而不改舊者。
+- **改「內部」匯出前先查下游深層匯入**:w-knowledge-extract 以 `w-dispatch-ai/src/checkTruncation.mjs` 之 `safeValidate(ev, s).pass` 同步取用;改 async 會使其條目驗證恆失敗。改簽章前以子代理掃全部自有套件之 repo 與技能根(`rg --hidden --no-ignore` 補查),相容則新增函數而不改舊者。
 - **以 git archive 取依賴舊版做降版守門**:`git -C <wsemi repo> archive <舊版commit> src | tar -x -C ./tmp/<案名>/w15` 後以 resolve hook 導向,證明新增之依賴下限測試在舊版為紅(不必 npm pack)。
 
 ## 實作流程之經驗(2026-10-16 asyncval run03)

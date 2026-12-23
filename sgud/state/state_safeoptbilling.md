@@ -56,7 +56,8 @@
 | 三個 REST | `system`、`headers` | 無效→不帶 | 少一段提示或標頭,不增計費 | 維持 | — |
 | `dispatchClaude.mjs:541-542` | `crossCheckBaseURL`、`crossCheckModel` | 無效→`probeAnthropicKey` 內判:網址無效回 `params` 不送請求、模型無效改用 `claude-haiku-5-5`(最便宜) | 不增計費 | 維持 | — |
 | `probeAnthropicKeys.mjs:154` | `model` | 無效→`claude-haiku-5-5`(最便宜) | 非派工函數;探測 `max_tokens: 1` | 維持 | — |
-| 各 CLI | `extraArgs`、`spawnGate`、`quotaGate` | 使用端原樣旗標／守門設定 | 非 opt 有效性問題 | 不適用 | — |
+| 各 CLI | `extraArgs` | 非陣列整組略過、非字串元素逐一略過 | 可載權限、工具範圍、強度等旗標 | **拒絕**(2026-12-24,規則 13) | `readArgsOpt` |
+| 各 CLI | `spawnGate`、`quotaGate` | 守門設定 | 非 opt 有效性問題 | 不適用 | — |
 | `resolveProviders.mjs:119,214`、`resolveCatalogue.mjs:218,241` | `patch` 內逐 id 之值 | 非物件值略過 | 覆寫之欄位(含 `model`)被丟掉,與 `exes` 各值同形 | **拒絕**(tdai2b) | `readPatchOpt` |
 | `resolveCatalogue.mjs:211` | `catalogue` | 非陣列→改用含付費條目之內建目錄 | 與 `pick` 為字串而全取同形 | **拒絕**(tdai2b;未給才用內建目錄) | `assertArrOpt` |
 

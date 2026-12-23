@@ -395,8 +395,9 @@ describe('影響計費之opt給了而無效 → 拒絕(排程第553項裁定; �
     //---------- B8: 維持K3之opt(保持案) ----------
     it('B8 維持K3(不改變計費之opt, 給了無效照舊視為未給; 保持案): checkSafeOpts不判maxRetries、timeoutMs、agent、promptVia、stopOnLimit、detectTruncation、crossCheckModel、crossCheckBaseURL、system、headers、acceptTruncated等', function() {
         let k3 = {
-            'claude': { maxRetries: 'x', timeoutMs: {}, extraArgs: 5, validate: 5, crossCheckModel: 5, crossCheckBaseURL: 5, spawnGate: 'x' },
-            'codex': { maxRetries: Infinity, timeoutMs: 'abc', extraArgs: 5 },
+            //extraArgs自2026-12-24起給了而非字串陣列即拒絕(規則13; 見unit-extraArgsReject), 不在此維持K3之列
+            'claude': { maxRetries: 'x', timeoutMs: {}, validate: 5, crossCheckModel: 5, crossCheckBaseURL: 5, spawnGate: 'x' },
+            'codex': { maxRetries: Infinity, timeoutMs: 'abc' },
             'opencode': { agent: 5, stopOnLimit: 'x', detectTruncation: 'x', continueLoopOnDeny: 'x', acceptTruncated: 'x', maxRetries: -1 }, //config自tdai2b起給了而非字串亦非物件即拒絕(見unit-patchCatalogueConfig O1/O2), 不在此維持K3之列
             'antigravity': { promptVia: 'zzz', printTimeout: 5, timeoutMs: -5 },
             'api-anthropic': { system: 5, headers: 'x', acceptTruncated: 'x', maxRetries: 'x', timeoutMs: 'x', retryDelayMs: 'x' },

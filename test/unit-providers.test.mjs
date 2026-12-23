@@ -126,12 +126,9 @@ describe('providers', function() {
                 return !!perm && perm.edit === 'deny' && perm.bash === 'ask'
             }
             if (p.kind === 'claude') {
-                //白名單: 僅開放讀檔三工具且排除MCP; 黑名單(--disallowedTools)於2026-09-23實測已被
-                //Windows之PowerShell工具繞過而寫檔落地, 故不接受僅有黑名單之條目
-                let a = Array.isArray(p.extraArgs) ? p.extraArgs : []
-                let i = a.indexOf('--tools')
-                let allow = i >= 0 ? String(a[i + 1] || '').split(',').map((s) => s.trim()).sort().join(',') : ''
-                return allow === 'Glob,Grep,Read' && a.includes('--strict-mcp-config')
+                //白名單: 僅開放讀檔三工具且排除MCP(readOnly:true展開之旗標見unit-dispatchClaudeReadOnly); 黑名單(--disallowedTools)於2026-09-23實測已被
+                //Windows之PowerShell工具繞過而寫檔落地, 故不接受僅有黑名單之條目。鎖不得放在extraArgs(覆寫extraArgs即消失)
+                return p.readOnly === true && Array.isArray(p.extraArgs) && p.extraArgs.length === 0
             }
             if (p.kind === 'codex') {
                 return p.sandbox === 'read-only'
@@ -161,8 +158,7 @@ describe('providers', function() {
         }
         let isHigh = (p) => {
             if (p.kind === 'claude') {
-                let vs = flagValues(p.extraArgs, '--effort')
-                return vs.length === 1 && vs[0] === 'high'
+                return p.effort === 'high' && flagValues(p.extraArgs, '--effort').length === 0 //強度為獨立欄位, 不放extraArgs
             }
             if (p.kind === 'codex') {
                 let vs = flagValues(p.extraArgs, '--config').filter((s) => /^model_reasoning_effort\s*=/.test(s))

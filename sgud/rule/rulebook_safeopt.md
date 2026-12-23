@@ -49,6 +49,8 @@
 11. **影響計費之 opt 與 `env`／`exes`／`pick`／`patch` 之值**(排程第 553 項主控裁定;2026-11-23 tdai2;dspec §11〈安全相關 opt 為 K3 之例外〉之「影響下單數量或金額之 opt 視同安全相關 opt」):
     - 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_safeoptbilling.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
 
+13. **四家 CLI 之 `extraArgs` 給了而非字串陣列即拒絕**(2026-12-24):本文於 `sgud/rule/rulebook_safeoptbilling.md`.(規則 12 未另立條文:`src/readSafeOpt.mjs` 註解所稱「規則 11、12」即規則 11 本文之 `env`／`exes`／`pick`／`patch` 各值.)
+
 ### 盤點指令與判準
 
 - `Grep "get\(opt, '(exe|cwd|sandbox|skipPermissions|addDirs|baseURL)'" src`:每筆須緊接 `readStrOpt`／`readBoolOpt`／`readDirsOpt` 之結果判定(已套)或屬規則 5 末之不經 `readSafeOpt` 者(已套)或規則 7 之刻意不套;其餘(`isestr(exe)` 後退回預設者)為未套.

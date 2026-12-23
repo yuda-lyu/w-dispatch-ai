@@ -12,6 +12,7 @@ import { errField, errMsg, probeReadable, REASON_UNREADABLE } from './callUserFn
 import { readStrOpt, readFunOpt } from './readSafeOpt.mjs'
 import { redactApiKeyText } from './redactText.mjs'
 import snapArr from './snapArr.mjs'
+import readBodyCapped, { MAX_REST_BODY_BYTES, BODY_TOO_LARGE } from './readBodyCapped.mjs'
 import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
 
 
@@ -22,7 +23,7 @@ import { classifyRestFailure, classifyFetchError } from './failureKind.mjs'
 //   「ok」不代表額度充足, 只代表此刻這一次呼叫成功; 沒額度時(餘額歸零或達花費上限)才會轉為'no-credit'。
 //
 // 【分類(kind)】'ok'｜'no-credit'｜'key-invalid'｜'no-permission'｜'rate-limit'｜'overloaded'｜'network'｜'other'
-//   分類規則與遞補層共用failureKind.mjs之classifyRestFailure(HTTP狀態碼、error.type、訊息); 'other'含404(模型不存在或無權使用)、400(非額度類)、500。
+//   分類規則與遞補層共用failureKind.mjs之classifyRestFailure(HTTP狀態碼、error.type、訊息); 'other'含404(模型不存在或無權使用)、400(非額度類)、500, 以及回應本體逾上限(10 MB)之HTTP 2xx(不判為可用; 見readBodyCapped.mjs)。
 //
 // 【每分鐘限額標頭(limits)】取自回應之anthropic-ratelimit-{requests|tokens|input-tokens|output-tokens}-{limit|remaining|reset}與retry-after
 //   (platform.claude.com/docs/en/api/rate-limits「Response headers」, 2026-10-25查證): limit與remaining為數值，reset為RFC 3339字串；缺席之組為null。
@@ -167,6 +168,7 @@ async function probeOnce(key, opt) {
     }, timeoutMs)
     let res = null
     let txt = ''
+    let tooLarge = false //本體是否逾上限(MAX_REST_BODY_BYTES; 見readBodyCapped.mjs)
     try {
         res = await fetchFn(url, {
             method: 'POST',
@@ -179,7 +181,12 @@ async function probeOnce(key, opt) {
             body: JSON.stringify({ model, max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }),
             signal: controller.signal,
         })
-        txt = await res.text()
+        let rb = await readBodyCapped(res, MAX_REST_BODY_BYTES)
+        tooLarge = !rb.ok
+        if (tooLarge) {
+            controller.abort() //不再收其餘本體
+        }
+        txt = new TextDecoder('utf-8').decode(rb.raw)
     }
     catch (err) {
         clearTimeout(timer)
@@ -203,7 +210,8 @@ async function probeOnce(key, opt) {
     }
     let base = { status: res.status, limits: hasLimits ? limits : null, retryAfterSec }
 
-    if (res.ok) {
+    //本體逾上限: 內容已捨棄, 不判為可用; HTTP 2xx回other(與金鑰無關之異常回應), 非2xx照狀態碼分類(無本體可讀)
+    if (!tooLarge && res.ok) {
         return mk({ ...base, kind: 'ok', ok: true })
     }
 
@@ -222,7 +230,7 @@ async function probeOnce(key, opt) {
     if (kind === 'context-too-long') {
         kind = 'other' //探測之極小請求不會脈絡過長(僅閘道之413等), 值域不納入此類
     }
-    return mk({ ...base, kind, apiErrorType: strTruncate(redactApiKeyText(apiErrorType, [key]), 80), detail: red(message) })
+    return mk({ ...base, kind, apiErrorType: strTruncate(redactApiKeyText(apiErrorType, [key]), 80), detail: tooLarge ? BODY_TOO_LARGE : red(message) })
 }
 
 

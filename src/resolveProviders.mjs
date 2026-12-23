@@ -51,7 +51,7 @@ import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt, readStrOpt } fro
  * @param {Boolean} [opt.splitSemicolon=true] 輸入名稱以_KEYS結尾之環境變數遇分號時是否視同逗號拆開布林值，預設true(拆開並於warnings回報)；false代表分號保留於金鑰內(仍回報warning)。使用者曾以分號分隔多把金鑰致整串被當成一把(送出後為401金鑰無效而非明顯的設定錯誤)；已知內建供應商之金鑰字元皆為英數、底線與連字號，不含分號。其他變數名(如單數形FOO_KEY)只認逗號
  * @param {Array} [opt.pick=null] 輸入自選id字串陣列，依此順序回傳對應條目，查無之id列入missing，預設null代表全取(依原順序)；空陣列亦全取；給了而非陣列(字串、數字、物件等)或不可讀者同步throw(不視為未給而全取，含付費條目)
  * @param {Object} [opt.exes=null] 輸入kind對執行檔絕對路徑之物件(如{claude:'C:/.../claude.exe'})，命中kind之條目補上exe欄位(條目已自帶exe者不覆寫——條目層設定優先)，未給(undefined、null)代表不注入；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各kind之值須為非空字串(undefined、null視為未給該kind)，值為空字串、數字、物件等同步throw(不略過而改用PATH上之預設執行檔)
- * @param {Object} [opt.patch=null] 輸入id對部分欄位之物件(如{'claude:sonnet':{timeoutMs:360000}})，命中id之條目淺合併覆寫，於exes之後施作故可覆寫exe，預設null代表不覆寫；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各id之值須為一般物件(undefined、null視為未給該id)，值為字串、數字、陣列、Map等同步throw(不略過而丟掉覆寫之欄位如model)
+ * @param {Object} [opt.patch=null] 輸入id對部分欄位之物件(如{'claude:sonnet':{timeoutMs:360000}})，命中id之條目淺合併覆寫，於exes之後施作故可覆寫exe，預設null代表不覆寫；給了而非物件(字串、數字、陣列等)或不可讀者同步throw(不略過)；各id之值須為一般物件(undefined、null視為未給該id)，值為字串、數字、陣列、Map等同步throw(不略過而丟掉覆寫之欄位如model)；覆寫內之鍵給undefined視為未給，防寫鎖readOnly給null亦視為未給(保留條目原值，要關閉須明給false)
  * @returns {Object} 回傳物件，內含providers(可直接餵dispatchAiFallback之條目陣列)、table(id對條目之物件，可直接餵dispatchAiWkf)、skipped(缺環境變數而停用之{id,envVar}陣列)、missing(pick查無之id字串陣列)、hints(missing id對最接近可用id之拼寫提示物件，pick查無多半是打錯字，附最接近id供直接定位；僅為相似度最高者非保證正解，無missing時為空物件)，warnings(設定疑慮之陣列，目前只有'KEYS_SEMICOLON'：各項含envVar、code、message與ids(受影響之條目id)，不含金鑰值；無疑慮時為空陣列)
  * @example
  *
@@ -239,7 +239,7 @@ function resolveProviders(providers, opt = {}) {
                 e = mergeOwn(e, { exe })
             }
 
-            //patch: 依id淺合併, 於exes之後施作故可覆寫exe; patch內值為undefined之鍵視為未給(不蓋掉條目原值, K3/R-OWNOPT-1延伸)
+            //patch: 依id淺合併, 於exes之後施作故可覆寫exe; patch內值為undefined之鍵視為未給(不蓋掉條目原值, K3/R-OWNOPT-1延伸); 防寫鎖之鍵給null亦視為未給(見ownObj.mjs之LOCK_KEYS)
             let pt = isobj(patch) ? get(patch, get(e, 'id', ''), null) : null
             if (isobj(pt)) {
                 e = mergeOwn(e, pt)

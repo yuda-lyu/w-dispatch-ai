@@ -23,7 +23,7 @@ netGuard()
 
 let GONE = ['agy:gemini-3.8-flash-high', 'agy:gemini-4-argon-high']
 let FABLE = ['claude:fable-5.2', 'claude-api:fable-5.2', 'anthropic:fable-5.2']
-let cli = ['--tools', 'Read,Glob,Grep', '--strict-mcp-config', '--effort', 'high']
+let cli = { readOnly: true, effort: 'high', extraArgs: [] } //CLI條目之防寫與強度欄位(2026-12-24起為獨立欄位)
 let env = { OPENCODE_KEYS: 'x1', OPENCODE_GO_KEYS: 'x2', AGNES_KEYS: 'x3', TYPESAFE_KEYS: 'x4', ANTHROPIC_KEYS: 'sk-ant-api03-T' }
 let ids = providersAll.map((p) => p.id)
 let read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
@@ -70,8 +70,8 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
 
     it('P3 Fable 5.2三條各恰一條且逐欄相符', function() {
         assert.strict.deepEqual(FABLE.map((id) => providersAll.filter((p) => p.id === id)), [
-            [{ id: 'claude:fable-5.2', model: 'claude-fable-5-2', kind: 'claude', extraArgs: cli }],
-            [{ id: 'claude-api:fable-5.2', model: 'claude-fable-5-2', kind: 'claude', envVar: 'ANTHROPIC_KEYS', extraArgs: cli }],
+            [{ id: 'claude:fable-5.2', model: 'claude-fable-5-2', kind: 'claude', ...cli }],
+            [{ id: 'claude-api:fable-5.2', model: 'claude-fable-5-2', kind: 'claude', envVar: 'ANTHROPIC_KEYS', ...cli }],
             [{ id: 'anthropic:fable-5.2', model: 'claude-fable-5-2', kind: 'api-anthropic', envVar: 'ANTHROPIC_KEYS', effort: 'high' }],
         ])
     })

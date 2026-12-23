@@ -13,6 +13,12 @@ describe('getCliArgs', function() {
         assert.strict.deepEqual(r, rr)
     })
 
+    it('陣列內之空字串原樣保留(旗標之值可為空字串, 略過會使後一個旗標被當成值); 單獨給之空字串略過', function() {
+        let r = getCliArgs('-p', '', ['--tools', '', '--effort', 'max'], [''])
+        let rr = ['-p', '--tools', '', '--effort', 'max', '']
+        assert.strict.deepEqual(r, rr)
+    })
+
     it('空陣列不產生任何參數', function() {
         let r = getCliArgs('-p', [], '--verbose')
         let rr = ['-p', '--verbose']

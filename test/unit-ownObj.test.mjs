@@ -144,6 +144,17 @@ describe('ownObj: 內部交接選項物件之快照、合併與單鍵讀取', fu
             assert.strict.deepEqual({ ...m }, { a: 1, b: null, c: 0, d: 4, e: 5 })
         })
 
+        it('防寫鎖之鍵(readOnly、sandbox、config)給null視為未給、不蓋前者; 前者沒有該鍵者照null; 明給其他值照常覆寫; 其他鍵之null照舊覆寫', function() {
+            let config = { permission: { edit: 'deny' } }
+            let a = { readOnly: true, sandbox: 'read-only', config, model: 'm' }
+            let nul = { readOnly: null, sandbox: null, config: null, model: null }
+            let off = { readOnly: false, sandbox: 'workspace-write', config: '' }
+            assert.strict.deepEqual(
+                [{ ...mergeOwn(a, nul) }, { ...mergeOwn(nul) }, { ...mergeOwn(a, off) }, { ...mergeOwn(nul, a) }, { ...mergeOwn(off, nul) }],
+                [{ ...a, model: null }, nul, { ...off, model: 'm' }, a, { ...off, model: null }],
+            )
+        })
+
         it('只未給時才不出現: 兩邊皆undefined之鍵不產生該鍵(「給了undefined」＝未給)', function() {
             let m = mergeOwn({ a: undefined }, { a: undefined, b: undefined })
             assert.strict.deepEqual(Object.keys(m), [])

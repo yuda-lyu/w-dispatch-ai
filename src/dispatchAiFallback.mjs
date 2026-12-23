@@ -8,6 +8,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import iseint from 'wsemi/src/iseint.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
+import isnum from 'wsemi/src/isnum.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import dispatchAi from './dispatchAi.mjs'
@@ -21,6 +22,7 @@ import readTimerMs from './readTimerMs.mjs'
 import castBudgetMs from './castBudgetMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { BODY_NOT_JSON } from './describeNonJsonBody.mjs'
+import { BODY_TOO_LARGE } from './readBodyCapped.mjs'
 import { callHookSync, awaitUserFn, readCallerObj, probeReadable, asText, REASON_UNREADABLE } from './callUserFn.mjs'
 import { readKey, readKeys, KEY_KINDS } from './readKeyOpt.mjs'
 import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
@@ -620,6 +622,11 @@ function isKeyIndependentFail(r) {
         return true
     }
 
+    //HTTP 2xx但本體逾上限(readBodyCapped.mjs), 同為傳輸或閘道狀態, 換金鑰必然再敗; 非2xx而本體逾限者不在此列(如401之壞金鑰仍換下一把)
+    if (error === BODY_TOO_LARGE && isnum(code) && code >= 200 && code < 300) {
+        return true
+    }
+
     //模型拒答(api-anthropic: HTTP 200但stop_reason為refusal, 安全分類器對該請求之判定), 屬模型/請求性質, 同請求換金鑰必然再被拒
     if (errorType === 'refusal') {
         return true
@@ -961,14 +968,14 @@ async function dispatchAiFallback(prompt, opt = {}) {
             order.push(null)
         }
         //trusted, keys[]即實際認證身分(headers未覆寫認證標頭)才可由失敗推論「該把沒額度」並累計quotaExhausted; scoped, 另須打向官方端點才與他條目共享沒額度紀錄(略過／金鑰冷卻)
-        let entryAttemptOpt = mergeOwn(sharedOpt, entryOpt) //共用 <- 條目; 條目之值為undefined視為未給, 不蓋掉共用值(K3; 修前展開語法會以undefined蓋掉), 無原型
+        let entryAttemptOpt = mergeOwn(sharedOpt, entryOpt) //共用 <- 條目; 條目之值為undefined視為未給, 不蓋掉共用值(K3; 修前展開語法會以undefined蓋掉), 防寫鎖之鍵給null亦同, 無原型
 
         //單一金鑰(opt.key, 共用或條目層)給了而無效: 同keys, 該條目以params失敗(不起用量查詢、不起子進程、不送請求); 有keys時各把金鑰覆寫opt.key故不判; 只判吃key之kind(codex／antigravity無金鑰概念)
         if (entryErr === '' && nk === 0 && isestr(kind) && KEY_KINDS.has(kind)) {
             entryErr = readKey(get(entryAttemptOpt, 'key', null)).err
         }
 
-        //轉接器之安全相關純量opt(exe、cwd、sandbox、skipPermissions、addDirs、baseURL、cleanCodexRefs、四家CLI之env〔含各變數之值〕、opencode之useStoredAuth與provider)與影響計費之opt(四家CLI與typesafe之model、agy之effort、opencode之outputTokenMax、claude之crossCheck與fetch、anthropic之effort與fetch、REST之body、opencode之config; 規則11)給了而無效: 轉接器本就會以params拒絕, 於此先判(單一來源readSafeOpt.mjs之checkSafeOpts),
+        //轉接器之安全相關純量opt(exe、cwd、sandbox、skipPermissions、addDirs、baseURL、cleanCodexRefs、四家CLI之env〔含各變數之值〕與extraArgs、claude與agy之readOnly、opencode之useStoredAuth與provider)與影響計費之opt(四家CLI與typesafe之model、claude與agy之effort、opencode之outputTokenMax、claude之crossCheck與fetch、anthropic之effort與fetch、REST之body、opencode之config; 規則11、13)給了而無效, 或claude之extraArgs含與readOnly、effort衝突之旗標: 轉接器本就會以params拒絕, 於此先判(單一來源readSafeOpt.mjs之checkSafeOpts),
         //令此類未送出之失敗同條目層params失敗不發try事件(不入onUsage／createUsageCounter之帳; 帳本R-SAFEOPT-1之C1); keyed: 該條目有有效之keys(provider無效且有金鑰才拒絕, 見readProviderOpt)
         if (entryErr === '' && isestr(kind)) {
             entryErr = checkSafeOpts(kind, entryAttemptOpt, { keyed: nk > 0 })
