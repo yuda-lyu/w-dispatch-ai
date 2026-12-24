@@ -23,6 +23,7 @@ netGuard()
 //        其餘條目之相對順序不變; 條數之斷言由目錄／README推得(test/tools/catalogScaleForTest.mjs);
 //   M5 文件(原始碼): providers.mjs檔頭2026-12-17下架紀錄(起因、公開Go型錄查證、兩條件之成立與未驗、oc:版不動之查證、不收付費款、41 → 40、原條目實測數據與欄位)、ocgo:群條數與現況句、共用說明改寫(oc:條目註解、subq Go條目註解、beam條目註解);
 //   M6 文件(README與sgud): README第135條與量級感受句(條數由目錄推得)、OpenCode Go段與模型表不再列此條; 帳本R-OCGO-1之下架則與漂移紀錄、state_providers。
+// 2026-12-24: oc:與ocgo:之subq-savant-1.4-free因上游下架移除(見unit-providersSubqFreeRemoved), 本檔以subq為「仍在之款」或鄰居者改以beam-contributor、flint-v1.1-free或其移除註記, 現況句與條數改守4條ocgo:。
 // 全部不連網、不呼叫任何AI模型。連網版守門見test/api-providersOpencodeGo.test.mjs(WDA_ONLINE_TESTS=1)。
 
 
@@ -159,9 +160,9 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             )
         })
 
-        it('條目區塊已自原始碼移除(無id字面之物件); 原位置(ocgo:subq-savant條目之後、beam-contributor移除註記之前)留一行移除註記', function() {
+        it('條目區塊已自原始碼移除(無id字面之物件); 原位置(ocgo:subq-savant之移除註記〔2026-12-24, 原為條目〕之後、beam-contributor註記之前)留一行移除註記', function() {
             let note = '//(ocgo:opencode-go/muse-ember-1.1-free: 2026-12-13 dai1139c收錄為最末ocgo:〔key#1四項實測皆過〕, 2026-12-17 da1295因已不在官方Go型錄〔改列付費款muse-ember-1.1, 不收〕而移除〔R-OCGO-1⑩〕'
-            let a = providersSrc.indexOf('id: \'ocgo:opencode-go/subq-savant-1.4-free\'')
+            let a = providersSrc.indexOf('//(ocgo:opencode-go/subq-savant-1.4-free: 2026-12-13 dai1139新增')
             let b = providersSrc.indexOf(note)
             let c = providersSrc.indexOf('//(ocgo:opencode-go/beam-contributor: 2026-12-14 dai1148c收錄為本群最末條')
             let r = [providersSrc.includes(`id: '${ID}'`), providersSrc.includes(`model: '${MODEL}'`), a >= 0 && b > a && c > b]
@@ -172,9 +173,9 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
 
     describe('指名已移除之id(M2)', function() {
 
-        it('resolveProviders之pick(備齊Go金鑰): 該id列入missing、不進providers、不列skipped; 同時指名之oc:opencode/muse-ember-1.1-free與ocgo:subq-savant照常展開', function() {
-            let r = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' }, pick: [ID, OC_ID, 'ocgo:opencode-go/subq-savant-1.4-free'] })
-            assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id), r.skipped], [[ID], [OC_ID, 'ocgo:opencode-go/subq-savant-1.4-free'], []])
+        it('resolveProviders之pick(備齊Go金鑰): 該id列入missing、不進providers、不列skipped; 同時指名之oc:opencode/muse-ember-1.1-free與ocgo:beam-contributor照常展開', function() {
+            let r = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' }, pick: [ID, OC_ID, 'ocgo:opencode-go/beam-contributor'] })
+            assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id), r.skipped], [[ID], [OC_ID, 'ocgo:opencode-go/beam-contributor'], []])
         })
 
         it('resolveProviders之pick(未設Go金鑰): 該id仍為missing(不是skipped, 因目錄已無此條)', function() {
@@ -212,17 +213,17 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             })
         })
 
-        it('位置不變: 接在oc:opencode/iceman-free之後、oc:opencode/subq-savant-1.4-free之前', function() {
+        it('位置不變: 接在oc:opencode/iceman-free之後、oc:opencode/flint-v1.1-free之前(其間之subq-savant-1.4-free於2026-12-24移除)', function() {
             let ids = providers.map((p) => p.id)
             let i = ids.indexOf(OC_ID)
-            assert.strict.deepEqual([i > 0, ids[i - 1], ids[i + 1]], [true, 'oc:opencode/iceman-free', 'oc:opencode/subq-savant-1.4-free'])
+            assert.strict.deepEqual([i > 0, ids[i - 1], ids[i + 1]], [true, 'oc:opencode/iceman-free', 'oc:opencode/flint-v1.1-free'])
         })
 
     })
 
     describe('條數與相對順序(M4)', function() {
 
-        it('ocgo:恰5條且依序為deepseek-v4.1-flash → glm-5.3-flash → iceman-contributor-free → subq-savant-1.4-free → beam-contributor; 連續相鄰, beam-contributor為最末ocgo:且其後為agy:群組之首(2026-12-23 da1472起為Hydrogen)', function() {
+        it('ocgo:恰4條(2026-12-24移除subq-savant-1.4-free前為5條)且依序為deepseek-v4.1-flash → glm-5.3-flash → iceman-contributor-free → beam-contributor; 連續相鄰, beam-contributor為最末ocgo:且其後為agy:群組之首(2026-12-23 da1472起為Hydrogen)', function() {
             let ids = providers.map((p) => p.id)
             let go = ids.filter((id) => id.startsWith('ocgo:'))
             let idx = ids.map((id, i) => (id.startsWith('ocgo:') ? i : -1)).filter((i) => i >= 0)
@@ -237,7 +238,6 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
                     'ocgo:opencode-go/deepseek-v4.1-flash',
                     'ocgo:opencode-go/glm-5.3-flash',
                     'ocgo:opencode-go/iceman-contributor-free',
-                    'ocgo:opencode-go/subq-savant-1.4-free',
                     'ocgo:opencode-go/beam-contributor',
                 ],
                 true,
@@ -273,12 +273,10 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             )
         })
 
-        it('註解改寫不改欄位值(〈不得改變〉): 其餘ocgo:條目(subq-savant、beam-contributor)原樣', function() {
-            let subq = providers.find((x) => x.id === 'ocgo:opencode-go/subq-savant-1.4-free')
+        it('註解改寫不改欄位值(〈不得改變〉): 其餘ocgo:條目(beam-contributor; subq-savant已於2026-12-24移除)原樣', function() {
             let beam = providers.find((x) => x.id === 'ocgo:opencode-go/beam-contributor')
             let base = { kind: 'opencode', provider: 'opencode-go', envVar: 'OPENCODE_GO_KEYS', detectTruncation: true, config: { permission: { edit: 'deny', bash: 'ask' } }, extraArgs: ['--variant', 'high'] }
-            assert.strict.deepEqual([subq, beam], [
-                { id: 'ocgo:opencode-go/subq-savant-1.4-free', model: 'opencode-go/subq-savant-1.4-free', ...base },
+            assert.strict.deepEqual([beam], [
                 { id: 'ocgo:opencode-go/beam-contributor', model: 'opencode-go/beam-contributor', ...base },
             ])
         })
@@ -287,14 +285,14 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
 
     describe('文件: 原始碼(M5)', function() {
 
-        it('ocgo:群現況句: 共5條(2026-12-17 da1295起)、不再列muse-ember-1.1-free, 並交代移除; 「以下5條為OpenCode Go」; 現最末為beam-contributor', function() {
+        it('ocgo:群現況句: 共4條(2026-12-24起; 2026-12-17 da1295起為5條)、不再列muse-ember-1.1-free, 並交代移除; 「以下4條為OpenCode Go」; 現最末為beam-contributor', function() {
             let r = [
-                providersSrc.includes('//     ocgo:共5條(2026-12-17 da1295起), 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、beam-contributor\n'),
+                providersSrc.includes('//     ocgo:共4條(2026-12-24起), 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、beam-contributor\n'),
                 providersSrc.includes('//     2026-12-17 da1295移除muse-ember-1.1-free(官方Go型錄已無此id, 改列付費款muse-ember-1.1而不收); 其餘條目之內容與相對順序零改動, 見下方漂移紀錄2026-12-17 da1295。'),
-                providersSrc.includes('//══ 以下5條為OpenCode Go(月費訂閱)之CLI類條目') && !providersSrc.includes('//══ 以下6條為OpenCode Go'),
+                providersSrc.includes('//══ 以下4條為OpenCode Go(月費訂閱)之CLI類條目') && !providersSrc.includes('//══ 以下5條為OpenCode Go') && !providersSrc.includes('//══ 以下6條為OpenCode Go'),
                 providersSrc.includes('現最末為beam-contributor)') && !providersSrc.includes('現最末為muse-ember-1.1-free)'),
-                providersSrc.includes('②5條ocgo:條目帶detectTruncation: true') && !providersSrc.includes('②6條ocgo:條目帶detectTruncation: true'),
-                providersSrc.includes('其餘ocgo:模型(iceman-contributor-free、subq-savant-1.4-free; ') && providersSrc.includes('muse-ember-1.1-free已於2026-12-17 da1295自目錄移除'),
+                providersSrc.includes('②4條ocgo:條目帶detectTruncation: true') && !providersSrc.includes('②5條ocgo:條目帶detectTruncation: true') && !providersSrc.includes('②6條ocgo:條目帶detectTruncation: true'),
+                providersSrc.includes('其餘ocgo:模型(iceman-contributor-free; ') && providersSrc.includes('muse-ember-1.1-free已於2026-12-17 da1295自目錄移除'),
             ]
             assert.strict.deepEqual(r, r.map(() => true))
         })
@@ -339,19 +337,17 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('共用說明改寫為只述oc:版: oc:條目註解、ocgo:subq條目註解、beam條目註解不再把ocgo muse-ember稱為現存條目', function() {
+        it('共用說明改寫為只述oc:版: oc:條目註解、beam條目註解不再把ocgo muse-ember稱為現存條目(ocgo:subq條目註解已於2026-12-24隨條目移除)', function() {
             let oc = entrySrc(OC_ID)
-            let subq = entrySrc('ocgo:opencode-go/subq-savant-1.4-free')
             let beam = entrySrc('ocgo:opencode-go/beam-contributor')
             let r = [
                 oc.includes('Go路徑之同名條目ocgo:opencode-go/muse-ember-1.1-free曾於dai1139c(2026-12-13)收錄, 2026-12-17 da1295因官方Go型錄已無此id') && !oc.includes('已收錄為最末ocgo:, 見其註解'),
-                subq.includes('該條已於2026-12-17 da1295因官方Go型錄已無此id移除') && !subq.includes('已收錄為本群最末條, 見該條註解'),
                 beam.includes('同oc:opencode/muse-ember-1.1-free之不另設') && !beam.includes('同ocgo:opencode-go/muse-ember-1.1-free;'),
                 //beam註解對ocgo muse-ember之提及只剩一處, 且為「已於2026-12-17 da1295移除」之歷史句(不當現存條目引用)
                 beam.split('ocgo:opencode-go/muse-ember').length - 1,
                 beam.includes('曾同理處置之ocgo:opencode-go/muse-ember-1.1-free已於2026-12-17 da1295移除'),
             ]
-            assert.strict.deepEqual(r, [true, true, true, 1, true])
+            assert.strict.deepEqual(r, [true, true, 1, true])
         })
 
         it('resolveProviders之JSDoc範例條數＝目錄條數(由目錄推得; 含Go條目數)', function() {
@@ -384,7 +380,7 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             assert.strict.deepEqual(r, r.map(() => true))
         })
 
-        it('README量級感受句由目錄推得(條數與最壞時間); OpenCode Go段標題為5條ocgo:並交代移除; 模型表不再有muse-ember-1.1-free列; 月額說明與隱私說明不再把它列為現存條目', function() {
+        it('README量級感受句由目錄推得(條數與最壞時間); OpenCode Go段標題為4條ocgo:(2026-12-24前為5條)並交代移除; 模型表不再有muse-ember-1.1-free列; 月額說明與隱私說明不再把它列為現存條目', function() {
             let c = countsOf(providers)
             let goHead = readme.indexOf('**OpenCode Go（月費訂閱）：')
             let head = readme.slice(goHead, goHead + 2500)
@@ -396,9 +392,9 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
             let privacyText = readme.slice(privacy, privacy + 1800)
             let r = [
                 readme.includes(scaleSentenceOf(c)),
-                head.includes('：5 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`') && head.includes('2026-12-17 因官方 Go 型錄已無而移除 `muse-ember-1.1-free`，見行為變更第 135 條'),
-                table.length > 0 && !table.includes('| `muse-ember-1.1-free` |') && table.includes('| `beam-contributor` |') && table.includes('| `subq-savant-1.4-free` |'),
-                note.includes('`subq-savant-1.4-free` 為限時免費，單價 0') && note.includes('`muse-ember-1.1-free` 已於 2026-12-17 因官方 Go 型錄已無而移除，見行為變更第 135 條'),
+                head.includes('：4 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`') && head.includes('2026-12-17 因官方 Go 型錄已無而移除 `muse-ember-1.1-free`，見行為變更第 135 條'),
+                table.length > 0 && !table.includes('| `muse-ember-1.1-free` |') && table.includes('| `beam-contributor` |') && table.includes('| `iceman-contributor-free` |'),
+                note.includes('`subq-savant-1.4-free` 已於 2026-12-24 同因移除，見行為變更第 157 條') && note.includes('`muse-ember-1.1-free` 已於 2026-12-17 因官方 Go 型錄已無而移除，見行為變更第 135 條'),
                 privacyText.length > 0 && !privacyText.includes('對 `muse-ember-1.1-free` 載明不訓練、保留 30 天且限 Meta 地理使用政策允許之地區'),
             ]
             assert.strict.deepEqual(r, r.map(() => true))

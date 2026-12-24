@@ -40,10 +40,10 @@ describe('callAiWithFallback', function() {
         assert.strict.deepEqual(r, rr)
     })
 
-    it('buildChain以名稱展開條目並回報查無定義之名稱', function() {
-        let { chain, missing } = buildChain(providers, { use: 'p-claude', fallback: ['p-codex', 'p-typo'] })
-        let r = [chain.map((x) => x.id), missing]
-        let rr = [['p-claude', 'p-codex'], ['p-typo']]
+    it('buildChain以名稱展開條目並回報查無定義之名稱與其於spec之位置', function() {
+        let { chain, missing, missingAt } = buildChain(providers, { use: 'p-claude', fallback: ['p-codex', 'p-typo'] })
+        let r = [chain.map((x) => x.id), missing, missingAt]
+        let rr = [['p-claude', 'p-codex'], ['p-typo'], ['fallback[1]']]
         assert.strict.deepEqual(r, rr)
     })
 
@@ -58,16 +58,16 @@ describe('callAiWithFallback', function() {
         let r = []
         for (let [p, s] of [[null, { use: 'x' }], [providers, null], [providers, 'abc']]) {
             let t = await callAiWithFallback('abc', { providers: p, spec: s })
-            r.push([t.ok, t.error.indexOf('no valid provider') === 0])
+            r.push([t.ok, t.error, t.errorType])
         }
-        let rr = [[false, true], [false, true], [false, true]]
+        let rr = Array.from({ length: 3 }, () => [false, 'no valid provider for spec', 'params'])
         assert.strict.deepEqual(r, rr)
     })
 
     it('名稱查無定義時fail fast回報, 不靜默略過', async function() {
         let t = await callAiWithFallback('abc', { providers, spec: { use: 'p-claude', fallback: ['p-typo1', 'p-codex', 'p-typo2'] } })
         let r = [t.ok, t.error]
-        let rr = [false, 'unknown provider name(s): p-typo1, p-typo2']
+        let rr = [false, 'unknown provider name(s) in spec: fallback[0], fallback[2]']
         assert.strict.deepEqual(r, rr)
     })
 
@@ -75,6 +75,15 @@ describe('callAiWithFallback', function() {
         let t = await callAiWithFallback('abc', { providers, spec: { use: 'p-claude' }, promptPrefix: '' })
         let r = [t.ok, t.providerId, t.keyIndex, t.keyId, t.json.args, t.json.stdin]
         let rr = [true, 'p-claude', null, 'p-claude', ['-p', '--dangerously-skip-permissions', '--model', 'sonnet'], 'abc']
+        assert.strict.deepEqual(r, rr)
+    })
+
+    it('未給parse時之預設解析: 回覆之字串值內含code fence標記者原樣保留(帳本R-LOOSEJSON-1)', async function() {
+        //假CLI把收到之提示詞放在回覆JSON之stdin欄, 故該值即含標記
+        let prompt = '改寫下列程式碼:\n```js\nlet a = "b"\n```\n以```json輸出'
+        let t = await callAiWithFallback(prompt, { providers, spec: { use: 'p-claude' }, promptPrefix: '' })
+        let r = [t.ok, t.json.stdin]
+        let rr = [true, prompt]
         assert.strict.deepEqual(r, rr)
     })
 

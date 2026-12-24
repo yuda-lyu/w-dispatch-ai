@@ -155,7 +155,7 @@ describe('WDispatchAi', function() {
     it('可由WDispatchAi呼叫dispatchAi', async function() {
         let t = await wi.dispatchAi('gemini', 'abc')
         let r = [t.ok, t.error]
-        let rr = [false, 'unknown ai kind: "gemini" (available: opencode, claude, codex, antigravity, api-openai-compat, api-openai-responses, api-anthropic, api-typesafe-systemone)']
+        let rr = [false, 'unknown ai kind (available: opencode, claude, codex, antigravity, api-openai-compat, api-openai-responses, api-anthropic, api-typesafe-systemone)']
         assert.strict.deepEqual(r, rr)
     })
 

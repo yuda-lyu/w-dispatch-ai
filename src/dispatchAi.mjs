@@ -33,7 +33,7 @@ import isstr from 'wsemi/src/isstr.mjs'
  *     // => true '完成'
  *
  *     let re = await dispatchAi('gemini', 'abc')
- *     console.log(re.ok, re.error.indexOf('unknown ai kind: "gemini"') === 0)
+ *     console.log(re.ok, re.error.indexOf('unknown ai kind (available: ') === 0)
  *     // => false true
  *
  * }
@@ -49,10 +49,9 @@ async function dispatchAi(kind, prompt, opt = {}) {
     let ks = keys(adapters)
 
     //check kind, 須為對照表既有鍵名, 不可用物件取值判斷, 否則'constructor'等原型鍵會誤判為有效
-    //kind以typeof判型、訊息不對物件類呼叫String(toString拋錯或已撤銷之Proxy會再拋而reject)
+    //訊息只列可用種類、不含所給之值(V20; 呼叫端把金鑰或整段文字誤放此參數時會隨訊息進日誌)
     if (!isstr(kind) || kind === '' || !includes(ks, kind)) {
-        let shown = (kind === null || (typeof kind !== 'object' && typeof kind !== 'function')) ? String(kind) : `[${typeof kind}]`
-        return getErrorResult(`unknown ai kind: "${shown}" (available: ${ks.join(', ')})`)
+        return getErrorResult(`unknown ai kind (available: ${ks.join(', ')})`)
     }
 
     //fn

@@ -294,13 +294,16 @@ describe('dispatchAntigravity: promptVia與stdin路徑(stream-json; Gitea #94)',
                 ['--input-format', 'text'], ['--input-format=stream-json'],
                 ['--print', 'x'], ['-p', 'x'], ['--prompt', 'x'], ['--prompt=x'], ['-p=x'],
                 ['-i'], ['--prompt-interactive', 'x'],
+                ['--prompt=sk-canary-0001'], ['-p=sk-canary-0002'],
             ]
+            //訊息為固定文字: 只列本套件之旗標清單, 不寫入所給之字串(`--prompt=值`之類, 值與旗標在同一字串內; 帳本R-ECHO-1第7點)
+            let msg = 'extraArgs contains a flag that conflicts with the stdin prompt path (one of --output-format, --input-format, --print, -p, --prompt, -i, --prompt-interactive); promptVia \'stdin\' uses --input-format stream-json --output-format stream-json and no --print; remove it, or use promptVia \'argv\' for prompts within 30000 chars'
             let r = []
             for (let extraArgs of cases) {
                 let t = await call('new', 'abc', { promptVia: 'stdin', extraArgs })
-                r.push([t.ok, t.errorType, t.attempts, t.error.includes(`[${extraArgs[0]}]`), logOf('new')])
+                r.push([t.ok, t.errorType, t.attempts, t.error, JSON.stringify(t).includes('sk-canary'), logOf('new')])
             }
-            assert.strict.deepEqual(r, cases.map(() => [false, 'params', 0, true, []]))
+            assert.strict.deepEqual(r, cases.map(() => [false, 'params', 0, msg, false, []]))
         })
 
         it('近似但不衝突之旗標不被誤拒(--print-timeout、--output-format之值、--json-schema)', async function() {
@@ -310,7 +313,7 @@ describe('dispatchAntigravity: promptVia與stdin路徑(stream-json; Gitea #94)',
 
         it('auto超長自動改走stdin時同樣拒絕衝突旗標; 短prompt走argv時extraArgs原樣放行(與修前相同)', async function() {
             let a = await call('new', 'x'.repeat(30001), { extraArgs: ['--output-format', 'json'] })
-            assert.strict.deepEqual([a.ok, a.errorType, a.attempts, a.error.includes('[--output-format]'), a.error.includes('prompt too long')], [false, 'params', 0, true, false])
+            assert.strict.deepEqual([a.ok, a.errorType, a.attempts, a.error.includes('(one of --output-format, ') && a.error.includes('promptVia \'auto\' uses'), a.error.includes('prompt too long')], [false, 'params', 0, true, false])
             let b = await call('new', 'abc', { extraArgs: ['--output-format', 'json'] })
             let o = JSON.parse(b.stdout)
             assert.strict.deepEqual([b.ok, o.args.slice(-4)], [true, ['--output-format', 'json', '--print', 'abc']])

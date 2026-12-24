@@ -17,7 +17,7 @@ netGuard()
 //   P1 agy:gemini-3.8-flash-high、agy:gemini-4-argon-high不在目錄; 使用端仍指名時照「未知條目」之現行規則(pick列入missing、patch無作用、不拋錯);
 //   P2 仍要使用者以extraProviders自帶同形條目, 可解析, 額度群組之對應規則不動;
 //   P3 Fable 5.2三條(訂閱CLI、API金鑰CLI、API金鑰REST)之內容逐欄比照同群opus條目, 各為其群之最末, 其餘條目之相對次序不變;
-//   P4 條數42(agy 6、claude 4、claude-api 4、anthropic 4; 未設OPENCODE_GO_KEYS者37), README「量級感受」句一致;
+//   P4 條數42(agy 6、claude 4、claude-api 4、anthropic 4; 未設OPENCODE_GO_KEYS者37), README「量級感受」句一致; 2026-12-24移除subq-savant-1.4-free兩條後為40、未設者36(見unit-providersSubqFreeRemoved);
 //   P5 README與providers.mjs檔頭載明移除、補收、條數、訂閱登入可用與「使用此型號須允許30天資料保留」。
 
 
@@ -41,7 +41,7 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
                 all.providers.filter((p) => GONE.includes(p.id)).length,
                 all.providers.length,
             ],
-            [[], 0, 0, 42],
+            [[], 0, 0, 40], //2026-12-24移除subq-savant-1.4-free兩條: 42 → 40
         )
     })
 
@@ -55,7 +55,7 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
             assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id), r.skipped], [GONE, [keep], []])
         }
         let all = resolveProviders(providersAll, { env, patch })
-        assert.strict.deepEqual([all.providers.length, JSON.stringify(all.providers).includes('1234')], [42, false])
+        assert.strict.deepEqual([all.providers.length, JSON.stringify(all.providers).includes('1234')], [40, false]) //2026-12-24: 42 → 40
     })
 
     it('P2 自帶(extraProviders)同形條目仍可用; 額度群組之對應規則不動(argon: 專屬群組後備Gemini Models, 3.8: Gemini Models)', function() {
@@ -97,12 +97,12 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
         )
     })
 
-    it('P4 條數: 共42條(agy 6、claude 4、claude-api 4、anthropic 4), 未設OPENCODE_GO_KEYS者37; README「量級感受」句與目錄一致', function() {
+    it('P4 條數: 共40條(agy 6、claude 4、claude-api 4、anthropic 4), 未設OPENCODE_GO_KEYS者36(2026-12-24移除subq-savant-1.4-free兩條前為42、37); README「量級感受」句與目錄一致', function() {
         let n = (prefix) => ids.filter((id) => id.startsWith(prefix)).length
         let c = countsOf(providersAll)
         assert.strict.deepEqual(
             [[c.total, c.go, c.noGo], new Set(ids).size, ['agy:', 'claude:', 'claude-api:', 'anthropic:'].map(n), readmeTotals()],
-            [[42, 5, 37], 42, [6, 4, 4, 4], { total: 42, go: 5, noGo: 37 }],
+            [[40, 4, 36], 40, [6, 4, 4, 4], { total: 40, go: 4, noGo: 36 }],
         )
         assert.ok(read('README.md').includes(scaleSentenceOf(c)), 'README「量級感受」句應為: ' + scaleSentenceOf(c))
     })

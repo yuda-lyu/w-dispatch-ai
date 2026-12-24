@@ -10,7 +10,7 @@
 | 四家 CLI 重試時,判讀用之累積輸出於每次嘗試清空 | R-CLI-RETRYTAIL-1 | `unit-retryTail` | 完成 |
 | 共用內部模組:JSON 事件流、陣列物化、標頭合併、環境變數名、狀態檔寫入 | R-JSONLINES-1、R-STRARR-1、R-HEADER-1、R-CALLWSEMI-1、R-STATEFILE-1 | `unit-sharedInternals`、`unit-stateFileKinds` | 完成 |
 | agy 把 `/usage` 當成 prompt 執行之判定(`num_turns` 只認有限正數) | R-QUOTATIME-1 | `unit-agyNumTurns` | 完成 |
-| 內建型錄 42 條:移除 `agy:gemini-3.8-flash-high`、`agy:gemini-4-argon-high`,新增 `claude:`、`claude-api:`、`anthropic:` 之 `fable-5.2` | R-AGY-1、R-ANTHROPIC-3 | `unit-providersAgyRetiredFable` | 完成 |
+| 內建型錄 42 條(2026-12-24 起 40 條,見 `state_freestanding.md` 八):移除 `agy:gemini-3.8-flash-high`、`agy:gemini-4-argon-high`,新增 `claude:`、`claude-api:`、`anthropic:` 之 `fable-5.2` | R-AGY-1、R-ANTHROPIC-3 | `unit-providersAgyRetiredFable` | 完成 |
 | 測試行程之家目錄隔離(守門為每個測試檔之第一個 import) | R-TESTHYG-1 | `unit-netGuard` S1、S4 | 完成 |
 | 測試行程之整機負載讀數固定(CPU 10%、RAM 已用 30%);要測高負載者以守門模組之 `withOsLoad` 給讀數 | R-TESTHYG-2 | `unit-netGuard` S5、`unit-cliSpawnGate`、`unit-cliSpawnGateAdapters` | 完成 |
 

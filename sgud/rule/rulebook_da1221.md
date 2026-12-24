@@ -48,11 +48,21 @@
 ## R-ECHO-1 呼叫端例外文字不回顯,改固定詞彙(dspec V20、K9)
 
 1. **規則**:呼叫端之 getter、`toJSON`、標頭值 `toString`、`Proxy` 陷阱所拋例外之文字(可能含金鑰)**不寫進結果之 `error`**;改用 `src/callUserFn.mjs` 匯出之四個常數:`REASON_UNREADABLE`(`a property is unreadable`)、`REASON_NOT_SERIALIZABLE`(`serialization threw (a toJSON, a getter, a BigInt or a circular reference)`)、`REASON_HEADERS`(`a header getter or a header value toString threw`)、`REASON_UNEXPECTED`(`unexpected error (exception text withheld)`;**最後防線(catch-all)一律用它**,來源不明之例外不轉述).注入函數之拋錯文字若保留作診斷(`filterOpencodeFree` 之 `query threw:`),須先經 `redactApiKeyText`.
-2. **已套站點**:四個 REST 轉接器之 `body`／`headers`;`dispatchOpencode` 之 `config`;`readSafeOpt` 之 `readDirsOpt`／`checkArrOpt`／`checkSafeOpts`;`readKeyOpt.readKeys`;`dispatchAiFallback` 之 `providers`;`wkf/callAiWithFallback` 之 `spec`／條目;`probeAnthropicKeys` 之 `opt`／`keys`;`filterOpencodeFree` 末道與 `query threw:`(後者遮蔽)、`cliSpawnGate` 之 fail-open `error`、`quota/getQuotaAntigravity` 末道(皆 da1221b).
+2. **已套站點**:四個 REST 轉接器之 `body`／`headers`;`dispatchOpencode` 之 `config`;`readSafeOpt` 之 `readDirsOpt`／`checkArrOpt`／`checkSafeOpts`;`readKeyOpt.readKeys`;`dispatchAiFallback` 之 `providers`;`wkf/callAiWithFallback` 之 `spec`／條目;`probeAnthropicKeys` 之 `opt`／`keys`;`filterOpencodeFree` 末道與 `query threw:`(後者遮蔽)、`cliSpawnGate` 之 fail-open `error`、`quota/getQuotaAntigravity` 末道(皆 da1221b);衝突旗標之拒收訊息見第 7 點.
 3. **刻意維持(附理由)**:REST 於 HTTP 200 而本體非 JSON 之 `stderr` 診斷與 `validate` 拋錯之 `note`(回應本體與例外文字經單一來源 `redactText` 遮蔽後附加,README 第 129 條載明);`readOwnOpt` 之 `errMsg(err)`(其錯誤為 wsemi `getOptReader` 之固定字串);`failureKind` 之僅分類用途;`callUserFn.awaitUserFn` 之 `note`;`probeAnthropicKeys` 之 fetch 錯誤細節(網路層訊息,非呼叫端物件);呼叫端回調自身之拋錯訊息(`runFanout`／`runRolePipeline` 之 `threw:`、`checkTruncation.validateNote`;dspec〈輸入參數之檢測機制〉V20⑥ 列為保證範圍外);`filterOpencodeFree` 對注入 `query` 回傳物件之 `error`／`stderr` 原樣透傳(CLI 診斷文字,非例外文字,`opencode models` 不用金鑰).
 4. **防禦性 catch 之可達性**:`callAiWithFallback` 之 `spec` catch 並非不可達——`spec.fallback` 為於展開(`Symbol.iterator` 取得)時才拋錯之陣列 `Proxy` 者,可越過前置之探針與 `isearr` 而進入該 catch(E7b);E7 與 E7b 斷言整個結果形狀(`ok`、`json`、`error`、`errorType`、`ms`、`tried`),`dispatchAiFallback` 之 `providers` catch 之 `tried: []` 亦由 E6 釘住(mutcheck 補案).`checkArrOpt` 之 catch(前置 `probeReadable`)、`probeAnthropicKeys` 對無原型快照之 catch 為前置探測後之防禦,本輪 mutcheck 抽樣未產生其存活項.
 5. **盤點指令**:`git grep -n "errMsg(" -- src`(逐處判是否回顯呼叫端之例外文字).
 6. **對應測試**:`unit-echoFixedVocab` E1～E8(16 案;修前鏡像 6 紅,E7 之 getter 路徑本即固定詞彙為綠;E7b、E8 之深度上限與無原型記錄器為 mutcheck 補案);`unit-dispatchApiAnthropic`(金鑰不外洩案)、`unit-dispatchApiRestRedact`(S5)、`unit-keyOptReject`(`length-getter-boom`)三案之斷言由「遮蔽後回顯」改為精確之固定詞彙.da1221b 增 `unit-echoFixedVocab` E9(`filterOpencodeFree` 末道)、E10(`query threw:` 遮蔽)、E11(`cliSpawnGate` 之 `now`／`sleep`／`state.mutex`)、E11b(計數、取樣函數拋錯由探測層接住而不到末道).
+7. **衝突旗標之拒收訊息只列本套件之旗標名稱,不含呼叫端所給之字串**(2026-12-24;dspec V20):`extraArgs` 之 `--旗標=值` 為同一個字串,值可能為機密而隨訊息進日誌.
+   - **站點全集**(四家 CLI 轉接器,共 4 處):`dispatchAntigravity` 之 `readOnly` 與 `--settings`、stdin 傳法與 `STDIN_CONFLICT_SHOW`(二處皆 2026-12-24 改);`src/claudeArgs.mjs` 之 `readOnly` 與 `effort`(原即固定文字).`dispatchCodex`、`dispatchOpencode` 無衝突旗標之拒收.
+   - **盤點指令**:`Grep "findFlagArg\(" src`——回傳值只可用於判斷有無,不得進入 `error`.
+   - **驗證方式**:四家轉接器之各項設定逐一給含辨識字串之值,起子行程前即拒收者之訊息皆不含該字串(2235 次呼叫,其中 590 次為 `params`,含該字串者 0).
+   - **對應測試**:`unit-dispatchAntigravityReadOnly` R6、`unit-dispatchAntigravityStdin` D(逐字比對訊息,並斷言不含所給之值);`unit-dispatchClaudeReadOnly`(既有).
+8. **參數不合法之訊息不含所給之值**(2026-12-24;dspec V20):只寫應為何、位於何處.
+   - **站點全集**(4 處,皆已套):`dispatchAi` 之種類;`wkf/callAiWithFallback` 之 `spec` 無效(2 處回傳,同一固定文字)與名稱查無定義(只報 `use`、`fallback[i]`,取自 `buildChain` 之 `missingAt`);`wkf/runFanout` 之名額規格.
+   - **刻意維持**:階段代號 `stage[id]`(結果物件本身即以此代號為鍵,並列於 `failedStage`);`pick` 指名而目錄所無者之日誌列(`logAiOutcome`,其用途即列出打錯之 id,資料另在 `missing`);額度查詢之 `email`(結果物件自有欄位);`ENV_ERROR`、`agy` 執行檔路徑等本機設定之診斷.
+   - **盤點指令**:`Grep "(error|Error|reason|msg)[^\`]*\`[^\`]*\$\{" src`,逐處判插入者是本套件之字面、數值、位置,或呼叫端之值.
+   - **對應測試**:`unit-echoFixedVocab` E12～E14(斷言整個結果物件不含所給之值).
 
 ## R-TESTGUARD-1 單元測試不得起用本機之真實 AI CLI(2026-12-16 da1221c)
 

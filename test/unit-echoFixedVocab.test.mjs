@@ -6,6 +6,8 @@ import dispatchOpencode from '../src/dispatchOpencode.mjs'
 import probeAnthropicKeys from '../src/probeAnthropicKeys.mjs'
 import dispatchAiFallback from '../src/dispatchAiFallback.mjs'
 import callAiWithFallback from '../src/wkf/callAiWithFallback.mjs'
+import runFanout from '../src/wkf/runFanout.mjs'
+import dispatchAi from '../src/dispatchAi.mjs'
 import logAiOutcome from '../src/wkf/logAiOutcome.mjs'
 import filterOpencodeFree from '../src/filterOpencodeFree.mjs'
 import cliSpawnGate, { createGateState } from '../src/cliSpawnGate.mjs'
@@ -23,6 +25,7 @@ netGuard()
 //   E5 probeAnthropicKeys之keys(元素之讀取拋錯)  E6 dispatchAiFallback之providers(元素之讀取拋錯)  E7 callAiWithFallback之spec.fallback與定義表條目(讀取拋錯)
 //   E8 記錄接收函數(logAiOutcome)之成員查找: 不取Object.prototype上之同名成員、成員只讀一次
 //   E9 filterOpencodeFree之最後防線  E10 filterOpencodeFree注入query之拋錯訊息先遮蔽  E11、E11b cliSpawnGate之最後防線與探針(2026-12-16 da1221b)
+//   E12 dispatchAi之種類  E13 callAiWithFallback之spec與其內名稱  E14 runFanout之名額規格(2026-12-24; 所給之「值」亦不得進入訊息, V20)
 // 例外文字內含「LEAK」字樣與假金鑰, 斷言結果任何位置皆不含。
 
 
@@ -122,6 +125,59 @@ describe('外來例外文字不回顯、改固定詞彙之殘留站點(E1～E7)'
         assert.strict.deepEqual(reads, ['iterator'], '前提: 展開時才讀到Symbol.iterator(陷阱確實觸發)')
         assert.strict.deepEqual(r, { ok: false, json: null, error: 'spec is not readable: a property is unreadable', errorType: 'params', ms: 0, tried: [] })
         assert.ok(noLeak(r), '結果不得含例外文字')
+    })
+
+})
+
+
+describe('E12～E14 參數不合法之訊息不含所給之值(2026-12-24; dspec V20)', function() {
+
+    cliGuard()
+
+    //規格(rulebook_da1221.md R-ECHO-1第8點): 值不合法者只說明應為何、位於何處; 呼叫端把金鑰或整段文字放錯參數時, 不隨訊息進入日誌
+    let entry = { kind: 'claude', exe: 'da1594-no-such-exe', spawnGate: false }
+
+    it('E12 dispatchAi: 種類不存在(字串、數值、陣列、toString回傳機密之物件) → 訊息只列可用種類', async function() {
+        let rs = []
+        for (let kind of [LEAK, 1234567890123, [LEAK], { toString: () => LEAK }, Symbol(LEAK), () => LEAK]) {
+            let r = await dispatchAi(kind, 'p')
+            rs.push(r)
+            assert.strict.deepEqual([r.ok, r.errorType, r.attempts], [false, 'params', 0])
+            assert.match(r.error, /^unknown ai kind \(available: opencode, claude, codex, antigravity, [a-z0-9, -]+\)$/)
+        }
+        assert.strict.equal(new Set(rs.map((r) => r.error)).size, 1, '訊息不得因所給之值而異')
+        assert.ok(noLeak(rs) && !JSON.stringify(rs).includes('1234567890123'), '結果不得含所給之值')
+    })
+
+    it('E13 callAiWithFallback: spec非物件、名稱查無定義 → 固定文字或只報位置, 整個結果不含所給之值', async function() {
+        let run = (providers, spec) => callAiWithFallback('p', { providers, spec })
+        let mk = (error) => ({ ok: false, json: null, error, errorType: 'params', ms: 0, tried: [] })
+        let rs = [
+            await run({ a: entry }, LEAK),
+            await run({ a: entry }, [LEAK]),
+            await run(LEAK, { use: LEAK }),
+            await run({ a: entry }, { use: LEAK }),
+            await run({ a: entry }, { use: 'a', fallback: [LEAK, 'a', LEAK] }),
+            await run({ a: entry }, { fallback: [LEAK] }),
+            await run({ a: LEAK }, { use: 'a' }),
+        ]
+        assert.strict.deepEqual(rs, [
+            mk('no valid provider for spec'),
+            mk('no valid provider for spec'),
+            mk('no valid provider for spec'),
+            mk('unknown provider name(s) in spec: use'),
+            mk('unknown provider name(s) in spec: fallback[0], fallback[2]'),
+            mk('unknown provider name(s) in spec: use, fallback[0]'),
+            mk('unknown provider name(s) in spec: use'),
+        ])
+        assert.ok(noLeak(rs), '結果不得含所給之值')
+    })
+
+    it('E14 runFanout: 名額規格非物件(字串、陣列、數值、null) → 固定文字, 整個結果不含所給之值', async function() {
+        let r = await runFanout({ providers: { a: entry }, task: 't', agents: [LEAK, [LEAK], 1234567890123, null] })
+        assert.strict.deepEqual(r.agents, Array.from({ length: 4 }, () => ({ ok: false, json: null, error: 'agent spec must be an object', errorType: 'params', ms: 0, tried: [] })))
+        assert.strict.deepEqual([r.ok, r.error], [false, 'all agents failed'])
+        assert.ok(noLeak(r) && !JSON.stringify(r).includes('1234567890123'), '結果不得含所給之值')
     })
 
 })

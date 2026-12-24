@@ -136,12 +136,14 @@ describe('dispatchAntigravity: readOnly(真防寫; 帳本 R-AGY-5, 排程第445�
     })
 
     it('R6 extraArgs 自帶 --settings(含 --settings=值、單橫線寫法)與 readOnly:true 並用時以 params 拒絕、不起子行程(不依賴 agy 對重複 --settings 之合併語意, 未實測); readOnly 未開時 extraArgs 之 --settings 照舊原樣轉傳', async function() {
+        //訊息為固定文字: 只列本套件之旗標名稱, 不寫入所給之字串(`--settings=值`之值可能含金鑰; 帳本R-ECHO-1第7點)
+        let msg = 'extraArgs contains --settings, which conflicts with readOnly (readOnly passes its own --settings with the deny rules); merge your settings into extraArgs yourself and leave readOnly off, or remove it'
         let r = []
-        for (let ex of [['--settings', '{}'], ['--settings={}'], ['-settings', '{}']]) {
+        for (let ex of [['--settings', '{}'], ['--settings={"token":"sk-canary-0001"}'], ['-settings', '{}'], ['-settings=sk-canary-0002']]) {
             let t = await call('abc', { readOnly: true, extraArgs: ex })
-            r.push([t.ok, t.errorType, t.attempts, t.error.includes(`[${ex[0]}]`), logOf()])
+            r.push([t.ok, t.errorType, t.attempts, t.error, JSON.stringify(t).includes('sk-canary'), logOf()])
         }
-        assert.strict.deepEqual(r, [0, 1, 2].map(() => [false, 'params', 0, true, []]))
+        assert.strict.deepEqual(r, [0, 1, 2, 3].map(() => [false, 'params', 0, msg, false, []]))
         let t = await call('abc', { extraArgs: ['--settings', '{"a":1}'] })
         let a = argsOf(t)
         assert.strict.deepEqual([t.ok, a[a.indexOf('--settings') + 1]], [true, '{"a":1}'])

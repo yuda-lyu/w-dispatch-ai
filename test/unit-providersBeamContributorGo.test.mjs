@@ -19,13 +19,13 @@ netGuard()
 // 規格來源(任務書與使用者2026-12-14指示):
 //   B1 條目欄位(整物件): 同其餘ocgo:條目——provider opencode-go、envVar OPENCODE_GO_KEYS、detectTruncation true、config.permission防寫(edit:deny、bash:ask)、帶--variant high(公開Go型錄檔位low/medium/high/xhigh/max);
 //      不設outputTokenMax、不覆寫limit(實測: 型錄context與伺服器上限相符, 條目原樣可用輸入約92萬token);
-//   B2 位置(R-OCFREE-2⑦: 新收條目接在同群最末、既有條目不重排): ocgo:群最末(subq-savant-1.4-free之後; 2026-12-17 da1295移除muse-ember-1.1-free後)、其後為agy:群組之首(原agy:gemini-3.8-flash-high, 2026-12-23 da1472起為agy:gemini-4-hydrogen-high); 其前4條之相對順序不變;
+//   B2 位置(R-OCFREE-2⑦: 新收條目接在同群最末、既有條目不重排): ocgo:群最末(iceman-contributor-free之後; 2026-12-17 da1295移除muse-ember-1.1-free、2026-12-24移除subq-savant-1.4-free後)、其後為agy:群組之首(原agy:gemini-3.8-flash-high, 2026-12-23 da1472起為agy:gemini-4-hydrogen-high); 其前3條之相對順序不變;
 //   B3 訓練資料標註(使用者指示: 「請標註會被拿去訓練模型, 這交由專案方/使用方決定, 這邊是主控與處理自有套件之功能, 不代為決定」): 條目註解首段以【訓練資料】起頭, 逐字引官方〈Privacy〉原文,
 //      註明「是否使用、可送何種資料由專案方／使用方自行決定, 本套件不代為取捨」, 載明工作區須開之設定與【限地區】; 不得含取捨用語(敏感內容、殿後、只送無害、不送大脈絡、勿走、勿送);
 //      README Go條目表之隱私欄標「以請求資料訓練、保留30天、限地區」且「工作區須開放此模型」; 同類之iceman-contributor-free用語一致(同為【訓練資料】首段、同樣由使用端決定);
 //   B4 經resolveProviders展開(缺OPENCODE_GO_KEYS列入skipped、不拋)與經dispatchAiFallback以假opencode執行(金鑰注入、argv、防寫設定);
 //   B5 實測數字(脈絡長度、耗時、用量)同時載於條目註解與README第131條, 且其推算(百分比、1048576 − 128000)可由數字重算;
-//   B6 條數: 內建providers 42條(oc 11〔含oc:agnes-ai〕、ocgo 5、未設OPENCODE_GO_KEYS者37; 2026-12-23 da1472: 41 → 42; 2026-12-17 da1295: 41 → 40、ocgo 6 → 5; 2026-12-19 da1374: 40 → 41), README「量級感受」句所載與目錄一致;
+//   B6 條數: 內建providers 40條(oc 10〔含oc:agnes-ai〕、ocgo 4、未設OPENCODE_GO_KEYS者36; 2026-12-24移除subq-savant-1.4-free兩條: 42 → 40; 2026-12-23 da1472: 41 → 42; 2026-12-17 da1295: 41 → 40、ocgo 6 → 5; 2026-12-19 da1374: 40 → 41), README「量級感受」句所載與目錄一致;
 //   B7 sgud同步: 帳本R-OCGO-1、漂移紀錄、state、回饋各載本輪。
 // 全部不連網、不呼叫任何AI模型(整合案以假opencode執行檔)。連網守門(目錄 ⊆ 官方Go型錄)在 test/api-providersOpencodeGo.test.mjs。
 
@@ -34,14 +34,12 @@ let ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 
 let ID = 'ocgo:opencode-go/beam-contributor'
-let SUBQ_GO = 'ocgo:opencode-go/subq-savant-1.4-free'
 let ICEMAN_GO = 'ocgo:opencode-go/iceman-contributor-free'
-//beam-contributor之前之ocgo:條目(2026-12-17 da1295移除muse-ember-1.1-free後為4條; 原5條)
+//beam-contributor之前之ocgo:條目(2026-12-24移除subq-savant-1.4-free後為3條; 2026-12-17 da1295移除muse-ember-1.1-free後為4條; 原5條)
 let PRIOR_GO = [
     'ocgo:opencode-go/deepseek-v4.1-flash',
     'ocgo:opencode-go/glm-5.3-flash',
     ICEMAN_GO,
-    SUBQ_GO,
 ]
 
 //公開Go型錄(匿名GET /inference/go/v1/models, 2026-12-14)之beam-contributor檔位
@@ -113,12 +111,12 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
 
     describe('B2 位置', function() {
 
-        it('ocgo:恰5條(2026-12-17 da1295移除muse-ember-1.1-free後; 原6條), 前4條之id與相對順序不變, beam-contributor為最末(subq-savant-1.4-free之後)且其後為agy:群組之首(2026-12-23 da1472起為Hydrogen)', function() {
+        it('ocgo:恰4條(2026-12-24移除subq-savant-1.4-free後; 2026-12-17 da1295移除muse-ember-1.1-free後為5條, 原6條), 前3條之id與相對順序不變, beam-contributor為最末(iceman-contributor-free之後)且其後為agy:群組之首(2026-12-23 da1472起為Hydrogen)', function() {
             let ids = providers.map((p) => p.id)
             let go = ids.filter((x) => x.startsWith('ocgo:'))
             assert.strict.deepEqual(go, [...PRIOR_GO, ID])
             let i = ids.indexOf(ID)
-            assert.strict.deepEqual([ids[i - 1], ids[i + 1]], [SUBQ_GO, 'agy:gemini-4-hydrogen-high'])
+            assert.strict.deepEqual([ids[i - 1], ids[i + 1]], [ICEMAN_GO, 'agy:gemini-4-hydrogen-high'])
         })
 
     })
@@ -157,15 +155,16 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
             )
         })
 
-        it('README Go條目表beam-contributor列: 檔位high、隱私欄＝「**以請求資料訓練、保留 30 天、限地區**；工作區須開放此模型」; 列位於subq-savant-1.4-free列之後(2026-12-17 da1295移除muse-ember-1.1-free列後; 原在其後)', function() {
+        it('README Go條目表beam-contributor列: 檔位high、隱私欄＝「**以請求資料訓練、保留 30 天、限地區**；工作區須開放此模型」; 列位於iceman-contributor-free列之後(2026-12-17 da1295移除muse-ember-1.1-free列、2026-12-24移除subq-savant-1.4-free列)', function() {
             let r = rowOf('beam-contributor')
             let lines = readme.split('\n')
+            let iIceman = lines.findIndex((l) => l.startsWith('| `iceman-contributor-free` |'))
             let iSubq = lines.findIndex((l) => l.startsWith('| `subq-savant-1.4-free` |'))
             let iBeam = lines.findIndex((l) => l.startsWith('| `beam-contributor` |'))
             let iMuse = lines.findIndex((l) => l.startsWith('| `muse-ember-1.1-free` |'))
             assert.strict.deepEqual(
-                [r.length, r[0], r[1], r[3], iBeam === iSubq + 1, iMuse],
-                [5, '`beam-contributor`', 'high', '**以請求資料訓練、保留 30 天、限地區**；工作區須開放此模型', true, -1],
+                [r.length, r[0], r[1], r[3], iIceman > 0 && iBeam === iIceman + 1, iMuse, iSubq],
+                [5, '`beam-contributor`', 'high', '**以請求資料訓練、保留 30 天、限地區**；工作區須開放此模型', true, -1, -1],
             )
         })
 
@@ -208,14 +207,14 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
             assert.strict.deepEqual(rs.map((x) => [x.providers.length, x.skipped.map((s) => [s.id, s.envVar]), x.missing]), rs.map(() => [0, [[ID, 'OPENCODE_GO_KEYS']], []]))
         })
 
-        it('全取: 備齊OPENCODE_GO_KEYS時ocgo:共5條且beam-contributor為最末; 未設時5條全列入skipped、providers為37條(2026-12-23 da1472移除agy兩條、新增fable-5.2三條: 36 → 37; 其前: 2026-12-15 lh1252: 33 → 35; 2026-12-17 da1295移除muse-ember-1.1-free: ocgo: 6 → 5, 未設者35不變; 2026-12-19 da1374新增agy:gemini-helium-high: 35 → 36)', function() {
+        it('全取: 備齊OPENCODE_GO_KEYS時ocgo:共4條且beam-contributor為最末; 未設時4條全列入skipped、providers為36條(2026-12-24移除subq-savant-1.4-free兩條: 37 → 36、ocgo: 5 → 4; 其前: 2026-12-23 da1472移除agy兩條、新增fable-5.2三條: 36 → 37; 其前: 2026-12-15 lh1252: 33 → 35; 2026-12-17 da1295移除muse-ember-1.1-free: ocgo: 6 → 5, 未設者35不變; 2026-12-19 da1374新增agy:gemini-helium-high: 35 → 36)', function() {
             let r1 = resolveProviders(providers, { env: { OPENCODE_GO_KEYS: 'oc_sk_aaa111' } })
             let go = r1.providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id)
             assert.strict.deepEqual(go, [...PRIOR_GO, ID])
             let r0 = resolveProviders(providers, { env: { OPENCODE_KEYS: 'x1', AGNES_KEYS: 'x2', TYPESAFE_KEYS: 'x3', ANTHROPIC_KEYS: 'x4' } })
             assert.strict.deepEqual(
                 [r0.providers.length, r0.skipped.filter((s) => s.envVar === 'OPENCODE_GO_KEYS').map((s) => s.id)],
-                [37, [...PRIOR_GO, ID]],
+                [36, [...PRIOR_GO, ID]],
             )
         })
 
@@ -292,12 +291,12 @@ describe('ocgo:opencode-go/beam-contributor(2026-12-14 dai1148c收錄; 會以請
 
     describe('B6 條數', function() {
 
-        it('內建providers 42條(2026-12-23 da1472移除agy兩條、新增fable-5.2三條: 41 → 42、未設者36 → 37; 其前: 2026-12-15 lh1252新增兩條CLI訂閱條目: 39 → 41、未設OPENCODE_GO_KEYS者33 → 35; 2026-12-17 da1295移除ocgo: muse-ember-1.1-free: 41 → 40、ocgo: 6 → 5; 2026-12-19 da1374新增agy:gemini-helium-high: 40 → 41、未設者35 → 36; oc: 11〔含oc:agnes-ai〕、oc:opencode/* 10、ocgo: 5); README「量級感受」句所載之條數與目錄一致', function() {
+        it('內建providers 40條(2026-12-24移除subq-savant-1.4-free兩條: 42 → 40、未設者37 → 36; 其前: 2026-12-23 da1472移除agy兩條、新增fable-5.2三條: 41 → 42、未設者36 → 37; 其前: 2026-12-15 lh1252新增兩條CLI訂閱條目: 39 → 41、未設OPENCODE_GO_KEYS者33 → 35; 2026-12-17 da1295移除ocgo: muse-ember-1.1-free: 41 → 40、ocgo: 6 → 5; 2026-12-19 da1374新增agy:gemini-helium-high: 40 → 41、未設者35 → 36; oc: 10〔含oc:agnes-ai〕、oc:opencode/* 9、ocgo: 4); README「量級感受」句所載之條數與目錄一致', function() {
             let c = countsOf(providers)
             let ids = providers.map((p) => p.id)
             assert.strict.deepEqual(
                 [c, new Set(ids).size, ids.filter((x) => x.startsWith('oc:')).length, readmeTotals()],
-                [{ total: 42, go: 5, noGo: 37, ocFree: 10 }, 42, 11, { total: 42, go: 5, noGo: 37 }],
+                [{ total: 40, go: 4, noGo: 36, ocFree: 9 }, 40, 10, { total: 40, go: 4, noGo: 36 }],
             )
         })
 

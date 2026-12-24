@@ -13,7 +13,7 @@ let FLAG_NAME_RE = /^--?([^=\s]+)(?:=|$)/
  *
  * @param {Array} extraArgs 輸入呼叫端額外命令列旗標，非陣列視為無
  * @param {Array} names 輸入旗標名字串陣列(不含橫線；大小寫須相符)
- * @returns {String} 回傳第一個命中之原字串，無命中為''(原字串為輸入內容，寫入訊息與否由呼叫端決定)
+ * @returns {String} 回傳第一個命中之原字串，無命中為''(原字串為輸入內容，可能含機密值，不得寫入訊息)
  * @example
  *
  * import findFlagArg from './src/findFlagArg.mjs'

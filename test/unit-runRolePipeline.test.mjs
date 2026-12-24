@@ -37,10 +37,10 @@ describe('runRolePipeline', function() {
         assert.strict.deepEqual(r, rr)
     })
 
-    it('階段未給use視為空名稱: 遞補層回「查無定義」且名稱欄為空(不採任何預設名稱), 失敗階段為該階段', async function() {
+    it('階段未給use視為空名稱: 遞補層回「查無定義」並標明位置為use(不採任何預設名稱), 失敗階段為該階段', async function() {
         let t = await runRolePipeline({ providers, stages: [{ id: 's1', prompt: () => 'hello' }], callOpt })
         let rr = [t.ok, t.failedStage, t.error]
-        assert.strict.deepEqual(rr, [false, 's1', 'stage[s1] failed: unknown provider name(s): '])
+        assert.strict.deepEqual(rr, [false, 's1', 'stage[s1] failed: unknown provider name(s) in spec: use'])
     })
 
     it('各階段依序執行, ctx傳遞input與prev與results', async function() {

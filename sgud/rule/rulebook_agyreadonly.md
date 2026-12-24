@@ -19,7 +19,7 @@
 1. **`readOnly` 預設 `false`**:未給(`undefined`、`null`)與 `false` 不帶 `--settings`,args 與 1.0.110 逐位相同;`true` 加 `--settings <JSON>`,JSON 恰為 `{"permissions":{"deny":["write_file(*)","command(*)"]}}`(常數 `READ_ONLY_SETTINGS`,`src/dispatchAntigravity.mjs`),位置在 `--dangerously-skip-permissions`(若有)之後、`--print-timeout` 之前;argv 與 stdin 兩路徑相同。
 2. **兩條 deny 缺一不可**:只 deny `write_file` 時,模型改用 shell(`command`,於終端機沙箱內自動允許)繞過而落地(Hydrogen 實測 70s、`out.txt` 落地);只 deny 兩者之一不得視為防寫.
 3. **給了而非布林即 `params` 拒絕**(不退回 `false` 放寬):轉接器以 `readBoolOpt` 判於起任何子行程之前;遞補層 `checkSafeOpts('antigravity', …)`(`readSafeOpt.mjs` 之 `SAFE_SPEC`)同判,令條目層失敗不發 `try` 事件(R-SAFEOPT-1)。
-4. **`extraArgs` 自帶 `--settings`(含 `=值`、單橫線寫法)與 `readOnly:true` 並用 → `params`、不 spawn**(不依賴 agy 對重複 `--settings` 之合併語意,未實測);`readOnly` 未開時 `extraArgs` 之 `--settings` 原樣轉傳。
+4. **`extraArgs` 自帶 `--settings`(含 `=值`、單橫線寫法)與 `readOnly:true` 並用 → `params`、不 spawn**,訊息為固定文字、不含所給之原字串(R-ECHO-1 第 7 點)(不依賴 agy 對重複 `--settings` 之合併語意,未實測);`readOnly` 未開時 `extraArgs` 之 `--settings` 原樣轉傳。
 5. **內建 5 個 agy 條目皆自帶 `readOnly:true`**(`skipPermissions:false`、`addDirs:['.']` 不變);需寫入者覆寫 `{ readOnly:false, skipPermissions:true }`。deny 規則於 `skipPermissions:true` 下仍有效(實測),故只覆寫 `skipPermissions` 不足。
 6. **被擋時回 `ok:true` 與非空說明文字**(模型轉述「Permission denied for write_file(…). Matches user-configured deny rule」),不同於工作區外寫入之空輸出(stderr 帶 auto-denied);呼叫端以「檔案是否落地」判是否被擋,不以 stdout 是否為空。
 7. **不提供 OS 層唯讀副本**:ACL 唯讀工作區實測亦擋得住(`write_file` 得 `Access is denied`、shell 亦被擋),但須呼叫端管理副本與權限且平台相依,不屬轉接器;`--mode plan` 只在提示詞前加 `/plan`(官方 modes 頁),不是防線。

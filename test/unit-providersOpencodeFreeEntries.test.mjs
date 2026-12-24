@@ -27,7 +27,8 @@ let REMOVED = [
 ]
 
 //oc:opencode/*之現行順序(2026-12-10 dai1063移除flint-40b-free後8條; 原夾於hy4-flash-free與nemotron-3.5-lightning-free之間; 2026-12-13 dai1136移除seaglass-alpha-free後7條, 原殿後於iceman-free之後;
-//同日dai1139新增muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free後10條, 見unit-providersMuseSubqFlintFree; 2026-12-13 dai1139b依使用者常設規則改序: 三條依序接在iceman-free之後, 見unit-providersFreeStandingRule)
+//同日dai1139新增muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free後10條, 見unit-providersMuseSubqFlintFree; 2026-12-13 dai1139b依使用者常設規則改序: 三條依序接在iceman-free之後, 見unit-providersFreeStandingRule;
+//2026-12-24移除subq-savant-1.4-free後9條, 見unit-providersSubqFreeRemoved)
 let OC_ORDER = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -37,7 +38,6 @@ let OC_ORDER = [
     'oc:opencode/nemotron-3.5-super-vl-free',
     'oc:opencode/iceman-free',
     'oc:opencode/muse-ember-1.1-free',
-    'oc:opencode/subq-savant-1.4-free',
     'oc:opencode/flint-v1.1-free',
 ]
 
@@ -295,7 +295,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
         assert.strict.deepEqual(r, [false, false])
     })
 
-    it('iceman-free之位置(2026-11-30收錄時依當時之隱私分組殿後, 屬歷史沿革、位置不動): 緊接nemotron-3.5-super-vl-free之後; 2026-12-13 dai1139b起其後依序為muse-ember、subq-savant、flint-v1.1三條, 最後一條oc:opencode/*為flint-v1.1-free、其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條, 2026-12-13 dai1136移除seaglass-alpha-free後共7條, 同日dai1139新增三條後共10條＝OC_ORDER)', function() {
+    it('iceman-free之位置(2026-11-30收錄時依當時之隱私分組殿後, 屬歷史沿革、位置不動): 緊接nemotron-3.5-super-vl-free之後; 2026-12-13 dai1139b起其後依序為muse-ember、flint-v1.1(其間之subq-savant於2026-12-24移除), 最後一條oc:opencode/*為flint-v1.1-free、其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條, 2026-12-13 dai1136移除seaglass-alpha-free後共7條, 同日dai1139新增三條後共10條, 2026-12-24移除subq-savant後共9條＝OC_ORDER)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ICE)
         let idx = providers.map((p, k) => (p.id.startsWith('oc:opencode/') ? k : -1)).filter((k) => k >= 0)
@@ -314,7 +314,7 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
     it('providers.mjs條目註解: iceman-free之官方Privacy原文(資料保留並用於改進模型; 2026-12-13 dai1139b起註明由使用端自行決定, 不再標勿送敏感內容)、位置為歷史沿革、實測與未測項、CLI目錄欄位、實測耗時; seaglass已移除之註記與tidepool未收之註記', function() {
         let s = read('src/providers.mjs')
         let a = s.indexOf('//以下iceman-free條目2026-11-30新增(主控任務20261130113736之da762')
-        let b = s.indexOf('//══ 以下5條為OpenCode Go') //2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條; 2026-12-13 dai1139: 7條改為8條; 2026-12-13 dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5條改為6條(新增beam-contributor); 2026-12-17 da1295: 6條改為5條(移除muse-ember-1.1-free)
+        let b = s.indexOf('//══ 以下4條為OpenCode Go') //2026-12-24: 5條改為4條(移除subq-savant-1.4-free); 2026-11-30 da762c: Go區塊標題由8條改為10條; 2026-12-01 dai799: 10條改回8條; 2026-12-02 dai807: 8條改為7條; 2026-12-13 dai1139: 7條改為8條; 2026-12-13 dai1139c: 8條改為5條(移除4條付費款、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5條改為6條(新增beam-contributor); 2026-12-17 da1295: 6條改為5條(移除muse-ember-1.1-free)
         let blk = a >= 0 && b > a ? s.slice(a, b) : ''
         let r = [
             blk.includes('During its free period, collected data is retained and used to improve the model') && blk.includes('Iceman Free: During its free period, collected data is retained and used to improve the model.') && blk.includes('可送何種資料由使用端自行決定, 本套件不代為取捨') && !blk.includes('敏感內容、個人資料、專案程式碼勿走此條'),

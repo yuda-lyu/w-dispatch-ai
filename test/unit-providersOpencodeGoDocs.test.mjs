@@ -153,9 +153,9 @@ describe('providers.mjs檔頭【OpenCode Go】段', function() {
         assert.strict.deepEqual(r, [true, true, true, true, true, true, true])
     })
 
-    it('收錄範圍: 5條(2026-12-17 da1295移除muse-ember-1.1-free; 此前2026-12-14 dai1148c新增beam-contributor為6條; 再前2026-12-13 dai1139c移除4條付費款並新增muse-ember-1.1-free為5條; 同日dai1139新增subq-savant-1.4-free起至該輪為8條; 2026-12-02 dai807至該日為7條, 2026-12-01 dai799至該日為8條, 2026-11-30 da762c至該日為10條)與未收之28個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
+    it('收錄範圍: 4條(2026-12-24移除subq-savant-1.4-free; 此前2026-12-17 da1295移除muse-ember-1.1-free為5條; 此前2026-12-14 dai1148c新增beam-contributor為6條; 再前2026-12-13 dai1139c移除4條付費款並新增muse-ember-1.1-free為5條; 同日dai1139新增subq-savant-1.4-free起至該輪為8條; 2026-12-02 dai807至該日為7條, 2026-12-01 dai799至該日為8條, 2026-11-30 da762c至該日為10條)與未收之28個及理由(本機不得多次發付費請求、決策與嵌入類非文字生成; 依R-OCFREE-2「實測不到者不收」)', function() {
         let r = [
-            goHead.includes('ocgo:共5條(2026-12-17 da1295起), 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、subq-savant-1.4-free、beam-contributor'),
+            goHead.includes('ocgo:共4條(2026-12-24起), 置於oc:opencode/*之後、agy:之前: deepseek-v4.1-flash、glm-5.3-flash、iceman-contributor-free、beam-contributor'),
             goHead.includes('未收之其餘28個Go模型('),
             goHead.includes('依R-OCFREE-2「實測不到者不收」之精神不收'),
         ]
@@ -205,12 +205,11 @@ describe('各ocgo:條目註解(實測不到者不得寫成已驗證)', function(
         ]
     }
 
-    //各ocgo:條目所宣告之型錄來源: LOCAL表之catalog欄(必填)＋表外之ocgo:條目(subq-savant, 其實測錨點另見unit-providersMuseSubqFlintFree)
+    //各ocgo:條目所宣告之型錄來源: LOCAL表之catalog欄(必填; 2026-12-24前另有表外之subq-savant, 已移除)
     let CATALOG = {}
     for (let id of Object.keys(LOCAL)) {
         CATALOG[id] = LOCAL[id].catalog
     }
-    CATALOG['ocgo:opencode-go/subq-savant-1.4-free'] = '〔CLI型錄〕'
 
     it('型錄來源標示(R-OCFREE-2⑧統一要求): LOCAL表每列明確帶catalog欄且為兩種標示之一; 宣告表涵蓋目錄全部ocgo:條目(新增條目須先登錄型錄來源)', function() {
         let ids = providers.filter((p) => p.id.startsWith('ocgo:')).map((p) => p.id).sort()
@@ -379,7 +378,7 @@ describe('opencodeGoUsage.mjs檔頭與README', function() {
             readme.includes('What that section does not state — the `/zen/go/v1/usage` alias, other paths returning 404, `x-api-key` returning 401, when a rate-limited window actually recovers — remains local observation (2026-11-03 onward), not a promise'),
             !readme.includes('**The endpoint is not in the official docs — it is observed behaviour (2026-11-03), not a promise.**'),
             readme.includes('62. 內建 providers 新增 **8 條 OpenCode Go 之 CLI 類條目**'),
-            readme.includes('**OpenCode Go（月費訂閱）：5 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條；2026-12-13 新增限時免費條目 `subq-savant-1.4-free` 與 `muse-ember-1.1-free`，並依使用者裁定移除 4 條付費條目 `minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`，見行為變更第 125 條；2026-12-14 新增免費條目 `beam-contributor`〔會以請求資料訓練，見下表隱私欄〕，見行為變更第 131 條；2026-12-17 因官方 Go 型錄已無而移除 `muse-ember-1.1-free`，見行為變更第 135 條）**'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5(移除4條、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5 → 6(新增beam-contributor); 2026-12-17 da1295: 6 → 5(移除muse-ember-1.1-free)
+            readme.includes('**OpenCode Go（月費訂閱）：4 條 `ocgo:` 條目與用量查詢 `opencodeGoUsage`（2026-11-03 起，Gitea #65；2026-11-07 曾增 1 條限時免費條目，2026-11-10 因上游下架移除，見行為變更第 71 條；2026-11-30 曾新增 2 條限時免費條目〔第 106 條〕，2026-12-01 因上游下架移除，見行為變更第 109 條；原首條 `beam-free` 於 2026-12-02 因上游下架移除，見行為變更第 110 條；2026-12-13 新增限時免費條目 `subq-savant-1.4-free` 與 `muse-ember-1.1-free`，並依使用者裁定移除 4 條付費條目 `minimax-m3.1-flash`、`qwen3.8-flash`、`mimo-v2.6-flash`、`muse-spark-1.3-contributor`，見行為變更第 125 條；2026-12-14 新增免費條目 `beam-contributor`〔會以請求資料訓練，見下表隱私欄〕，見行為變更第 131 條；2026-12-17 因官方 Go 型錄已無而移除 `muse-ember-1.1-free`，見行為變更第 135 條；2026-12-24 同因移除 `subq-savant-1.4-free`，見行為變更第 157 條）**'), //2026-12-24: 5 → 4(移除subq-savant-1.4-free); 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5(移除4條、新增muse-ember-1.1-free); 2026-12-14 dai1148c: 5 → 6(新增beam-contributor); 2026-12-17 da1295: 6 → 5(移除muse-ember-1.1-free)
             readme.includes('//.env: OPENCODE_GO_KEYS=oc_sk_xxxx（只放「已訂閱 Go」之工作區金鑰'),
             readme.includes('**沒有 REST 類 Go 條目**'),
             readme.includes('**遞補層預設於用量 ≥95% 時略過該把金鑰（`quotaGate`，2026-11-04 起，Gitea #67；取代原「遞補層不接用量」）**'),
@@ -466,7 +465,7 @@ describe('Gitea #92: Go型錄漂移紀錄、官方月額表、用量端點限制
             gate.includes('也無法讓Unlimited之免費期模型(iceman-contributor-free; 原另有beam-free, 2026-12-02因上游下架自內建目錄移除)免於被一併略過。'),
             gate.includes('免費期條目(iceman-contributor-free; 原另有beam-free, 2026-12-02已自內建目錄移除)亦被略過。'),
             !gate.includes('crouton'),
-            head.includes('②5條ocgo:條目帶detectTruncation: true'), //2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5; 2026-12-14 dai1148c: 5 → 6; 2026-12-17 da1295: 6 → 5
+            head.includes('②4條ocgo:條目帶detectTruncation: true'), //2026-12-24: 5 → 4; 2026-11-30 da762c: 8 → 10; 2026-12-01 dai799: 10 → 8; 2026-12-02 dai807: 8 → 7; 2026-12-13 dai1139: 7 → 8; 2026-12-13 dai1139c: 8 → 5; 2026-12-14 dai1148c: 5 → 6; 2026-12-17 da1295: 6 → 5
         ]
         assert.strict.deepEqual(r, [true, true, true, true, true, true])
     })
@@ -696,7 +695,7 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
         assert.strict.deepEqual(r, [true, true, true, true, true, false])
     })
 
-    it('2026-12-09清單新見hy4-flash／hy4／glm-5.4: 記入檔頭、本輪均不收、hy4-flash待第1042項實測後另議; ocgo:條目現為5條(2026-12-13 dai1139新增subq-savant-1.4-free前為7條; dai1139c移除4條並新增muse-ember-1.1-free後5條; 2026-12-14 dai1148c新增beam-contributor後6條; 2026-12-17 da1295移除muse-ember-1.1-free後5條)且不含此三者', function() {
+    it('2026-12-09清單新見hy4-flash／hy4／glm-5.4: 記入檔頭、本輪均不收、hy4-flash待第1042項實測後另議; ocgo:條目現為4條(2026-12-13 dai1139新增subq-savant-1.4-free前為7條; dai1139c移除4條並新增muse-ember-1.1-free後5條; 2026-12-14 dai1148c新增beam-contributor後6條; 2026-12-17 da1295移除muse-ember-1.1-free後5條; 2026-12-24移除subq-savant-1.4-free後4條)且不含此三者', function() {
         let r = [
             goHead.includes('【2026-12-09 Go型錄新見(本輪不收為條目)】主控2026-12-09 13:2x匿名GET Go模型清單端點'),
             goHead.includes('列36個id, 含hy4-flash、hy4、glm-5.4、claude-haiku-5-5(完整清單本輪未重抓, 本套件未連網核對);'),
@@ -705,7 +704,7 @@ describe('da1209b(第1044項): Go月額表(2026-12-09)、共用額度更正、ha
         ]
         let goIds = providers.map((p) => p.id).filter((id) => id.startsWith('ocgo:'))
         r.push(goIds.length, goIds.some((id) => /hy4|glm-5\.4/.test(id)))
-        assert.strict.deepEqual(r, [true, true, true, true, 5, false])
+        assert.strict.deepEqual(r, [true, true, true, true, 4, false])
     })
 
     it('多把金鑰換鑰之副作用警示: 檔頭Go段與README各一句(換金鑰即以完整提示詞重新開始; 會寫檔之任務後一把在已被改過之環境重跑、結果不可用; 此類任務只給一把金鑰, 到頂即停; --session續接未實測); 本輪只補文件', function() {

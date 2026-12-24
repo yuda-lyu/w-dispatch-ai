@@ -65,7 +65,7 @@ import { assertObjOpt, assertArrOpt, readExesOpt, readPatchOpt, readStrOpt } fro
  * //全取: envVar展開為keys, 缺環境變數者列入skipped
  * let { providers, table, skipped } = resolveProviders(providersAll, { env })
  * console.log(providers.length, skipped)
- * // => 42 [] (設.env已備齊各條目之envVar; 內建條目共42條〔含5條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)
+ * // => 40 [] (設.env已備齊各條目之envVar; 內建條目共40條〔含4條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)
  *
  * //pick打錯字時, missing附拼寫提示hints(最接近之可用id)
  * let rm = resolveProviders(providersAll, { env, pick: ['agnes/agnes-3.0-flash'] })

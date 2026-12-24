@@ -134,7 +134,7 @@ async function runFanout(opt = {}) {
     //各名額可自帶check覆寫頂層(候選與終稿判準本可不同); 自spec抽出而非留在overrides,
     //否則會被後方明給之check靜默覆蓋(曾為死鍵); meta為保留鍵一併抽出, 保證永不轉傳
     //名額規格非物件(如null)或不可讀(拋錯之getter、已撤銷之Proxy)時該名額以params失敗回報, 其餘照跑, 不令解構拋錯而整輪reject;
-    //規格先物化(只讀一次); 組訊息時不對物件呼叫String(spec)(toString拋錯之物件會再拋), 只報typeof
+    //規格先物化(只讀一次); 訊息為固定文字、不含所給之值(V20)
     let rsAgents = await Promise.all(agents.map((spec0, i) => {
         let rspec = readCallerObj(spec0, `agents[${i}]`)
         if (!rspec.ok) {
@@ -142,8 +142,7 @@ async function runFanout(opt = {}) {
         }
         let spec = rspec.value
         if (!isobj(spec)) {
-            let shown = (spec === null || (typeof spec !== 'object' && typeof spec !== 'function')) ? String(spec) : typeof spec //原始值照舊顯示其值, 物件類只報typeof
-            return { ok: false, json: null, error: `agent spec must be an object: ${shown}`, errorType: 'params', ms: 0, tried: [] }
+            return { ok: false, json: null, error: 'agent spec must be an object', errorType: 'params', ms: 0, tried: [] }
         }
         let { use, fallback, check: checkAgent, meta, ...overrides } = spec
         //合併(2026-12-14 dai1158 第1158項②): callOpt ← 名額規格之其餘鍵, 值為undefined者視為未給、不蓋掉callOpt(含defaults)之值; 結果無原型

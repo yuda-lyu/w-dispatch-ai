@@ -29,6 +29,11 @@ describe('parseJsonArray', function() {
         }
     })
 
+    // 規格句(帳本R-LOOSEJSON-1): 字串值內之code fence標記原樣保留(經extractJsonLoose取段)
+    it('元素之字串值內含code fence標記者原樣保留', function() {
+        assert.strict.deepEqual(parseJsonArray('說明\n```json\n[{"index":1,"t":"用 ```js 包起"}]\n```'), [{ index: 1, t: '用 ```js 包起' }])
+    })
+
     // 規格句: 結果非陣列即null
     it('物件、純量、純文字一律回null', function() {
         for (let input of ['{"index":1}', '"str"', '123', 'true', 'null', '純文字回覆', '', '   ']) {
