@@ -4952,7 +4952,7 @@ console.log(budgetFor([{ timeoutMs: 180000 }, {}])) //未帶者以套件統一�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="wkf_callAiWithFallback.mjs.html">wkf/callAiWithFallback.mjs</a>, <a href="wkf_callAiWithFallback.mjs.html#line90">line 90</a>
+        <a href="wkf_callAiWithFallback.mjs.html">wkf/callAiWithFallback.mjs</a>, <a href="wkf_callAiWithFallback.mjs.html#line74">line 74</a>
     </li></ul></dd>
     
 
@@ -5003,7 +5003,7 @@ console.log(budgetFor([{ timeoutMs: 180000 }, {}])) //未帶者以套件統一�
 
 let providers = { a: { kind: 'claude' }, b: { kind: 'codex' } }
 console.log(buildChain(providers, { use: 'a', fallback: ['b', 'c'] }))
-// => { chain: [ { id: 'a', kind: 'claude' }, { id: 'b', kind: 'codex' } ], missing: [ 'c' ] }</code></pre>
+// => { chain: [ { id: 'a', kind: 'claude' }, { id: 'b', kind: 'codex' } ], missing: [ 'c' ], missingAt: [ 'fallback[1]' ] }</code></pre>
 
 
 
@@ -5100,7 +5100,7 @@ console.log(buildChain(providers, { use: 'a', fallback: ['b', 'c'] }))
 
         
 <div class="param-desc">
-    <p>回傳物件，內含chain(條目物件陣列，id一律用名稱)與missing(查無定義之名稱字串陣列)</p>
+    <p>回傳物件，內含chain(條目物件陣列，id一律用名稱)、missing(查無定義之名稱字串陣列)與missingAt(各該名稱於spec之位置字串陣列，為'use'或'fallback[i]'，順序同missing；供組錯誤訊息，訊息不含名稱本身)</p>
 </div>
 
 
@@ -5560,7 +5560,7 @@ parse＋check接進遞補層之validate——非法回覆視為該家失敗而�
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="wkf_callAiWithFallback.mjs.html">wkf/callAiWithFallback.mjs</a>, <a href="wkf_callAiWithFallback.mjs.html#line180">line 180</a>
+        <a href="wkf_callAiWithFallback.mjs.html">wkf/callAiWithFallback.mjs</a>, <a href="wkf_callAiWithFallback.mjs.html#line166">line 166</a>
     </li></ul></dd>
     
 
@@ -21296,7 +21296,7 @@ let test = async () => {
     // => true '完成'
 
     let re = await dispatchAi('gemini', 'abc')
-    console.log(re.ok, re.error.indexOf('unknown ai kind: "gemini"') === 0)
+    console.log(re.ok, re.error.indexOf('unknown ai kind (available: ') === 0)
     // => false true
 
 }
@@ -23153,7 +23153,7 @@ agy自身之--print-timeout未給時由timeoutMs加30秒推導，令外層先逾
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line244">line 244</a>
+        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line245">line 245</a>
     </li></ul></dd>
     
 
@@ -30931,8 +30931,10 @@ console.log(envValueOf({ CODEX_HOME: '/h' }, 'CODEX_HOME'), envValueOf({}, 'CODE
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>從文字中抽取第一個完整的JSON物件或陣列</p>
 <p>特點：
-先去除終端控制序列(色碼、清行、游標移動、標題等)與code fence標記後嘗試整段解析(最常見情境之最快路徑)；
+先去除終端控制序列(色碼、清行、游標移動、標題等)後嘗試整段解析(最常見情境之最快路徑)；
 整段非法時自第一個<code>{</code>或<code>[</code>起以括號配對(跳過字串與跳脫)取得第一個完整片段再解析；
+配對時略過字串外之code fence標記(三個反引號，與緊接其後之json)，故包在圍欄內、或一段JSON被切成數個圍欄者皆可取得；
+字串值內之code fence標記為內容之一部分，原樣保留；
 僅接受物件與陣列，純量(字串/數字/布林)回傳null；
 括號未閉合(輸出被截斷)或片段非法一律回傳null，不throw</p></li></ul></dd>
     
@@ -30940,7 +30942,7 @@ console.log(envValueOf({ CODEX_HOME: '/h' }, 'CODEX_HOME'), envValueOf({}, 'CODE
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="wkf_extractJsonLoose.mjs.html">wkf/extractJsonLoose.mjs</a>, <a href="wkf_extractJsonLoose.mjs.html#line39">line 39</a>
+        <a href="wkf_extractJsonLoose.mjs.html">wkf/extractJsonLoose.mjs</a>, <a href="wkf_extractJsonLoose.mjs.html#line53">line 53</a>
     </li></ul></dd>
     
 
@@ -30994,6 +30996,9 @@ console.log(extractJsonLoose('{"a":1}'))
 
 console.log(extractJsonLoose('說明文字\n```json\n{"a":1}\n```\n後記'))
 // => { a: 1 }
+
+console.log(extractJsonLoose('```json\n{"a":"用 ```js 包起"}\n```')) //值內之標記原樣保留
+// => { a: '用 ```js 包起' }
 
 console.log(extractJsonLoose('{"a":1')) //截斷
 // => null
@@ -33094,7 +33099,7 @@ console.log(findFlagArg(['--setting-sources', 'user'], ['settings']))
 
         
 <div class="param-desc">
-    <p>回傳第一個命中之原字串，無命中為''(原字串為輸入內容，寫入訊息與否由呼叫端決定)</p>
+    <p>回傳第一個命中之原字串，無命中為''(原字串為輸入內容，可能含機密值，不得寫入訊息)</p>
 </div>
 
 
@@ -33137,7 +33142,7 @@ console.log(findFlagArg(['--setting-sources', 'user'], ['settings']))
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line116">line 116</a>
+        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line117">line 117</a>
     </li></ul></dd>
     
 
@@ -52873,7 +52878,7 @@ console.log(parseIndexList('無'))
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>嚴格解析AI回覆中之JSON陣列：取第一個完整片段，非陣列或括號未閉合(截斷)一律回null</p>
 <p>特點：
-即extractJsonLoose之陣列限定版(先去ANSI色碼與code fence、括號配對取第一個完整物件或陣列)，結果不是陣列即回null；
+即extractJsonLoose之陣列限定版(先去終端控制序列、略過字串外之code fence標記，括號配對取第一個完整物件或陣列；字串值內之標記原樣保留)，結果不是陣列即回null；
 不搶救截斷之半成品(要搶救前段請用salvageTruncatedArray)；
 不throw，輸入非字串視為空</p></li></ul></dd>
     
@@ -65792,7 +65797,7 @@ console.log(r.removed)
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line131">line 131</a>
+        <a href="dispatchAntigravity.mjs.html">dispatchAntigravity.mjs</a>, <a href="dispatchAntigravity.mjs.html#line132">line 132</a>
     </li></ul></dd>
     
 
@@ -66846,7 +66851,7 @@ providers與table同源產出故必然一致；
 
     <h5 class="h5-examples">Example</h5>
     
-    <pre class="prettyprint"><code>import resolveProviders from './src/resolveProviders.mjs'import readEnvFile from './src/readEnvFile.mjs'import providersAll from './src/providers.mjs'//金鑰放.env(變數值以逗號分隔多把), 以readEnvFile讀成物件, 不污染process.envlet env = readEnvFile('./.env')//全取: envVar展開為keys, 缺環境變數者列入skippedlet { providers, table, skipped } = resolveProviders(providersAll, { env })console.log(providers.length, skipped)// => 42 [] (設.env已備齊各條目之envVar; 內建條目共42條〔含5條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)//pick打錯字時, missing附拼寫提示hints(最接近之可用id)let rm = resolveProviders(providersAll, { env, pick: ['agnes/agnes-3.0-flash'] })console.log(rm.missing, rm.hints)// => [ 'agnes/agnes-3.0-flash' ] { 'agnes/agnes-3.0-flash': 'agnes:agnes-3.0-flash' }//自選: 依pick順序回傳(順序即遞補優先序), 可直接餵dispatchAiFallbacklet r2 = resolveProviders(providersAll, { env, pick: ['agnes:agnes-3.0-flash', 'claude:sonnet'] })console.log(r2.providers.map((p) => p.id))// => [ 'agnes:agnes-3.0-flash', 'claude:sonnet' ]//後處理: exes逐kind注入執行檔、patch逐id覆寫欄位, 陣列與table同步生效let r3 = resolveProviders(providersAll, {    env,    pick: ['agnes:agnes-3.0-flash', 'claude:sonnet'],    exes: { claude: 'C:/Users/x/.local/bin/claude.exe' },    patch: { 'claude:sonnet': { timeoutMs: 360000 } },})console.log(r3.table['claude:sonnet'].exe, r3.table['claude:sonnet'].timeoutMs)// => 'C:/Users/x/.local/bin/claude.exe' 360000//table可直接餵dispatchAiWkf之providers定義表//let wkf = dispatchAiWkf({ providers: r2.table, defaults: { timeoutMs: 1200000 } })</code></pre>
+    <pre class="prettyprint"><code>import resolveProviders from './src/resolveProviders.mjs'import readEnvFile from './src/readEnvFile.mjs'import providersAll from './src/providers.mjs'//金鑰放.env(變數值以逗號分隔多把), 以readEnvFile讀成物件, 不污染process.envlet env = readEnvFile('./.env')//全取: envVar展開為keys, 缺環境變數者列入skippedlet { providers, table, skipped } = resolveProviders(providersAll, { env })console.log(providers.length, skipped)// => 40 [] (設.env已備齊各條目之envVar; 內建條目共40條〔含4條OpenCode Go之ocgo:,其金鑰變數為OPENCODE_GO_KEYS〕, 缺變數者改列於skipped且不計入providers)//pick打錯字時, missing附拼寫提示hints(最接近之可用id)let rm = resolveProviders(providersAll, { env, pick: ['agnes/agnes-3.0-flash'] })console.log(rm.missing, rm.hints)// => [ 'agnes/agnes-3.0-flash' ] { 'agnes/agnes-3.0-flash': 'agnes:agnes-3.0-flash' }//自選: 依pick順序回傳(順序即遞補優先序), 可直接餵dispatchAiFallbacklet r2 = resolveProviders(providersAll, { env, pick: ['agnes:agnes-3.0-flash', 'claude:sonnet'] })console.log(r2.providers.map((p) => p.id))// => [ 'agnes:agnes-3.0-flash', 'claude:sonnet' ]//後處理: exes逐kind注入執行檔、patch逐id覆寫欄位, 陣列與table同步生效let r3 = resolveProviders(providersAll, {    env,    pick: ['agnes:agnes-3.0-flash', 'claude:sonnet'],    exes: { claude: 'C:/Users/x/.local/bin/claude.exe' },    patch: { 'claude:sonnet': { timeoutMs: 360000 } },})console.log(r3.table['claude:sonnet'].exe, r3.table['claude:sonnet'].timeoutMs)// => 'C:/Users/x/.local/bin/claude.exe' 360000//table可直接餵dispatchAiWkf之providers定義表//let wkf = dispatchAiWkf({ providers: r2.table, defaults: { timeoutMs: 1200000 } })</code></pre>
 
 
 
@@ -81854,7 +81859,7 @@ console.log(zoneOfChild({ TZ: 'Antarctica/Troll-not-mine' }))
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 07:41:26 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 18:42:06 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
