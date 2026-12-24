@@ -103,6 +103,17 @@ describe('unit-targetOpts', function() {
             assert.strict.deepEqual(calls, [])
         })
 
+        it('useProfile給了而非布林 → params且0個請求, 不視為開啟亦不視為未給(R-QUOTAOWNER-1)', async function() {
+            let o = base()
+            let r = []
+            for (let v of BAD_BOOL) {
+                let x = await getQuotaClaude('', { ...o, useProfile: v })
+                r.push([x.ok, x.errorType, x.error])
+            }
+            assert.strict.deepEqual(r, Array(5).fill([false, 'params', 'invalid opt.useProfile: must be a boolean']))
+            assert.strict.deepEqual(calls, [])
+        })
+
         it('未給(undefined、null)照舊: 端點為官方網址, profileFallback為開; false則不查帳號端點', async function() {
             let o = base()
             await getQuotaClaude('', { ...o, usageUrl: null, profileUrl: undefined, profileFallback: null })

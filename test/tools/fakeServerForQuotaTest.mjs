@@ -20,7 +20,11 @@ import http from 'http'
 //   tok-echo      — 200, 回{ headers }(斷言送出之標頭用)
 //   tok-legacy    — 200, claude usage僅有頂層舊欄位(無limits[], 回退路徑用)
 //   tok-fx:<名>   — 200, claude usage依FIXTURES_CLAUDE_PRECISE[<名>](精確百分比之各種組合); 名稱不在表內回404
+//   tok-who:<名>  — 200, claude profile依FIXTURES_CLAUDE_PROFILE[<名>](帳號端點之各種形狀); 名稱不在表內回404
+//   tok-split|<甲>|<乙> — profile路徑依乙之行為、其餘路徑依甲之行為(兩端點成敗各異之組合; 甲乙為上列任一權杖)
 //   其他/無權杖   — 401
+//
+// 每個請求記於回傳之reqs(路徑, 依到達順序), 供斷言「打了哪些端點、各幾次」。
 
 
 //claude之/api/oauth/usage回應fixture(新結構limits[]+頂層舊欄位並存, 實測形狀)
@@ -49,6 +53,19 @@ let FIXTURE_CLAUDE_USAGE_LEGACY = {
 //claude之/api/oauth/profile回應fixture
 let FIXTURE_CLAUDE_PROFILE = {
     account: { email: 'profile-user@example.com', full_name: 'Profile User' },
+}
+
+
+//claude之/api/oauth/profile之各種形狀(token寫作tok-who:<名>); 各email相異, 看值即知取自哪一鍵。值為字串即原樣送出
+let FIXTURES_CLAUDE_PROFILE = {
+    'email': { account: { email: 'who-email@example.com', email_address: 'who-second@example.com' }, email: 'who-third@example.com' },
+    'address': { account: { email_address: 'who-address@example.com' }, email: 'who-third@example.com' },
+    'top': { account: {}, email: 'who-top@example.com', email_address: 'who-fourth@example.com' },
+    'topaddress': { email_address: 'who-topaddress@example.com' },
+    'nomail': { account: { full_name: 'Private Name', uuid: 'uuid-private' } },
+    'badtype': { account: { email: 123, email_address: null }, email: { v: 'x@example.com' }, email_address: '' },
+    'null': 'null',
+    'array': '[]',
 }
 
 
@@ -132,17 +149,25 @@ let FIXTURE_CODEX_USAGE = {
 /**
  * 啟動額度查詢用之假HTTP伺服器
  *
- * @returns {Promise} 回傳Promise，resolve回傳物件，內含port(埠號)、url(基底網址字串，如http://127.0.0.1:PORT)、usageUrlClaude、profileUrlClaude、usageUrlCodex(三個端點完整網址)、close(關閉伺服器之async函數)
+ * @returns {Promise} 回傳Promise，resolve回傳物件，內含port(埠號)、url(基底網址字串，如http://127.0.0.1:PORT)、reqs(收到之請求路徑陣列)、usageUrlClaude、profileUrlClaude、usageUrlCodex(三個端點完整網址)、close(關閉伺服器之async函數)
  */
 async function fakeServerForQuotaTest() {
 
     //sockets, 追蹤連線供close時強制斷開(避免keep-alive令close懸置)
     let sockets = new Set()
 
+    //reqs, 收到之請求路徑(依到達順序)
+    let reqs = []
+
     let server = http.createServer((req, res) => {
 
+        reqs.push(req.url)
         let auth = req.headers['authorization'] || ''
         let tok = auth.replace(/^Bearer\s+/i, '')
+        if (tok.startsWith('tok-split|')) {
+            let [, a, b] = tok.split('|')
+            tok = req.url.endsWith('/api/oauth/profile') ? b : a
+        }
         let send = (code, obj) => {
             res.writeHead(code, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify(obj))
@@ -194,6 +219,14 @@ async function fakeServerForQuotaTest() {
             }
             return send(404, { error: { message: 'not found' } })
         }
+        if (tok.startsWith('tok-who:')) {
+            let fx = req.url.endsWith('/api/oauth/profile') ? FIXTURES_CLAUDE_PROFILE[tok.slice('tok-who:'.length)] : undefined
+            if (fx === undefined) {
+                return send(404, { error: { message: 'unknown fixture' } })
+            }
+            res.writeHead(200, { 'Content-Type': 'application/json' })
+            return res.end(typeof fx === 'string' ? fx : JSON.stringify(fx))
+        }
         if (tok !== 'tok-ok' && tok !== 'tok-legacy') {
             return send(401, { type: 'error', error: { type: 'authentication_error', message: 'Invalid token' } })
         }
@@ -235,6 +268,7 @@ async function fakeServerForQuotaTest() {
     return {
         port,
         url,
+        reqs,
         usageUrlClaude: `${url}/api/oauth/usage`,
         profileUrlClaude: `${url}/api/oauth/profile`,
         usageUrlCodex: `${url}/backend-api/wham/usage`,
@@ -244,4 +278,4 @@ async function fakeServerForQuotaTest() {
 
 
 export default fakeServerForQuotaTest
-export { FIXTURE_CLAUDE_USAGE, FIXTURE_CLAUDE_USAGE_LEGACY, FIXTURE_CLAUDE_PROFILE, FIXTURE_CODEX_USAGE, FIXTURES_CLAUDE_PRECISE }
+export { FIXTURE_CLAUDE_USAGE, FIXTURE_CLAUDE_USAGE_LEGACY, FIXTURE_CLAUDE_PROFILE, FIXTURE_CODEX_USAGE, FIXTURES_CLAUDE_PRECISE, FIXTURES_CLAUDE_PROFILE }

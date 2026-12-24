@@ -12,6 +12,7 @@
 |---|---|---|---|
 | `getQuotaClaude` | `usageUrl`、`profileUrl` | 改用官方網址並帶權杖送出 | `params` |
 | `getQuotaClaude` | `profileFallback` | 視為開啟而多查一個端點 | `params` |
+| `getQuotaClaude` | `useProfile`(2026-12-24 新增;R-QUOTAOWNER-1) | (新鍵)視為未給時,呼叫端以為 `email` 已由帳號端點確認,實為帳號檔所載 | `params` |
 | `getQuotaCodex` | `usageUrl` | 改用官方網址並帶權杖送出 | `params` |
 | `getQuotaCodex` | `useAppServer`、`fallbackHttp` | 視為開啟而起子行程、連網 | `params` |
 | `getQuotaClaude`、`getQuotaCodex`、`getQuotaAntigravity` | 第一引數 `email` | 視為不比對;設定物件誤放於此時,設定全數未生效而查本機預設帳號 | `params` |
@@ -22,7 +23,7 @@
 | `coolEntry`、`coolingOf` | `opt` 本身 | 非一般物件視為未給 | throw |
 
 4. **刻意不套**(主參數給了物件而得空結果,但不改變查哪個帳號、寫到哪裡、連到哪裡):`probeAnthropicKeys(keys)`(無有效金鑰即不送)、`readEnvFile(file)`(讀不到回空或依 `missing` 拋錯)、`resolveProviders(providers)`(非陣列回空清單)、`splitKeys`、`parseIndexList`、`callAiWithFallback(prompt)`(各家 `prompt` 判定擋下).既已拒絕者:各 `dispatch*` 之 `prompt`、`filterOpencodeFree` 之 `providers`、`fetchQuotaJson` 之 `url`、`coolEntry`／`coolingOf`／`forgetQuota` 之 `state`、`id`.
-5. **盤點指令**:`Grep "strictPath\(" src` → 4 站(`resolveCatalogue` 1、`stateFileOf` 3);`Grep "readEmail\(email\)" src` → 4 站(定義 1、讀者 3);`Grep "readStrOpt\(get\(opt, '(usageUrl|profileUrl)'" src` → 3 站;`Grep "readBoolOpt\(get\(opt, '(profileFallback|useAppServer|fallbackHttp)'" src` → 3 站.
+5. **盤點指令**:`Grep "strictPath\(" src` → 4 站(`resolveCatalogue` 1、`stateFileOf` 3);`Grep "readEmail\(email\)" src` → 4 站(定義 1、讀者 3);`Grep "readStrOpt\(get\(opt, '(usageUrl|profileUrl)'" src` → 3 站;`Grep "readBoolOpt\(get\(opt, '(profileFallback|useProfile|useAppServer|fallbackHttp)'" src` → 4 站.
 6. **對應測試**:`test/unit-targetOpts.test.mjs`(每列至少一案,皆斷言請求數 0;未給照舊亦各有一案);`test/unit-quotaParamsShape.test.mjs`(額度讀者拒收時結果欄位仍齊全);`test/unit-quotaReaderArgs.test.mjs`(未給 `usageUrl` 查官方端點、給了只查所給者;`timeoutMs`;錯誤訊息不含權杖與帳號 ID).
 
 ## R-CLI-RETRYTAIL-1 轉接器自行累積之子行程輸出,於每次嘗試開始時清空

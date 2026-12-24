@@ -55,6 +55,10 @@ import readOwnOpt from '../readOwnOpt.mjs'
 //   窗口另帶lockedReason(僅頂層舊欄位有locked_reason, 非字串或未給取空字串; limits[]端點無此欄, 恆為空字串)與頂層舊欄位之severity(該欄為字串即用, 否則由usedPercent推導);
 //   lockedReason為Claude窗口獨有之欄位, 不進共用之toQuotaWindow(Codex、agy之窗口形狀不變)。
 //
+// 【帳號檔之email與權杖之所屬(帳本R-QUOTAOWNER-1)】憑證檔與帳號檔是兩個檔, 換登入時分別寫入: 只換到其一時, 帳號檔載甲而權杖屬乙,
+//   以帳號檔之email回報即把乙之額度與憑證當成甲之。憑證檔不載email; 回答「這份權杖屬於誰」者為以該權杖打profile端點所得之帳號。
+//   預設(opt.useProfile未給或false)取帳號檔, 不多打一個端點; 須確認所屬者給useProfile: true, 此時完全不看帳號檔之email, 問不到即為空字串(不退回帳號檔: 退回則呼叫端分不出「已確認」與「未確認」)。
+//
 // 【已知限制】macOS之Claude Code將憑證存於Keychain, 本函數於該平台會回notfound(未實測故不臆造);
 //   該平台亦無替代來源(setup-token不能查額度, 見上方實測)。
 
@@ -185,12 +189,33 @@ function fromTopField(data, key, windowSeconds, scope) {
 
 
 /**
+ * 自帳號端點之查詢結果取帳號email, 形狀採寬容取法
+ *
+ * @param {Object} rp 輸入fetchQuotaJson之結果物件
+ * @returns {Object} 回傳物件，內含email(取不到為空字串)、error(取不到之原因，取到為空字串；不含回應內容，其可能帶姓名等個人資料)、errorType(取不到之類別，取到為空字串)
+ */
+function toOwner(rp) {
+    if (!rp.ok) {
+        return { email: '', error: rp.error, errorType: rp.errorType }
+    }
+    for (let k of ['account.email', 'account.email_address', 'email', 'email_address']) {
+        let v = get(rp.data, k, '')
+        if (isestr(v)) {
+            return { email: v, error: '', errorType: '' }
+        }
+    }
+    return { email: '', error: 'profile endpoint responded without an account email', errorType: 'parse' }
+}
+
+
+/**
  * 查詢Claude(Claude Code訂閱)帳號之當前額度
  *
  * 額度綁定本機Claude Code之登入憑證，無「給email查任意帳號」之公開介面，
  * 故email參數之作用為比對——查出本機實際登入者後與其核對，
  * 不符時ok為false且matched為false，並於error載明本機實際登入之帳號；
  * 未給email時不比對，直接回報本機當前帳號之額度。
+ * 帳號預設取自本機帳號檔；帳號檔與憑證檔為兩個檔，可能不屬同一帳號，要確認這份權杖實際屬於哪個帳號時給opt.useProfile為true。
  * 本函數唯讀憑證、不自行刷新權杖(理由見檔頭)；不會reject，一律以結果物件之ok與error欄位回報成敗
  *
  * @param {String} [email=''] 輸入欲查詢之帳號email字串，預設''代表不比對而直接回報本機當前帳號；給了而非字串(例如把設定物件誤放在第一個引數)回ok false、errorType 'params'，不讀憑證、不起子行程、不連網
@@ -199,11 +224,12 @@ function fromTopField(data, key, windowSeconds, scope) {
  * @param {String} [opt.homeDir=os.homedir()] 輸入家目錄字串，僅於未指定configDir且未設環境變數時使用，供測試指向替身目錄
  * @param {String} [opt.userAgent='claude-code/2.1.259'] 輸入User-Agent字串，須為claude-code/<版本>形式否則端點將以嚴苛頻率限制回應429
  * @param {Boolean} [opt.profileFallback=true] 輸入本機帳號檔無email時是否改打/api/oauth/profile取得布林值，預設true；給了而非布林(0、'false'等)回errorType 'params'，不連網
+ * @param {Boolean} [opt.useProfile=false] 輸入email是否一律取帳號端點(/api/oauth/profile)所答者布林值，預設false；true時不看帳號檔之email(profileFallback不起作用)，與額度端點同時詢問(額度查詢失敗亦問)，問不到時email為''而不退回帳號檔，原因見回傳之profileError與profileErrorType，額度部分之結果不受影響；給了而非布林(0、'false'等)回errorType 'params'，不連網
  * @param {String} [opt.usageUrl='https://api.anthropic.com/api/oauth/usage'] 輸入額度端點網址字串，供測試指向假伺服器或經企業代理，未給(undefined、null)用官方端點；給了而非非空字串回errorType 'params'，不連網(不退回官方端點而送出權杖)
  * @param {String} [opt.profileUrl='https://api.anthropic.com/api/oauth/profile'] 輸入帳號端點網址字串，用途與判定同usageUrl，未給用官方端點
  * @param {Object} [opt.env=process.env] 輸入環境變數來源物件(讀CLAUDE_CONFIG_DIR、非訂閱模式判定用之ANTHROPIC_API_KEY等；CLAUDE_CODE_OAUTH_TOKEN不作為權杖來源，僅於無憑證時用於錯誤提示)，供測試隔離本機環境，未給(undefined、null)用process.env，給了而非一般物件或不可讀者回ok false、errorType 'params'(不退回process.env而改查預設帳號；排程第553項)
  * @param {Number} [opt.timeoutMs=20000] 輸入單次請求之逾時毫秒正整數，預設20000
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之label為顯示名〔由windowSeconds推導之基底加適用範圍，有範圍者為'基底(範圍)'，例'7天(Fable)'，已含範圍字樣，只供顯示、勿由括號剖析範圍或當比對鍵〕，scope才是機器可讀之適用範圍字串〔模型顯示名與介面名以'/'相接，全域窗口為空字串〕，歸類與比對用scope配windowSeconds與key; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs，本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok、provider('claude')、email(本機實際登入帳號)、matched、plan(方案別，例如'max')、planTier(級距，例如'default_claude_max_20x')、source('anthropic-oauth-usage-api')、windows(額度窗口陣列，含5小時、7天、7天模型別; 每窗之label為顯示名〔由windowSeconds推導之基底加適用範圍，有範圍者為'基底(範圍)'，例'7天(Fable)'，已含範圍字樣，只供顯示、勿由括號剖析範圍或當比對鍵〕，scope才是機器可讀之適用範圍字串〔模型顯示名與介面名以'/'相接，全域窗口為空字串〕，歸類與比對用scope配windowSeconds與key; 每窗之usedPercent為精確百分比〔小數一位，例73.4，取自percent_precise／utilization_precise〕，精確值不可用才退回無條件進位之整數；每窗另帶lockedReason〔頂層舊欄位之locked_reason為字串才取，否則空字串〕；注意百分比到100不等於伺服器已拒絕，確知用盡之訊號是推論回應之anthropic-ratelimit-unified-status: rejected，本函數讀不到)、credits(額外用量與花費資訊)、raw(原始回應)、error、errorType、durationMs；opt.useProfile為true且參數有效時另帶profileError(問不到帳號之原因字串)與profileErrorType(其類別：auth、forbidden、ratelimit、http、parse〔含回應內沒有email〕、timeout、network、toolarge；沒有權杖可問者同error與errorType，類別為notfound或unsupported)，問到時兩者皆為空字串；兩者不影響ok，惟另給了email參數而問不到者無從比對，matched與ok皆為false；本函數不會reject
  * @example
  * //need claude code logged in
  *
@@ -232,7 +258,7 @@ async function getQuotaClaude(email = '', opt = {}) {
     }
 
     //opt, 只讀一般物件之自有屬性(帳本R-OWNOPT-1); 非一般物件或不可讀以params回報、不查詢
-    let ro = readOwnOpt('w-dispatch-ai getQuotaClaude', opt, ['env', 'homeDir', 'configDir', 'timeoutMs', 'userAgent', 'profileFallback', 'usageUrl', 'profileUrl'], ['timeoutMs', 'userAgent'])
+    let ro = readOwnOpt('w-dispatch-ai getQuotaClaude', opt, ['env', 'homeDir', 'configDir', 'timeoutMs', 'userAgent', 'profileFallback', 'useProfile', 'usageUrl', 'profileUrl'], ['timeoutMs', 'userAgent'])
     if (ro.err !== '') {
         return toQuotaResult('claude', { emailWant, source, durationMs: Date.now() - t0, error: ro.err, errorType: 'params' })
     }
@@ -247,13 +273,14 @@ async function getQuotaClaude(email = '', opt = {}) {
     let env = renv.env === null ? process.env : renv.env
 
     //homeDir與configDir: 給了而無效以params回報、不查詢(帳本R-SAFEOPT-1: 不退回預設而查預設帳號之目錄);
-    //usageUrl與profileUrl(權杖送往之端點)、profileFallback(是否多打一個端點)同判(帳本R-TARGETOPT-1: 不退回官方端點、不視為開啟)
+    //usageUrl與profileUrl(權杖送往之端點)、profileFallback與useProfile(是否多打一個端點、email取自何處)同判(帳本R-TARGETOPT-1: 不退回官方端點、不視為開啟)
     let rhome = readStrOpt(get(opt, 'homeDir', null), 'homeDir')
     let rconf = readStrOpt(get(opt, 'configDir', null), 'configDir')
     let rusage = readStrOpt(get(opt, 'usageUrl', null), 'usageUrl')
     let rprof = readStrOpt(get(opt, 'profileUrl', null), 'profileUrl')
     let rfall = readBoolOpt(get(opt, 'profileFallback', null), 'profileFallback')
-    for (let rr of [rhome, rconf, rusage, rprof, rfall]) {
+    let ruse = readBoolOpt(get(opt, 'useProfile', null), 'useProfile')
+    for (let rr of [rhome, rconf, rusage, rprof, rfall, ruse]) {
         if (rr.err !== '') {
             return toQuotaResult('claude', { emailWant, source, durationMs: Date.now() - t0, error: rr.err, errorType: 'params' })
         }
@@ -288,6 +315,9 @@ async function getQuotaClaude(email = '', opt = {}) {
     //profileFallback
     let profileFallback = rfall.value !== false
 
+    //useProfile
+    let useProfile = ruse.value === true
+
     //usageUrl與profileUrl, 可覆寫(測試指向假伺服器、或經企業代理), 未給用官方端點
     let usageUrl = rusage.value === null ? URL_USAGE : rusage.value
     let profileUrl = rprof.value === null ? URL_PROFILE : rprof.value
@@ -300,9 +330,9 @@ async function getQuotaClaude(email = '', opt = {}) {
     //不作為來源(setup-token缺usage端點要求之scope, 見檔頭實測), 僅於下方無憑證時用來給更準的提示
     let token = get(cred, 'claudeAiOauth.accessToken', '')
 
-    //emailHave, 僅帳號檔載有email, 額度端點本身不回傳帳號
+    //emailHave, 僅帳號檔載有email, 額度端點本身不回傳帳號; useProfile時不取帳號檔, 於下方以帳號端點所答者填入
     let emailHave = get(conf, 'oauthAccount.emailAddress', '')
-    if (!isestr(emailHave)) {
+    if (useProfile || !isestr(emailHave)) {
         emailHave = ''
     }
 
@@ -322,9 +352,12 @@ async function getQuotaClaude(email = '', opt = {}) {
         }
     }
 
-    //fin, 統一收尾
+    //owner, useProfile時詢問帳號端點之結果; null代表未問(沒有權杖), 其原因即查詢失敗之原因
+    let owner = null
+
+    //fin, 統一收尾; profileError與profileErrorType只於useProfile時併入, 未給者之結果逐鍵不變
     let fin = (o) => {
-        return toQuotaResult('claude', {
+        let res = toQuotaResult('claude', {
             email: emailHave,
             emailWant,
             plan,
@@ -333,6 +366,11 @@ async function getQuotaClaude(email = '', opt = {}) {
             durationMs: Date.now() - t0,
             ...o,
         })
+        if (!useProfile) {
+            return res
+        }
+        let why = owner === null ? o : owner
+        return { ...res, profileError: why.error, profileErrorType: why.errorType }
     }
 
     //check token
@@ -365,8 +403,18 @@ async function getQuotaClaude(email = '', opt = {}) {
         'Content-Type': 'application/json',
     }
 
-    //fetch usage, 錯誤訊息中之權杖一律遮蔽
-    let r = await fetchQuotaJson(usageUrl, { headers, timeoutMs, redact: [token] })
+    //askOwner, 問帳號端點這份權杖屬於哪個帳號, 錯誤訊息中之權杖一律遮蔽
+    let askOwner = async () => toOwner(await fetchQuotaJson(profileUrl, { headers, timeoutMs, redact: [token], endpoint: 'profile' }))
+
+    //fetch usage, 錯誤訊息中之權杖一律遮蔽; useProfile時同時問帳號端點(兩者互不等待, 總耗時仍以單次逾時為限), 額度查詢之成敗不影響所答之帳號
+    let [r, who] = await Promise.all([
+        fetchQuotaJson(usageUrl, { headers, timeoutMs, redact: [token] }),
+        useProfile ? askOwner() : null,
+    ])
+    if (useProfile) {
+        owner = who
+        emailHave = who.email
+    }
     if (!r.ok) {
 
         let msg = r.error
@@ -392,18 +440,9 @@ async function getQuotaClaude(email = '', opt = {}) {
 
     let data = r.data
 
-    //emailHave, 帳號檔無email(例如僅以環境變數提供權杖)時改打profile端點; 形狀採寬容取法
-    if (emailHave === '' && profileFallback) {
-        let rp = await fetchQuotaJson(profileUrl, { headers, timeoutMs, redact: [token] })
-        if (rp.ok) {
-            for (let k of ['account.email', 'account.email_address', 'email', 'email_address']) {
-                let v = get(rp.data, k, '')
-                if (isestr(v)) {
-                    emailHave = v
-                    break
-                }
-            }
-        }
+    //emailHave, 帳號檔無email(例如僅以環境變數提供權杖)時改打profile端點; useProfile者已問過, 不重問
+    if (emailHave === '' && profileFallback && !useProfile) {
+        emailHave = (await askOwner()).email
     }
 
     //windows, 優先取新版limits[](含模型別與介面別週限額), 缺漏才回退頂層舊欄位

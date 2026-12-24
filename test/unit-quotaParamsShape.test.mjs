@@ -44,6 +44,7 @@ describe('unit-quotaParamsShape', function() {
             usageUrl: 'must be a non-empty string',
             profileUrl: 'must be a non-empty string',
             profileFallback: 'must be a boolean',
+            useProfile: 'must be a boolean',
         }],
         ['codex', getQuotaCodex, 'params', { homeDir: FD, codexHome: FD, env: {} }, {
             exe: 'must be a non-empty string',

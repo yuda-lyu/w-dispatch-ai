@@ -49,6 +49,7 @@ let DEFAULT_MAX_BODY_BYTES = 1048576
  * @param {Number} [opt.timeoutMs=20000] 輸入逾時毫秒正整數，涵蓋連線至本文讀完，逾時將中止連線，預設20000
  * @param {Number} [opt.maxBodyBytes=1048576] 輸入回應本文上限位元組正整數，超過即中止並回errorType 'toolarge'，預設1048576
  * @param {Array} [opt.redact=[]] 輸入須自錯誤訊息中遮蔽之機密值字串陣列(例如權杖、帳號ID)，長度不足6者不處理，預設[]
+ * @param {String} [opt.endpoint='usage'] 輸入所查端點之稱呼字串，只用於429之錯誤訊息，預設'usage'
  * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、status(HTTP狀態碼整數，未連上為0)、data(解析後之JSON物件，失敗為null)、error(錯誤訊息字串，成功時為空字串，已套用redact)、errorType(錯誤類別字串：params/auth/forbidden/ratelimit/http/parse/timeout/network/toolarge)、durationMs(耗時毫秒)，本函數不會reject
  * @example
  * //need network
@@ -135,6 +136,12 @@ async function fetchQuotaJson(url, opt = {}) {
         redact = []
     }
 
+    //endpoint, 429訊息所稱之端點
+    let endpoint = get(o, 'endpoint', null)
+    if (!isestr(endpoint)) {
+        endpoint = 'usage'
+    }
+
     //snip, 錯誤訊息用之本文片段: 先遮蔽再截短, 避免機密值被截半後漏出
     let snip = (text) => redactText(text, redact).slice(0, 300)
 
@@ -200,7 +207,7 @@ async function fetchQuotaJson(url, opt = {}) {
 
     //ratelimit, 429為端點自身之查詢頻率限制, 與訂閱額度用罄無關
     if (r.status === 429) {
-        return rs(false, r.status, null, `rate limited(429) by usage endpoint: ${snip(text)}`, 'ratelimit')
+        return rs(false, r.status, null, `rate limited(429) by ${endpoint} endpoint: ${snip(text)}`, 'ratelimit')
     }
 
     //http

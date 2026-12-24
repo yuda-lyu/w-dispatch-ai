@@ -50,7 +50,7 @@ A tool for dispatch ai.
 | WDispatchAi.parseJsonArray | stdout | 嚴格解析AI回覆中之JSON陣列：取第一個完整片段，非陣列或括號未閉合(截斷)一律回null |
 | WDispatchAi.parseIndexList | text, [opt], [opt.min], [opt.max], [opt.topN] | 自AI回覆文字取編號清單：取逗號或頓號分隔之數字串中個數最多者(同長度取最先)，單一個0視為空集合 |
 | WDispatchAi.makeArrayCoverageValidator | [opt], [opt.indices], [opt.indexField], [opt.contentFields], [opt.maxLengths], [opt.onReject] | 建立逐項編號之JSON陣列涵蓋率驗證器，回傳可直接作validate之函數 |
-| WDispatchAi.getQuotaClaude | [email], [opt], [opt.configDir], [opt.homeDir], [opt.userAgent], [opt.profileFallback], [opt.usageUrl], [opt.profileUrl], [opt.env], [opt.timeoutMs] | 查詢Claude(Claude Code訂閱)帳號之當前額度 |
+| WDispatchAi.getQuotaClaude | [email], [opt], [opt.configDir], [opt.homeDir], [opt.userAgent], [opt.profileFallback], [opt.useProfile], [opt.usageUrl], [opt.profileUrl], [opt.env], [opt.timeoutMs] | 查詢Claude(Claude Code訂閱)帳號之當前額度 |
 | WDispatchAi.getQuotaCodex | [email], [opt], [opt.exe], [opt.useAppServer], [opt.fallbackHttp], [opt.codexHome], [opt.homeDir], [opt.userAgent], [opt.originator], [opt.usageUrl], [opt.env], [opt.timeoutMs] | 查詢Codex(ChatGPT訂閱)帳號之當前額度 |
 | WDispatchAi.getQuotaAntigravity | [email], [opt], [opt.exe], [opt.checkVersion], [opt.withCredits], [opt.cwd], [opt.timeoutMs] | 查詢Antigravity(Google側, agy CLI)帳號之當前額度 |
 | WDispatchAi.forgetQuota | state, familyKey | 明示清除額度帳：換訂閱帳號後供使用端立即讓該家族之條目重新判定(改查用量讀者)，而不等帳號比對或定期重探 |
@@ -111,7 +111,7 @@ Note:
 | `logAiOutcome({ result, log, tag })`／`createAiEventLogger({ log, tag })`／`OUTCOME_TEXT` | render one call's result into the log (which provider answered with key#/model/tokens, the fallback history, providers left out for missing keys, invalid `pick` ids) and cooldown events; accepts `log／logWarn／logError` or `info／warn／error` loggers, invoked as member calls; Anthropic key patterns (`sk-ant-…`) and credential patterns (URL credentials, `password=`/`token=` pairs, `Bearer`) are masked as `***` in every line; see "把一次呼叫之結果寫進日誌" |
 | `parseJsonArray(text)`／`parseIndexList(text, opt)`／`makeArrayCoverageValidator(opt)` | strict parsing for per-item tasks, kept **alongside** the loose/salvaging parsers: first complete JSON array or `null` (no salvage); the longest comma/頓號-separated number run as an index list (single `0` = empty set); a `validate` that checks every expected index is covered with content and no field is over its length limit; see "嚴格解析與涵蓋率驗證" |
 | `NO_SIDE_EFFECT` | the no-side-effect prompt prefix (single source), auto-applied by workflow `callAi`, prepend manually for direct `dispatchAiFallback` calls |
-| `getQuotaClaude(email, opt)` | read the current subscription quota windows (5h / 7d / per-model 7d) of the locally logged-in Claude Code account via Anthropic's OAuth usage API; `email` is compared against the local account, not used to look one up |
+| `getQuotaClaude(email, opt)` | read the current subscription quota windows (5h / 7d / per-model 7d) of the locally logged-in Claude Code account via Anthropic's OAuth usage API; `email` is compared against the local account, not used to look one up; `opt.useProfile: true` takes the account from the profile endpoint (the owner of the access token) instead of the local account file |
 | `getQuotaCodex(email, opt)` | same for the Codex CLI account: primary path `codex app-server` JSON-RPC (auth handled by codex), fallback to chatgpt.com's usage endpoint |
 | `getQuotaAntigravity(email, opt)` | same for the Antigravity CLI (`agy`) account via its headless `-p "/usage" --output-format json` (agy ≥ 1.1.11, version-gated) |
 | `KINDS` | array of available kinds, `['opencode', 'claude', 'codex', 'antigravity', 'api-openai-compat', 'api-openai-responses', 'api-typesafe-systemone']` |
@@ -610,6 +610,10 @@ await test()
      - `runFanout` 之名額規格非物件：`agent spec must be an object`（改前其後附所給之值）。
      - `errorType: 'params'` 與不起任何嘗試皆不變。**使用端須做**：自訊息取回種類或名稱者，改用自己傳入之值；以 `unknown provider name(s):`（含冒號）比對者改為不含冒號。
 160. ⑤**測試**：新增 `test/unit-providersSubqFreeRemoved.test.mjs`（第 157 條）；`test/unit-extractJsonLoose.test.mjs`、`test/unit-parseJsonArray.test.mjs`、`test/unit-callAiWithFallback.test.mjs`（第 156 條，含固定種子之隨機輸入）、`test/unit-dispatchAntigravityReadOnly.test.mjs`、`test/unit-dispatchAntigravityStdin.test.mjs`（第 158 條，逐字比對訊息）、`test/unit-echoFixedVocab.test.mjs`（第 159 條，E12～E14）增案；原釘住 42 條、5 條 `ocgo:` 或 10 條 `oc:opencode/*` 之測試改守現況。
+
+**晚於 1.0.173（2026-12-24；`getQuotaClaude` 新增 `useProfile`，確認權杖實際屬於哪個帳號；不含行為改變）**：
+161. ①**`getQuotaClaude` 新增 `opt.useProfile`（布林，預設 `false`）**（帳本 R-QUOTAOWNER-1）：結果之 `email` 原取自 Claude Code 之帳號檔，該檔與憑證檔為兩個檔，可能不屬同一帳號。給 `true` 時一律以帳號端點（`profileUrl`）所答者為 `email`，問不到者為 `''` 而不退回帳號檔；結果另帶 `profileError`、`profileErrorType`（問到時皆為 `''`），不影響 `ok`。各情形之值見「訂閱額度查詢」一節之表。給了而非布林者回 `errorType: 'params'`，不連網。**未給或 `false` 時結果逐鍵不變、不多送請求**，使用端不需處理。
+162. ②**測試**：新增 `test/unit-getQuotaClaudeOwner.test.mjs`（第 161 條，本機假伺服器）；`test/unit-targetOpts.test.mjs`、`test/unit-quotaParamsShape.test.mjs`、`test/unit-fetchQuotaJson.test.mjs` 增案；不呼叫任何 AI 服務。
 
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
@@ -1551,6 +1555,29 @@ let a = await wdi.getQuotaAntigravity()  // source: 'agy-print-usage'; windows�
 ```
 
 **email 的真實角色是「比對」不是「查詢」**：三家額度皆綁定本機該 CLI 當前登入之憑證，沒有任何一家提供「給 email 查任意帳號」的公開介面（那會是帳號列舉漏洞）。故 `email` 參數用來核對本機實際登入者——一機多帳號時（實測本機 claude／codex／agy 分屬不同 gmail）不核對就會把甲帳號的額度當成乙的。不符時 `ok:false`、`matched:false`、`errorType:'account'`，但額度資料**仍回傳**（已取得，丟棄只是浪費）。
+
+**確認權杖屬於哪個帳號：`getQuotaClaude` 之 `opt.useProfile`**（預設 `false`；帳本 R-QUOTAOWNER-1）：Claude Code 之憑證檔（`.credentials.json`）與帳號檔（`.claude.json`）是兩個檔，換登入時可能只換到其一；結果之 `email` 預設取自帳號檔，此時即與權杖不屬同一帳號。給 `useProfile: true` 時完全不看帳號檔之 email，改以權杖問帳號端點：
+
+```alias
+let r = await wdi.getQuotaClaude('', { useProfile: true })
+if (r.email !== '') {
+    console.log(r.email) //這份權杖實際所屬之帳號(額度查詢失敗、r.ok為false時亦可能有值)
+}
+else {
+    console.log(r.profileErrorType, r.profileError) //問不到之類別與原因, 不退回帳號檔之email
+}
+```
+
+| 情形（`useProfile: true`） | `email` | `profileErrorType` | `ok`、`errorType` 與 `windows` |
+| --- | --- | --- | --- |
+| 問到 | 帳號端點所答者 | `''` | 照舊（只看額度查詢） |
+| 問不到：被拒、受限、斷網、逾時、非 JSON 等 | `''` | `auth`／`forbidden`／`ratelimit`／`http`／`parse`／`timeout`／`network`／`toolarge` | 照舊 |
+| 有回應但其中沒有 email | `''` | `parse` | 照舊 |
+| 沒有權杖可問（不連網） | `''` | 同 `errorType`：`notfound` 或 `unsupported` | `ok: false` |
+| 另給了 `email` 參數而問不到 | `''` | 同上列各情形 | `ok: false`、`matched: false`；額度查得到者 `errorType: 'account'`，`windows` 仍回傳 |
+| 參數無效 | `''` | 不帶 `profileError`、`profileErrorType` 兩欄 | `ok: false`、`errorType: 'params'` |
+
+兩個端點同時詢問，總耗時仍以一次 `timeoutMs` 為限；`profileFallback` 於此時不起作用。`plan`、`planTier` 不受此選項影響（憑證檔為先，缺漏時取帳號檔）。
 
 **結果結構**：`{ ok, provider, email, matched, plan, planTier, source, windows[], credits, raw, error, errorType, durationMs }`；每個窗口 `{ key, label, windowSeconds, usedPercent, remainingPercent, resetAt(ISO), resetAfterSeconds, scope, active, severity }`。**`label` 是顯示名、`scope` 才是機器可讀之適用範圍**（排程第 1154 項；只補文件，回傳結構不變）：`label` 為人類可讀字串，由 `windowSeconds` 推導之基底（`5小時`、`7天`）加上適用範圍而成，有範圍者為 `基底(範圍)`（例 `7天(Fable)`、`5小時(Gemini Models)`），**已含範圍字樣**；無範圍者只有基底；窗口長度未知時退回範圍或桶名。`label` 只供顯示，**不要由它剖析括號來取範圍，也不當比對或歸類之鍵**；要比對、歸類或排序，用 `scope`（適用範圍原字串：Claude 為模型顯示名與介面名以 `/` 相接、全域窗口為空字串；Codex 為其限額之範圍名；agy 為群組顯示名）配 `windowSeconds` 與 `key`。`severity` 供應商有給即用，未給則由 `usedPercent` 推導（用罄 `exhausted`／其餘 `normal`／`usedPercent` 未知則空字串）；agy 之桶 `disabled: true` 為 `disabled`。**Claude 之窗口另帶 `lockedReason`**（字串；只有頂層舊欄位帶 `locked_reason` 且為字串才取，`limits[]` 端點無此欄、恆為空字串；Codex、agy 之窗口無此欄）。**Claude 之 `usedPercent` 取端點之精確值**（`limits[]` 之 `percent_precise`、頂層舊欄位之 `utilization_precise`，小數一位，例 73.4；`remainingPercent` 由其推得至小數 2 位，例 26.6）：端點之整數百分比為無條件進位（同一回應 `percent` 74 而 `percent_precise` 73.4），精確值非有限之 number（缺漏、字串、`NaN`、`Infinity`、`null`）時才退回整數欄位，此時 `usedPercent` 為進位值、可能高估至多 1 個百分點。**`usedPercent: 100` 或 `severity: 'exhausted'` 只是端點之用量讀數，不等於伺服器已拒絕請求**：確知額度用盡之訊號是推論回應之標頭 `anthropic-ratelimit-unified-status: rejected`（Claude Code 之 `stream-json` 輸出為 `rate_limit_event.rate_limit_info.status`），本函數只讀額度端點、讀不到該訊號（見第 126 條）。
 

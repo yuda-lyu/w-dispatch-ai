@@ -60,6 +60,24 @@ describe('fetchQuotaJson', function() {
         assert.strict.deepEqual(rr, [[false, 401, 'auth', true], [false, 403, 'forbidden', true], [false, 429, 'ratelimit'], [false, 500, 'http']])
     })
 
+    //JSDoc之opt.endpoint: 所查端點之稱呼, 只用於429之訊息, 預設'usage'
+    it('429之訊息載明所查端點: 未給、非字串、空字串稱usage, 給了用所給之稱呼; 其他狀態碼之訊息不受影響', async function() {
+        let r = []
+        for (let v of [undefined, 123, '', 'profile']) {
+            let t = await call('tok-429', { endpoint: v })
+            r.push([t.errorType, t.error.split(':')[0]])
+        }
+        let a = await call('tok-401', { endpoint: 'profile' })
+        let b = await call('tok-401')
+        assert.strict.deepEqual(r, [
+            ['ratelimit', 'rate limited(429) by usage endpoint'],
+            ['ratelimit', 'rate limited(429) by usage endpoint'],
+            ['ratelimit', 'rate limited(429) by usage endpoint'],
+            ['ratelimit', 'rate limited(429) by profile endpoint'],
+        ])
+        assert.strict.equal(a.error, b.error)
+    })
+
     //帳本R-TIMEOUT-1: maxBodyBytes為正整數(1有效、0無效), 未給或無效取預設1048576
     it('maxBodyBytes之下界與預設: 1即超限, 0與未給取預設(小本文通過、超過1 MiB之本文超限)', async function() {
         let orig = globalThis.fetch
