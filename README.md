@@ -615,6 +615,21 @@ await test()
 161. ①**`getQuotaClaude` 新增 `opt.useProfile`（布林，預設 `false`）**（帳本 R-QUOTAOWNER-1）：結果之 `email` 原取自 Claude Code 之帳號檔，該檔與憑證檔為兩個檔，可能不屬同一帳號。給 `true` 時一律以帳號端點（`profileUrl`）所答者為 `email`，問不到者為 `''` 而不退回帳號檔；結果另帶 `profileError`、`profileErrorType`（問到時皆為 `''`），不影響 `ok`。各情形之值見「訂閱額度查詢」一節之表。給了而非布林者回 `errorType: 'params'`，不連網。**未給或 `false` 時結果逐鍵不變、不多送請求**，使用端不需處理。
 162. ②**測試**：新增 `test/unit-getQuotaClaudeOwner.test.mjs`（第 161 條，本機假伺服器）；`test/unit-targetOpts.test.mjs`、`test/unit-quotaParamsShape.test.mjs`、`test/unit-fetchQuotaJson.test.mjs` 增案；不呼叫任何 AI 服務。
 
+**晚於 1.0.174（2026-12-25；`createFileStore`、`createUsageCounter` 遇狀態檔暫時無法讀寫時不再當成沒有資料而覆寫。**含行為改變（Breaking changes）**：見下列各條）**：
+163. ①**狀態檔暫時無法讀取時，不再以空內容覆寫**（帳本 R-STATEREAD-1；`createFileStore`、`createUsageCounter`）。**改前**：檔案被他行程占用或權限不足而讀不到（如 Windows 之 `EBUSY`、`EPERM`、`EACCES`）時視同沒有資料，下一次寫入即以本次內容整份取代原檔，既有之冷卻、游標、額度紀錄與先前各日用量全部遺失，且無訊息。**改後**：檔案暫時無法讀取時，更新先留在記憶體，可讀取後再寫入。
+     - 讀不到時先同步等待並重試（最多再讀 3 次，等待合計約 0.1 秒；整機忙碌時較長），仍讀不到者本次不寫檔。
+     - `createUsageCounter`：未寫入之增量由同一行程內指向同一檔之各計數器共用，`today()` 之回傳含之；之後任一次記帳或 `today()` 讀得到檔案時併入寫回，不重複計。寫檔失敗者亦同（改前該次增量遺失）。讀不到檔案時 `today()` 只含尚未寫入之增量，不含檔案內既有之數。
+     - `today()` 僅於有未寫入之增量時寫檔，一般情形仍只讀；其寫檔保留檔案內全部日期，`keepDays` 之裁剪只由記帳（`bump`、`onEvent`）為之，故查詢者之 `keepDays` 小於記帳者（如未給而為 14）時，查詢不會刪去較舊之日。
+     - `createFileStore`：`get` 回本行程既有之內容（首次即讀不到者為空物件，不是檔案內容），`set` 只更新記憶體；讀得到後以檔案內容為底，併上本行程新增、改過與刪除者再寫，`cursors`、`cooling` 等以 id 為鍵者逐 id 判定，同一 id 兩方皆改過時取本行程者。寫檔失敗者亦同，`get` 不再退回檔案之舊內容。
+     - 不變：檔案不存在、內容非合法 JSON 或非物件者仍視為沒有資料；函數之選項與回傳形狀、檔案格式、檔案可讀寫時之寫檔次數與內容；執行期仍不拋錯。
+     - 已知限制：行程結束前一直無法讀寫者，該段更新隨行程消失；多個行程同時寫同一檔時，後寫者仍蓋掉先寫者，須自行加鎖或各用一檔。
+     - **使用端不需處理**；曾見冷卻或用量紀錄無故清空者，升版即可。
+164. ②**測試**：新增 `test/unit-stateFileUnreadable.test.mjs`（第 163、165 條；五種讀取失敗各於不同時點注入、寫檔失敗、隨機失敗與獨立累加者對照、經 `dispatchAiFallback` 之一案，另以子行程實際占住檔案各一案，後者限 Windows）；不呼叫任何 AI 服務。
+165. ③**鍵名與原型成員同名、狀態物件不可擴充**（帳本 R-STATEREAD-1）：
+     - `createUsageCounter`：日期（`getDate` 所回者）或計帳鍵為 `__proto__` 者，照一般鍵計數並寫入檔案。**改前**：日期為 `__proto__` 時計數寫到 `Object.prototype` 而不進檔案；計帳鍵為 `__proto__` 時該筆不計。
+     - `createFileStore`：未曾 `get` 即以凍結、密封或禁止擴充之物件 `set` 者，該次 `set` 與其後之 `get`、`set` 皆不再拋錯，`get` 所回者為該物件之淺層複本。**改前**：凍結或密封之物件含 `at` 者，`set` 即拋 `TypeError`；三者於檔案其後被他行程改寫時，`get` 拋 `TypeError`。可擴充之物件不變，`get` 仍回傳入者本身。
+     - **使用端不需處理**。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -1458,8 +1473,8 @@ else {
 
 | 工具 | 用途 |
 | --- | --- |
-| `createFileStore({ dir })` | `dispatchAiFallback`之`store`的檔案持久化——排程任務每次執行都是新行程，記憶體游標/冷卻每次歸零；本實作採**排除式passthrough**（state原封存還，僅剔自用欄位`at`），日後套件擴充state欄位自動相容（殷鑑：白名單store曾把1.0.7新增的`cooling`靜默丟棄）；注入之`stamp`須為同步函數，拋錯或回傳 Promise 時退用預設時間戳（不外拋） |
-| `createUsageCounter({ dir })` | 逐日逐鍵用量計帳，`onEvent`直接掛進dispatch即於`try`事件記帳；**純觀測絕不據以節流**（額度視窗形態多樣，臆測門檻擋自己的呼叫等同拿猜測當事實）；排程環境務必注入`getDate`錨定時區；注入之`getDate`／`keyOf`須為同步函數，拋錯或回傳 Promise 時退用預設（不外拋） |
+| `createFileStore({ dir })` | `dispatchAiFallback`之`store`的檔案持久化——排程任務每次執行都是新行程，記憶體游標/冷卻每次歸零；本實作採**排除式passthrough**（state原封存還，僅剔自用欄位`at`），日後套件擴充state欄位自動相容（殷鑑：白名單store曾把1.0.7新增的`cooling`靜默丟棄）；檔案暫時無法讀取時，更新先留在記憶體，可讀取後再寫入；注入之`stamp`須為同步函數，拋錯或回傳 Promise 時退用預設時間戳（不外拋） |
+| `createUsageCounter({ dir })` | 逐日逐鍵用量計帳，`onEvent`直接掛進dispatch即於`try`事件記帳；**純觀測絕不據以節流**（額度視窗形態多樣，臆測門檻擋自己的呼叫等同拿猜測當事實）；排程環境務必注入`getDate`錨定時區；檔案暫時無法讀取時，更新先留在記憶體，可讀取後再寫入；注入之`getDate`／`keyOf`須為同步函數，拋錯或回傳 Promise 時退用預設（不外拋） |
 | `budgetFor(chain)` | 遞補鏈走滿全鏈之時間預算（Σ各條目`timeoutMs`，未帶者以統一預設300000計；非同步驗證計入單次嘗試，不另加；條目之`maxRetries`不計入，見`budgetMs`列之已知限制）；與外部排程硬上限取小者交`budgetMs` |
 | `salvageTruncatedArray(text)` | 截斷JSON陣列之前段搶救（救回的每個元素皆完整合法）；**不併入預設解析**——「判失敗換家重產」與「搶救前段部分接受」是同一問題的兩種合法策略，組成自訂`parse`注入即可。REST 文字類截斷預設失敗，但工作流`callAi`之`acceptTruncated`預設為「有自訂`parse`且非`rawText`」，故注入自訂`parse`即同意接受截斷內容、既有用法不必改；結果之`truncated: true`可辨識救回的是半批；**直接呼叫`dispatchAiFallback`或轉接器、把搶救寫在`validate`裡者，須自行給`acceptTruncated: true`**（1.0.37 起，否則截斷在`validate`之前即判失敗）。限制：只救頂層元素為物件之陣列，從第一個`[`起算（外包物件如`{"items":[…`會救回內層陣列、前言含`[`會失效） |
 | `NO_SIDE_EFFECT` | 防副作用prompt前綴之單一來源（措辭含唯讀查閱豁免——codex以shell讀檔，一律禁指令等同禁讀檔）；工作流`callAi`預設自動掛上，直呼`dispatchAiFallback`者自行前綴 |

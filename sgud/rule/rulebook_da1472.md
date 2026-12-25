@@ -1,4 +1,4 @@
-# 規則帳本:給了而無效之目標與來源、重試時之累積值、共用內部模組(R-TARGETOPT-1、R-CLI-RETRYTAIL-1、R-JSONLINES-1、R-STRARR-1、R-HEADER-1、R-STATEFILE-1)
+# 規則帳本:給了而無效之目標與來源、重試時之累積值、共用內部模組(R-TARGETOPT-1、R-CLI-RETRYTAIL-1、R-JSONLINES-1、R-STRARR-1、R-HEADER-1、R-STATEFILE-1、R-STATEREAD-1)
 
 本檔自 2026-12-23(da1472、da1472b)起單列;索引見 `sgud/rule/rulebook.md`.
 
@@ -55,9 +55,34 @@
 ## R-STATEFILE-1 跨行程狀態檔只用 `src/wkf/writeStateJson.mjs` 寫
 
 1. **規則**:同夾暫存檔寫完再改名就位(wsemi `fsWriteTextAtomic`),讀取端不會讀到半截;內容格式與修前逐位元相同(2 格縮排、檔尾無換行),舊檔照讀;檔為符號連結者寫到其指向之檔.失敗(含無法序列化)回 `{ error }`,舊檔原樣、無暫存殘留.
-2. **政策**:冷卻與計次檔寫入失敗時略過該次寫檔、不拋錯(與修前相同),行程內之狀態不受影響,下一次寫入即補上.Windows 上目標檔被他行程開著時改名會失敗,有界重試(約 0.3 秒)用盡後屬此情形;不退回就地覆寫.
+2. **政策**:冷卻與計次檔寫入失敗時略過該次寫檔、不拋錯,該次改動留在行程內,下一次寫入即補上(R-STATEREAD-1 第 3、4 點).Windows 上目標檔被他行程開著時改名會失敗,有界重試(約 0.3 秒)用盡後屬此情形;不退回就地覆寫.
 3. **盤點指令**:`Grep "writeStateJson\(" src` → 定義 1、使用 2(`createFileStore`、`createUsageCounter`)、JSDoc 範例 1 列;`Grep "fsWriteJson|writeFileSync" src/wkf` → 僅 `writeStateJson.mjs` 註解 1 列.
 4. **對應測試**:`test/unit-sharedInternals.test.mjs` S 組;`test/unit-stateFileKinds.test.mjs`(連結之處置以替身模擬,不需建立符號連結之權限;`getDate` 之日期鍵判定).
+
+## R-STATEREAD-1 跨行程狀態檔讀不到不等於沒有資料,只用 `src/wkf/readStateJson.mjs` 讀
+
+1. **規則**:讀出後會整份寫回之狀態檔,讀取結果分三類.「讀不到」者不得以空內容寫檔.
+
+| 類 | 判定 | `readStateJson` 之結果 | 使用端 |
+|---|---|---|---|
+| 沒有資料 | `ENOENT`、`ENOTDIR`(`NO_DATA_CODES`) | `readable: true`、空物件 | 照常寫檔 |
+| 內容毀損 | 讀得到而非合法 JSON,或非物件 | `readable: true`、空物件 | 下一次寫入取代 |
+| 讀不到 | 其餘一切讀取失敗(`EBUSY`、`EPERM`、`EACCES`、`EISDIR`、`UNKNOWN`、沒有錯誤碼者等) | `readable: false` | 不寫檔,改動留在行程內 |
+
+2. **重試**:讀不到者以 wsemi `delay` 之 `useSync` 同步等待後再讀,最多再讀 3 次,等待名目合計不超過 100 毫秒;執行環境不能同步等待者不重試.每次作業(`get` 需重讀時、`set` 需先讀時、`bump`、`today`)各自重試,檔案持續讀不到時每次作業皆等待.
+3. **站點一 `createUsageCounter`**:增量先記入行程內之待併紀錄(以檔案絕對路徑為鍵,同一檔之各計數器共用),讀得到即併入檔案內容寫回,寫成才移除,故不遺失、不重複計.`today` 之回傳含待併者(讀不到檔案時只含待併者);有待併者時 `today` 亦寫回,沒有則只讀.
+   - `keepDays` 之裁剪只由 `bump` 於寫檔時為之,刪去者為最舊之日;`today` 寫回時保留檔案內全部日期.同一檔可由多個計數器使用,查詢者之 `keepDays` 可能小於記帳者(未給即 14),由查詢裁剪會刪去記帳者要保留之日.
+   - 日期與計帳鍵為外部給之字串,以自有屬性讀寫(`ownRead`、wsemi `setOwnKey`):`__proto__` 等與原型成員同名者照一般鍵計數,不寫到 `Object.prototype`,原型上之值不當成既有之數.
+4. **站點二 `createFileStore`**:
+   - `get` 讀不到:回既有之共用物件(首次即讀不到者為空物件),不更新簽章,下次再讀.
+   - `set`:先前有讀不到或寫入失敗,而檔案又不是本行程所知之版本者,先再讀一次;讀得到即以檔案內容為底併上本行程改過者再寫,仍讀不到則不寫檔.
+   - 寫入失敗:不更新簽章.`get` 恆回同一物件.
+   - 未曾 `get` 即 `set` 者,以傳入之物件本身為共用物件;不可擴充者(凍結、密封、禁止擴充)不能就地更新,取其淺層複本,其後之 `get`、`set` 不拋錯.
+   - 「本行程改過者」以最後一次與檔案一致時之內容為基準逐鍵比對;頂層鍵之值為物件者再往下比一層(`cooling`、`cursors`、`quota`、`failStreak` 皆以 id 為鍵),條目整筆取用、不混合兩方之欄位,同一條目兩方皆改過時取本行程者.只比到頂層不足:`dispatchAiFallback` 取得狀態後會補上空的 `cursors`、`cooling`,整個頂層鍵取代即把檔案內其他條目清空.
+   - 取不到檔案狀態(`stat` 失敗而非 `NO_DATA_CODES`)者簽章為未知,恆重讀,不當成檔案不存在.
+5. **已知限制**(不處置):跨行程同時「讀、改、寫」同一檔者,後寫者仍蓋掉先寫者之改動,使用端須自行加鎖或各用一檔;行程結束前一直無法讀寫者,該段改動隨行程消失;`createFileStore` 首次讀不到而 `get` 回空物件時,呼叫端若另作副本修改,其間同一行程之他處已讀到檔案,再以該副本 `set` 者,副本之 `cursors`、`cooling` 等整鍵取代檔案原有之內容(`set` 對副本一向以頂層鍵取代).呼叫端應就地修改 `get` 所回之物件再 `set`,不另作副本;`dispatchAiFallback` 即如此,不受影響.
+6. **盤點指令**:`Grep "readStateJson\(" src` → 定義 1、使用 2(`createFileStore`、`createUsageCounter`)、JSDoc 範例 1 列;`Grep "fsReadJson\(" src` → 2 站(`readStateJson`;`quota/readJsonOrNull` 只讀不寫回,刻意不套).新增「讀出後整份寫回」之檔案時須同用本模組.`Grep "sync\((true|false)\)" src/wkf/createUsageCounter.mjs` → 2 列(`bump` 為 `true`、`today` 為 `false`);`Grep "ownRead\(|setOwnKey\(" src/wkf/createUsageCounter.mjs` → 5 列(讀 3、寫 2),該檔不得以 `raw[…]`、`cur[…]` 直接讀寫.
+7. **對應測試**:`test/unit-stateFileUnreadable.test.mjs`(R 分類與重試、U 計數、S 狀態、M 隨機失敗、N 可讀寫時之次數與格式、L 實際占用).其中 U7 為查詢者與記帳者之 `keepDays` 不同,U8 為裁去最舊之日,U9 為鍵名與原型成員同名;S16 為讀回而未寫成前他行程再改,S17 為寫入失敗前後同一物件,S18 為未曾失敗時就地改而未 `set` 者不保留,S19 為不可擴充之物件.
 
 ## 環境變數名之比對
 

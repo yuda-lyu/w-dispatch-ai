@@ -4,9 +4,11 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
-import fsReadJson from 'wsemi/src/fsReadJson.mjs'
+import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
+import { ownRead } from '../ownObj.mjs'
 import stateFileOf from './stateFileOf.mjs'
+import readStateJson, { NO_DATA_CODES } from './readStateJson.mjs'
 import writeStateJson from './writeStateJson.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 
@@ -32,10 +34,19 @@ import { callHookSync } from '../callUserFn.mjs'
 //   改為以檔案絕對路徑為鍵之行程內共用物件: get恆回同一物件(並行之呼叫就地修改), set把外來副本之鍵併入該物件(不整份取代)後寫檔。
 //   檔案於本行程之外被改動或刪除(以最後一次讀寫後之mtime與大小比對)時, 下一次get重讀並就地換掉該物件之內容(持有者看到新內容)。
 //   跨行程仍為上述之「單行程」假設(兩行程同時寫同一檔仍互相覆蓋)。已知限制: 行程外之改寫若恰與本行程最後一次寫入之mtime與大小皆相同則察覺不到;
-//   set收到「非get所回之物件」(呼叫端自行複製之副本)時以其頂層鍵併入共用物件, 副本缺少之頂層鍵不刪除, 副本若帶舊之巢狀物件(如整份cooling)則以之取代該鍵。
+//   set收到「非get所回之物件」(呼叫端自行複製之副本)時以其頂層鍵併入共用物件, 副本缺少之頂層鍵不刪除, 副本若帶舊之巢狀物件(如整份cooling)則以之取代該鍵;
+//   首次get因檔案讀不到而回空物件時, 由其複製之副本亦屬此情形: 其間同一行程之他處已讀到檔案者, set(副本)以幾乎空白之cursors、cooling整鍵取代檔案原有之內容。
+//   呼叫端應就地修改get所回之物件再set, 不另作副本(dispatchAiFallback即如此)。
+//   未曾get即以不可擴充(凍結、密封)之物件set者, 共用物件為其淺層複本, 其後get所回者不是該物件。
+//
+// 【檔案暫時讀不到或寫不進去時(帳本R-STATEREAD-1)】不得當成沒有資料: 修前回空物件而下一次set整份寫回, 既有之冷卻與游標遺失。改為:
+//   get讀不到 → 保留共用物件之內容(首次即讀不到者為空物件), 不更新簽章, 下次再讀。
+//   set時若先前有讀不到或寫入失敗, 而檔案又不是本行程所知之版本 → 先再讀一次: 讀得到即以檔案內容為底, 只併上本行程改過者(mergeOnDisk)再寫; 仍讀不到則只留在記憶體、不寫檔。
+//   寫入失敗 → 不更新簽章, 本行程之改動留在共用物件, 下次寫入時補上; 其間檔案被他行程改寫者, 以同一方式併入。
+//   行程結束前一直讀不到或寫不進去者, 該次改動隨行程消失。跨行程同時寫同一檔者, 後寫者仍會蓋掉先寫者(既有限制, 見上述【併發假定】)。
 //
 // 【本工廠為同步函數會throw】file與dir皆缺屬設定錯誤, 應於組裝期即失敗(fail fast),
-//   與dispatchAiWkf工廠同一約定; 執行期之get/set則不throw(讀壞回空、寫失敗靜默)。
+//   與dispatchAiWkf工廠同一約定; 執行期之get/set則不throw(內容毀損回空、讀不到與寫失敗見上段)。
 
 
 /**
@@ -45,6 +56,7 @@ import { callHookSync } from '../callUserFn.mjs'
  * 採排除式passthrough——state原封存還，僅剔除本層自用欄位(預設只有at：人讀的最後更新時間戳)，
  * 日後套件擴充state欄位(如cooling)即自動相容，不需改本函數；
  * 檔案不存在或非法JSON時get回空物件(套件視為全新狀態)；
+ * 檔案暫時無法讀取或寫入時，更新先留在記憶體，可讀寫後再併入檔案，既有之游標與冷卻不變；
  * stamp可注入時間戳函數(排程環境建議注入時區錨定者)，寫入時補進at欄位供人工debug
  *
  * @param {Object} [opt={}] 輸入設定物件(只讀自有屬性、每鍵一次; undefined、null為未給; 給了而非一般物件或鍵不可讀同步throw)，預設{}
@@ -86,22 +98,40 @@ function createFileStore(opt = {}) {
     //shared, 本行程內同一檔案(絕對路徑)之共用狀態(見檔頭【同一行程同一檔案共用一個狀態物件】)
     let fileKey = path.resolve(file)
     if (!SHARED.has(fileKey)) {
-        SHARED.set(fileKey, { state: null, sig: null })
+        SHARED.set(fileKey, { state: null, sig: '', base: '{}', behind: false })
     }
     let shared = SHARED.get(fileKey)
 
-    //readFile, 讀檔並剔除本層自用欄位(檔案不存在或非法JSON回空物件)
-    let readFile = () => {
-        let r = fsReadJson(file)
-        let j = (get(r, 'error', undefined) !== undefined) ? null : get(r, 'success', null)
-        if (!isobj(j)) {
-            return {}
+    //load, 讀檔(剔除本層自用欄位; 檔案不存在或非法JSON為空物件)並就地更新共用物件, sig為讀檔前取得之簽章。讀不到者不動內容與簽章並回false
+    let load = (sig) => {
+        let r = readStateJson(file)
+        if (!r.readable) {
+            if (shared.state === null) {
+                shared.state = {}
+            }
+            shared.behind = true
+            return false
         }
-        let state = { ...j }
+        let fresh = { ...r.state }
         for (let k of ownKeys) {
-            delete state[k]
+            delete fresh[k]
         }
-        return state
+        let base = JSON.stringify(fresh)
+        if (shared.state === null) {
+            shared.state = fresh
+        }
+        else if (shared.behind) {
+            mergeOnDisk(shared.state, JSON.parse(shared.base), fresh, true) //先前讀不到或寫入失敗: 保留本行程之改動
+        }
+        else {
+            for (let k of Object.keys(shared.state)) {
+                delete shared.state[k]
+            }
+            Object.assign(shared.state, fresh)
+        }
+        shared.base = base
+        shared.sig = sig
+        return true
     }
 
     return {
@@ -109,29 +139,21 @@ function createFileStore(opt = {}) {
         file,
 
         get: () => {
+            //首次讀取, 或檔案於本行程之外被改動或刪除: 重讀並就地換掉共用物件之內容(持有者看到新內容); 讀不到者照舊回共用物件, 下次再讀
             let sig = sigOf(fileKey)
-            if (shared.state !== null && sig === shared.sig) {
-                return shared.state
+            if (shared.state === null || !isSameSig(sig, shared.sig)) {
+                load(sig)
             }
-
-            //首次讀取, 或檔案於本行程之外被改動或刪除: 重讀並就地換掉共用物件之內容(持有者看到新內容)
-            let fresh = readFile()
-            if (shared.state === null) {
-                shared.state = fresh
-            }
-            else {
-                for (let k of Object.keys(shared.state)) {
-                    delete shared.state[k]
-                }
-                Object.assign(shared.state, fresh)
-            }
-            shared.sig = sig
             return shared.state
         },
 
         set: (state) => {
             if (shared.state === null) {
                 shared.state = isobj(state) ? state : {}
+                if (!Object.isExtensible(shared.state)) {
+                    shared.state = { ...shared.state } //凍結、密封者不能就地更新, 取淺層複本; 否則其後剔除自用欄位或併入檔案內容時拋錯
+                }
+                shared.sig = sigOf(fileKey) //未曾get即set者, 以傳入者為全部內容寫出(不先讀檔); 記下此時之檔案版本, 供寫入失敗時判斷檔案其後有無被改動
             }
             else if (isobj(state) && state !== shared.state) {
                 Object.assign(shared.state, state) //外來副本之頂層鍵併入共用物件, 不整份取代(副本缺少之頂層鍵不刪除; 同知識管線之共享store作法)
@@ -139,6 +161,15 @@ function createFileStore(opt = {}) {
             for (let k of ownKeys) {
                 delete shared.state[k] //本層自用欄位不留在共用物件(get之契約: 不含自用欄位——外審terra F14)
             }
+
+            //先前讀不到或寫入失敗, 而檔案不是本行程所知之版本: 先再讀一次併入檔案內容; 仍讀不到者只留在記憶體, 不寫檔
+            if (shared.behind) {
+                let sig = sigOf(fileKey)
+                if (!isSameSig(sig, shared.sig) && !load(sig)) {
+                    return
+                }
+            }
+
             state = shared.state
             //stamp為同步契約: 拋錯或回傳Promise(承接其rejection)皆退用預設時間戳——檔頭「執行期之get/set不throw」;
             //回傳值不可序列化(BigInt、循環參照、已撤銷之Proxy)者亦退用預設, 否則整份寫檔靜默失敗(游標與冷卻遺失)
@@ -153,20 +184,28 @@ function createFileStore(opt = {}) {
                 catch {}
             }
             let out = { ...(isobj(state) ? state : {}), at }
-            writeStateJson(file, out)
+            let w = writeStateJson(file, out)
+            if (get(w, 'error', undefined) !== undefined) {
+                shared.behind = true //寫入失敗: 不更新簽章, 改動留在共用物件待下次寫入
+                return
+            }
+            shared.base = jsonOf(shared.state) ?? '{}'
             shared.sig = sigOf(fileKey) //本行程自己之寫入不觸發重讀
+            shared.behind = false
         },
 
     }
 }
 
 
-//SHARED, 行程內各狀態檔(絕對路徑)之共用狀態{ state, sig }
+//SHARED, 行程內各狀態檔(絕對路徑)之共用狀態:
+//  state(共用物件, 未曾取得為null)、sig(與state相符之檔案簽章, ''為未知)、base(本行程最後一次與檔案一致時之內容, JSON文字)、
+//  behind(先前讀不到或寫入失敗, state可能含未落檔之改動或缺檔案之內容; 寫入成功即解除)
 let SHARED = new Map()
 
 
 /**
- * 檔案之簽章(mtime與大小; 不存在或讀不到回'none')，供判斷檔案是否於本行程之外被改動
+ * 檔案之簽章(mtime與大小; 不存在回'none'，取不到狀態回'')，供判斷檔案是否於本行程之外被改動
  *
  * @param {String} fp 輸入檔案絕對路徑
  * @returns {String} 回傳簽章字串
@@ -176,8 +215,60 @@ function sigOf(fp) {
         let s = fs.statSync(fp)
         return `${s.mtimeMs}:${s.size}`
     }
+    catch (err) {
+        return NO_DATA_CODES.includes(get(err, 'code', '')) ? 'none' : ''
+    }
+}
+
+
+//isSameSig, 兩簽章是否為同一檔案版本(''為未知, 恆不同)
+let isSameSig = (a, b) => a !== '' && a === b
+
+
+/**
+ * 以檔案內容為底併上本行程之改動，就地更新mem：未改過之鍵取檔案之值，本行程新增或改過之鍵保留、刪除之鍵不復活
+ *
+ * 頂層鍵之值為物件者(如cursors、cooling各以條目id為鍵)再往下併一層，逐條目判定；條目本身整筆取用、不混合兩方之欄位。
+ * 只比到這一層即足以不遺失：本行程沒讀到檔案時只寫了其中一個條目，若整個頂層鍵取代，檔案內其他條目即遺失
+ *
+ * @param {Object} mem 輸入本行程之內容物件(就地更新，持有其巢狀物件者亦看到新內容)
+ * @param {Object} base 輸入本行程最後一次與檔案一致時之內容物件(未曾讀到檔案者為空物件)
+ * @param {Object} disk 輸入檔案現在之內容物件
+ * @param {Boolean} deep 輸入值為物件者是否再往下併一層
+ */
+function mergeOnDisk(mem, base, disk, deep) {
+    for (let k of Object.keys(mem)) {
+        let b = ownRead(base, k)
+        let d = ownRead(disk, k)
+        let changed = jsonOf(mem[k]) !== jsonOf(b)
+        if (deep && isobj(mem[k]) && (isobj(d) || (changed && d === undefined))) {
+            if (!Object.isExtensible(mem[k])) {
+                setOwnKey(mem, k, { ...mem[k] })
+            }
+            mergeOnDisk(mem[k], isobj(b) ? b : {}, isobj(d) ? d : {}, false)
+        }
+        else if (!changed && d === undefined) {
+            delete mem[k]
+        }
+        else if (!changed) {
+            setOwnKey(mem, k, d)
+        }
+    }
+    for (let k of Object.keys(disk)) {
+        if (!Object.hasOwn(mem, k) && !Object.hasOwn(base, k)) {
+            setOwnKey(mem, k, disk[k])
+        }
+    }
+}
+
+
+//jsonOf, 供比較用之JSON文字(與落檔後之內容同義); 不可序列化者回null(視為改過)
+let jsonOf = (v) => {
+    try {
+        return JSON.stringify(v)
+    }
     catch {
-        return 'none'
+        return null
     }
 }
 
