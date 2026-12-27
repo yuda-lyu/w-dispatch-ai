@@ -470,12 +470,16 @@ process.stdin.on('end', () => {
         })
 
         it('sgud同步: 帳本R-OCFREE-2與R-OCGO-1記本輪收錄與對應測試、state_freestanding(原state_dai1139)記現況且state.md索引之', function() {
-            let free = read('sgud/rule/rulebook_opencodefree.md')
+            //2026-12-26起帳本依類型分冊(rulebook_opencodefree.md另有_log): 讀全部rulebook*.md依檔名排序合併後比對, 主檔rulebook.md須存在
+            let files = fs.readdirSync(path.join(ROOT, 'sgud/rule')).filter((f) => /^rulebook.*\.md$/.test(f)).sort()
+            assert.ok(files.includes('rulebook.md'), 'sgud/rule/rulebook.md不存在')
+            let books = files.map((f) => read(`sgud/rule/${f}`)).join('\n')
+            let inBoth = '- 對應測試(2026-12-13 dai1139 追加):新檔 `test/unit-providersMuseSubqFlintFree.test.mjs`' //R-OCFREE-2與R-OCGO-1各載一次
             let go = read('sgud/rule/rulebook_opencodego.md')
             let st = read('sgud/state/state_freestanding.md') //2026-12-13 sgud整理: 原state_dai1139.md逐字併入此類型檔
             let idx = read('sgud/state/state.md')
             let r = [
-                free.includes('2026-12-13 dai1139') && free.includes('test/unit-providersMuseSubqFlintFree.test.mjs') && free.includes('muse-ember-1.1-free'),
+                books.includes('- **2026-12-13 收錄(dai1139,') && books.includes('**`muse-ember-1.1-free` 收**(R-OCFREE-2② 七項全過)') && books.split(inBoth).length - 1 === 2,
                 go.includes('2026-12-13 dai1139') && go.includes('ocgo:opencode-go/subq-savant-1.4-free') && go.includes('Model access is disabled'),
                 st.includes('41') && st.includes('test/unit-providersMuseSubqFlintFree.test.mjs'),
                 idx.split('\n').some((l) => l.includes('2026-12-13 dai1139(第 1139 項') && l.includes('state_freestanding.md')),

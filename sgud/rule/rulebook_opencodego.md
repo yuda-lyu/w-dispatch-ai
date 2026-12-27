@@ -3,6 +3,8 @@
 > 類型說明:OpenCode Go 是 OpenCode Console 的月費訂閱方案——同一把工作區金鑰(`oc_sk_`)、不同 provider id(`opencode-go`)、不同額度池.本檔記內建 `providers` 中 Go 條目(`ocgo:`,CLI 類)之收錄判準(R-OCGO-1)、用量查詢函數 `opencodeGoUsage` 之規則(R-OCGO-2)、檔頭／註解／README 之文字守門(R-OCGO-3)、opencode 單次輸出上限與截斷偵測(R-OCGO-4,Gitea #78).主檔索引見 `sgud/rule/rulebook.md`;免費條目見 `rulebook_opencodefree.md`;Console REST 條目見 `rulebook_console.md`.
 > 來源:Gitea issue #65(提出端使用端,2026-11-03);主控任務 20261103201852 之 da65.**issue 只作參考**,以下事實皆為 2026-11-03 當日重查官方文件與本機實測所得(證據夾 `agent-out/da65-evidence/`).
 
+本檔於 2026-12-26 續拆為 `rulebook_opencodego.md`(本檔)、`rulebook_opencodego_usage.md`(只搬移,標題與內容不變);各條所在之檔見 `rulebook.md` 之索引,或以條號 Grep 本資料夾.
+
 ## OpenCode Go:當日事實(2026-11-03;opencode 1.19.5;一把已訂閱 Go 之本機金鑰)
 
 標記:〔官方〕＝官方文件;〔本機實測〕＝da65 實跑;〔提出端〕＝issue 自述,本機未重現.
@@ -51,17 +53,6 @@
 - 對應測試(2026-12-24 追加):新檔 `test/unit-providersSubqFreeRemoved.test.mjs`(兩 id 不在目錄、`pick`→`missing`、`patch` 無作用、其餘條目之順序、條數 40／4／36／9 與 README 量級感受句、檔頭紀錄與移除註記、README 第 157 條與 Go 段);原以 subq 為「仍在之款」、鄰居或展開對象之既有測試改以 `beam-contributor` 或相鄰條目驗,收錄時之官方原文與實測數字改守檔頭紀錄;連網守門不放寬.
 - 指令:`npx mocha --no-parallel test/unit-providersOpencodeGoEntries.test.mjs test/api-providersOpencodeGo.test.mjs test/unit-providers.test.mjs test/unit-providersOpencodeFreeEntries.test.mjs test/unit-providersOutputCap.test.mjs --timeout 180000`(`api-` 連網).
 
-## R-OCGO-2 用量查詢 `opencodeGoUsage`
-
-- 規則:①簽名 `opencodeGoUsage({ key, baseURL = 'https://opencode.ai/inference/go/v1', timeoutMs = 10000 })`,`src/opencodeGoUsage.mjs`,於 `WDispatchAi` 具名匯出(鍵 33 → 34);②只送 `GET <baseURL>/usage`＋`Authorization: Bearer <key>`,無本文,不帶 `x-api-key`(端點只認 Bearer);③**端點已載於官方 Go 頁〈Usage〉節**(`https://opencode.ai/docs/console/go/`,2026-12-14 第 767 項重讀後改寫;2026-11-03 立此規則時該頁未載,「官方文件未載」為當時之事實),檔頭、README、JSDoc 須標明「官方頁所載」與「仍屬本機實測」之分界(撞限後實際恢復時刻、`nextResetAt` 之推論仍未撞限實測;形狀曾變過,故不符即失敗、不猜測);形狀逐項驗證(`usage` 須為物件;三視窗缺漏或 `status` 非 `'ok'`／`'rate-limited'` 者列入 `unknownStatus`),形狀不符回 `errorType:'parse'`,不猜測、不補預設;④回傳三視窗**原值**(`usage.rolling|weekly|monthly`,額外欄位保留,`percent` 不轉型不換算),不換算金額;⑤`limited`＝任一視窗 `status==='rate-limited'`;`limitedWindows`;`unknownStatus`;**`available`＝三視窗皆 `'ok'`(未知狀態不得當正常)**,判斷請用 `available` 不要用 `!limited`;⑥**`nextResetAt`＝被限視窗全部解除之時刻＝被限視窗 `resetsAt` 之最晚者**(issue 原寫「最早者」:同時被限的多視窗須全部重置才恢復,取最早者會在其餘視窗仍被限時誤判可用);被限視窗中任一缺 `resetsAt` 或無法解析時為 `null`,無被限為 `null`;此為依狀態語意之推論,**未撞限實測**;⑦失敗分類沿用 `fetchQuotaJson`(`params`／`auth`／`forbidden`／`ratelimit`／`http`／`parse`／`timeout`／`network`／`toolarge`)加 `other`(內部未預期例外);403 且本文為 `EntitlementError`／「Go subscription required」時另帶 `noGoSubscription:true`(其餘一律 false);失敗結果含 `code`(HTTP 狀態碼,未收到回應為 `null`)、`provider`、`source`;⑧金鑰不印、不寫、不入結果:只經 Authorization 標頭送出;對端回顯之金鑰經 `redact` 遮蔽;金鑰須 6 字元以上之可見 ASCII 且無空白(過短者遮蔽規則不處理,含空白令標頭非法而使 fetch 訊息夾帶金鑰),否則 `params` 且不發請求;函數不寫日誌;⑨永不 reject(含 `opt` 為 null／非物件／已撤銷之 Proxy);⑩`baseURL` 非 http(s) 網址者視為未給、改用預設官方網址(dspec〈輸入參數之檢測機制〉K3:opt 鍵之非預期輸入改用預設,只有必須參數 `key` 報錯;`params` 訊息依 V19「invalid opt.key: must be …」、固定詞彙不回顯值),金鑰會送往該主機(JSDoc 警示);⑪**遞補層本輪不接用量**(不加條目 `quota` 欄位):Go 到頂時 `opencode run` 之行為未查明(免費池到頂時 run 不結束),查明前接入可能令每次嘗試耗滿 `timeoutMs`;若日後查明,接點宜為「冷卻判定時查一次,`limited` 即冷卻至 `nextResetAt`」,需另裁示.
-- 實見(2026-11-30 da762c):①`rate-limited` 狀態字首次於本機實見——主控提供之 key#1 之 monthly 為 `{status:'rate-limited', percent:100, resetsAt:'2026-12-03T09:36:23.000Z'}`、rolling／weekly 為 `ok` 0%,函數回 `limited:true`、`limitedWindows:['monthly']`、`available:false`,遞補層 `quotaGate` 據以略過該把(R-OCGO-1 實測狀態);②官方 Go 頁(已改址 `https://opencode.ai/docs/console/go/`,舊址 301)**已載**本端點與回應形狀(三視窗 `status`／`percent`／`resetsAt`、`rate-limited`、401、403 `EntitlementError`)——③之「端點官方文件未載」為 2026-11-03 之事實,**檔頭／README／JSDoc 之該句已於 2026-12-14 第 767 項改寫(`opencodeGoUsage.mjs`、`providers.mjs`、`goQuotaGate.mjs`、`dispatchAiFallback.mjs`、`dispatchOpencode.mjs` 檔頭與 README 第 108 項⑧,另加行為變更第 130 條),釘住該句之文字守門 `unit-providersOpencodeGoDocs`、`unit-providersHydrogenDocs` 同步改為斷言新句(不放寬:仍逐檔斷言官方頁網址、〈Usage〉節、「2026-11-03 為當時之事實」限定語與不得再出現舊句)**.
-- 已知限制:①`rate-limited` 狀態字與撞限後行為未實測(本機三視窗皆 10%以下;**2026-11-30 起狀態字已實見,見上**);②端點形狀可能無預警改變(上游 PR 當時之形狀即不同),形狀不符時函數失敗而非猜測;③`percent` 為整數百分比,單次簡答不足以令其變動,且共用工作區之他人用量會混入,不能以百分比差證明單次計入;④端點無每模型分項、無金額,「某模型還剩幾次」須呼叫端依官方各模型月額自行換算;⑤本機只有一個 Go 工作區,多工作區行為(多把金鑰逐把查)未測.
-- 盤點指令:`Grep "opencodeGoUsage" src README.md test`;`node tmp/da65/liveUsage.mjs`(對真實端點唯讀驗證,收於證據夾 `scripts/`;不印金鑰).
-- 判準:已套＝②～⑩皆合、變異全數被抓到;未套＝用 `x-api-key`、unknown 當正常、`nextResetAt` 取最早、金鑰入結果／日誌、逾時 reject;刻意不套＝遞補層接點(⑪).
-- 對應測試:`test/unit-opencodeGoUsage.test.mjs`(38 條,本機假站台 `test/tools/fakeServerForGoUsageTest.mjs`:請求形狀／200 正常與原值／rate-limited 與 nextResetAt／未知 status／形狀不符／401／403 兩種／429／500／逾時／網路錯誤／缺金鑰與參數／金鑰不外洩〔含 console 與 stdout 攔截〕)、`test/unit-WDispatchAi.test.mjs`(匯出).
-- 變異驗證(2026-11-03,`tmp/da65/mutate.mjs`,副本上套用):用量函數 29 個(U1～U29:Bearer 改 x-api-key、GET 改 POST、路徑、unknown 當被限／當正常、available 忽略任一側、nextResetAt 取最早／every→some／取第一個、noGoSubscription 凡 403／恆假／預設真、不遮蔽、金鑰驗證只剩 isestr／最短長度、預設逾時、缺視窗不列入、percent 轉型、usage 非物件不報 parse、code 給 0、errorType 一律 http、status 大小寫不分、baseURL 尾斜線／不驗證、limited 恆假、limitedWindows 不填),詳見報告;結果見 `state.md`.
-- 指令:`npx mocha --no-parallel test/unit-opencodeGoUsage.test.mjs test/unit-WDispatchAi.test.mjs --timeout 180000`.
-
 ## R-OCGO-3 檔頭／註解／README 之文字守門
 
 > 2026-12-09 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_ocgodocs.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
@@ -69,16 +60,6 @@
 ## R-OCGO-4 單次回應輸出上限(`OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX`)與截斷偵測(Gitea #78,2026-11-04 da78)
 
 > 2026-11-25 整理(本檔逾約 30KB 門檻,依 role-writer-for-sgud §3 拆檔):本節內容已逐字搬至 `sgud/rule/rulebook_ocoutputcap.md`(節號與標題不變,只搬移,不刪內容);索引見 `sgud/rule/rulebook.md`.
-
-## R-OCGO-5 Unlimited 免費期條目是否免於整把金鑰之用量門檻(評估紀錄,Gitea #93 / ke340,2026-11-07;**結論:不處理,行為不變**)
-
-- 問題:`quotaGate` 以「整把金鑰」之三視窗百分比擋該把金鑰的全部 `ocgo:` 條目(用量端點無逐模型分項,R-OCGO-1⑦),故金鑰因付費模型(如 glm、deepseek)weekly／monthly ≥95% 被擋時,Unlimited 免費期條目(`iceman-contributor-free`〔2026-11-07 評估時另含 `crouton-alpha-free`〔2026-11-10 下架移除〕與 `beam-free`〔2026-12-02 下架移除〕〕;官方標示「不計額度」)亦被一併略過.是否讓內建免費期條目不受該門檻約束?
-- 評估與結論:**不採**.理由:①**缺證據**——金鑰用量達門檻或到頂時,免費期模型是否仍可呼叫從未實測(本層建立時之前提 R-SPAWNGATE-2⑧「Go 額度到頂時 `opencode run` 之行為與字樣未查明」已於 2026-11-16 有使用端實例〔run 不結束,見 R-OCLIMIT-2〕,但免費期模型於到頂金鑰上是否仍可呼叫仍未實測);②繞過門檻會把「略過一次」換成「可能整個逾時(預設 300 秒)」,方向與門檻存在目的相反;③本輪**不得以真模型呼叫驗證**(派工限制),且本機金鑰用量離門檻尚遠(weekly 約 50%),無法造出該情境;④已有逐條放行手段(條目或呼叫層 `quotaGate: false`,或調高 `weeklyMax`／`monthlyMax`),使用端自擔風險;⑤免費期會結束(限時免費),內建「免費期條目免門檻」須隨之下架或改標,否則日後變成付費條目卻不受門檻約束(R-OCGO-1⑩ 之下架流程要多一步).
-- 待實證條件(任一使用端遇到即可驗,零成本):在**某把用量已 ≥95% 的 Go 金鑰**上,以 `quotaGate: false` 對在場之 Unlimited 免費期條目(2026-12-02 起為 `ocgo:opencode-go/iceman-contributor-free`;原為已下架之 `beam-free`)做一次**短逾時(60 秒)**簡答呼叫:①成功 → 免費期模型確實免門檻,可考慮內建(條目標明、免費期結束時依 R-OCGO-1⑩ 下架或改標、加測試);②逾時或失敗 → 維持現狀並把字樣記入 `providers.mjs` 診斷段(同時解答「Go 到頂時 run 之行為」).
-- **待實證條件之結果(2026-11-30 da762c)**:主控提供之 key#1 之 monthly 為 `rate-limited`／100%(rolling、weekly 0%),以 `quotaGate:false` 對 `ocgo:opencode-go/beam-free` 簡答 1 次(逾時 60 秒)**6.9 秒成功**——上列①成立(月視窗到頂之金鑰上,免費期模型仍可呼叫;5 小時、週視窗到頂時未測).**行為未改**:是否讓內建之免費期條目(beam-free〔已於 2026-12-02 下架移除,上列實證即以它為對象〕、iceman-contributor-free;新收之 hungerg-free、hy4-flash-free 是否 Unlimited 未核實;此二條已於 2026-12-01 下架移除)免於整把金鑰之門檻,列待裁示(本輪範圍外;改動須另加條目標記、免費期結束之下架或改標流程與測試).
-
-- **2026-12-09 da1209c 更正**:上列理由①「從未實測／仍未實測」為 2026-11-07 評估當時之狀態,2026-11-30 起已有一次實證(只該次、該模型、該視窗;見上〈待實證條件之結果〉);`goQuotaGate.mjs` 之同句已改為載條件與範圍之寫法(月視窗到頂之該次該模型已實證;5 小時／週視窗、現存之 `iceman-contributor-free`、是否計入共用額度、多次或長提示仍未實證),`providers.mjs`、README 第 108 項⑧ 同補限定語.行為仍未改(是否內建免門檻仍待裁示);規則、盤點與測試見 `rulebook_ocgolimits.md`〈da1209c 收尾〉.
-- 現況記載處:`goQuotaGate.mjs` 檔頭【Unlimited免費期條目之連坐】、README 行為變更第 67 條④、`rulebook_quotagate.md` 已知限制⑩.
 
 ## R-OCGO-6 指引(2026-12-09 da1209b;本文於 `sgud/rule/rulebook_ocgolimits.md`)
 

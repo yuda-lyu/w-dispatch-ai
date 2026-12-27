@@ -63,7 +63,10 @@ let find = (id) => providers.find((p) => p.id === id)
 
 let src = read('src/providers.mjs')
 let readme = read('README.md')
-let freeBook = read('sgud/rule/rulebook_opencodefree.md')
+//2026-12-26起帳本依類型分冊(rulebook_opencodefree.md另有_log): 讀全部rulebook*.md依檔名排序合併後比對, 主檔rulebook.md須存在
+let bookFiles = fs.readdirSync(path.join(ROOT, 'sgud/rule')).filter((f) => /^rulebook.*\.md$/.test(f)).sort()
+assert.ok(bookFiles.includes('rulebook.md'), 'sgud/rule/rulebook.md不存在')
+let freeBook = bookFiles.map((f) => read(`sgud/rule/${f}`)).join('\n')
 let goBook = read('sgud/rule/rulebook_opencodego.md')
 let indexBook = read('sgud/rule/rulebook.md')
 let dispatchOc = read('src/dispatchOpencode.mjs')

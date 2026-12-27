@@ -125,7 +125,10 @@ describe('內建型錄: 移除上游已下架之subq-savant-1.4-free兩條(2026-
     })
 
     it('S6 帳本與現況: 同日下架紀錄, 待補驗清單3條(兩處同列), ocgo:盤點之站點全集4', function() {
-        let free = read('sgud/rule/rulebook_opencodefree.md')
+        //2026-12-26起帳本依類型分冊(rulebook_opencodefree.md另有_log): 讀全部rulebook*.md依檔名排序合併後比對, 主檔rulebook.md須存在
+        let files = fs.readdirSync(new URL('../sgud/rule', import.meta.url)).filter((f) => /^rulebook.*\.md$/.test(f)).sort()
+        assert.ok(files.includes('rulebook.md'), 'sgud/rule/rulebook.md不存在')
+        let free = files.map((f) => read(`sgud/rule/${f}`)).join('\n')
         let go = read('sgud/rule/rulebook_opencodego.md')
         let own = read('sgud/state/state_ownopt.md')
         let st = read('sgud/state/state_freestanding.md')

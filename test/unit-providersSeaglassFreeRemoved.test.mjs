@@ -253,7 +253,10 @@ describe('oc:opencode/seaglass-alpha-free因上游下架移除(2026-12-13 dai113
         })
 
         it('帳本R-OCFREE-2載2026-12-13下架則與現況則; state_providers(原state_dai1136)載本輪現況(下架依據、條數、未收新款、下游同步)', function() {
-            let rb = readSrc('../sgud/rule/rulebook_opencodefree.md')
+            //2026-12-26起帳本依類型分冊(rulebook_opencodefree.md另有_log): 讀全部rulebook*.md依檔名排序合併後比對, 主檔rulebook.md須存在
+            let files = fs.readdirSync(fileURLToPath(new URL('../sgud/rule', import.meta.url))).filter((f) => /^rulebook.*\.md$/.test(f)).sort()
+            assert.ok(files.includes('rulebook.md'), 'sgud/rule/rulebook.md不存在')
+            let rb = files.map((f) => readSrc(`../sgud/rule/${f}`)).join('\n')
             let st = readSrc('../sgud/state/state_providers.md') //2026-12-13 sgud整理: 原state_dai1136.md逐字併入此類型檔
             let idx = readSrc('../sgud/state/state.md')
             let r = [
