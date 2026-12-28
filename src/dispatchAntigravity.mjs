@@ -6,7 +6,7 @@ import strTruncate from 'wsemi/src/strTruncate.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readStrOpt, readBoolOpt, readDirsOpt, readEnvOpt, readNameOpt, readArgsOpt } from './readSafeOpt.mjs'
 import getCliArgs from './getCliArgs.mjs'
-import findFlagArg from './findFlagArg.mjs'
+import { checkAgyArgs, readPromptRoute, MAX_PROMPT_LENGTH } from './agyArgs.mjs'
 import getErrorResult from './getErrorResult.mjs'
 import runExecCli, { optTruncate } from './runExecCli.mjs'
 import onAttemptStart from './onAttemptStart.mjs'
@@ -92,13 +92,7 @@ import checkAgyStdinSupport, { MIN_STDIN_VERSION } from './checkAgyStdinSupport.
 //預設值
 let DEFAULT_EXE = 'agy'
 let DEFAULT_TIMEOUT_MS = dfTimeoutMs //全套件統一預設300000
-let MAX_PROMPT_LENGTH = 30000 //命令列上限32767扣除exe路徑與旗標後之保守值
 let PRINT_TIMEOUT_BUFFER_S = 30 //agy自身計時較外層晚到之秒數
-let PROMPT_VIA_LIST = ['argv', 'stdin', 'auto'] //promptVia可用值
-let DEFAULT_PROMPT_VIA = 'auto' //預設值及其理由見檔頭【提示詞兩種傳法】
-let STDIN_CONFLICT_FLAGS = ['output-format', 'input-format', 'print', 'p', 'prompt', 'i', 'prompt-interactive'] //stdin路徑下extraArgs不得出現之旗標名(不分單雙橫線、不分`=值`), 見檔頭
-let STDIN_CONFLICT_SHOW = STDIN_CONFLICT_FLAGS.map((k) => `${k.length === 1 ? '-' : '--'}${k}`).join(', ') //上列旗標於錯誤訊息之寫法(訊息只列此固定清單, 不寫入extraArgs之內容: `--旗標=值`之值可能為機密)
-let READ_ONLY_CONFLICT_FLAGS = ['settings'] //readOnly為true時extraArgs不得出現之旗標名(同上不分單雙橫線與`=值`), 見檔頭【真防寫】
 let READ_ONLY_DENY_RULES = ['write_file(*)', 'command(*)'] //readOnly之deny規則(write_file與command缺一不可, 見檔頭【真防寫】)
 let READ_ONLY_SETTINGS = JSON.stringify({ permissions: { deny: READ_ONLY_DENY_RULES } }) //以--settings內聯傳入(本次工作階段限定、不存檔)
 let ACC_MAX = 32 * 1024 * 1024 //stdin路徑累積agy stdout全文之上限(字元), 超出部分不再累積(execCli預設maxBuffer為10MB, 此值恆不先到)
@@ -106,17 +100,6 @@ let ACC_MAX = 32 * 1024 * 1024 //stdin路徑累積agy stdout全文之上限(字�
 
 //本轉接器自用之設定鍵, 其餘鍵一律原樣轉傳execCli
 let OWN_KEYS = ['exe', 'model', 'effort', 'skipPermissions', 'readOnly', 'printTimeout', 'addDirs', 'extraArgs', 'input', 'promptVia']
-
-
-/**
- * 找出extraArgs中與stdin路徑衝突之旗標(不分單雙橫線與`=值`寫法)
- *
- * @param {Array} extraArgs 輸入呼叫端額外命令列旗標，非陣列視為無
- * @returns {String} 回傳第一個衝突之原字串，無衝突為''
- */
-function findStdinConflictArg(extraArgs) {
-    return findFlagArg(extraArgs, STDIN_CONFLICT_FLAGS)
-}
 
 
 /**
@@ -258,16 +241,10 @@ async function dispatchAntigravity(prompt, opt = {}) {
     }
     opt = ro.o
 
-    //promptVia, 無效值回退預設'auto'; viaStdin: stdin明給, 或auto且超過命令列上限(見檔頭【提示詞兩種傳法】)
-    let promptVia = get(opt, 'promptVia', null)
-    if (!PROMPT_VIA_LIST.includes(promptVia)) {
-        promptVia = DEFAULT_PROMPT_VIA
-    }
-    let viaStdin = promptVia === 'stdin' || (promptVia === 'auto' && prompt.length > MAX_PROMPT_LENGTH)
-
-    //check prompt length, 僅argv路徑: prompt走命令列旗標, 受CreateProcess 32767字元上限約束(stdin路徑不受此限)
-    if (!viaStdin && prompt.length > MAX_PROMPT_LENGTH) {
-        return getErrorResult(`prompt too long (${prompt.length} chars > ${MAX_PROMPT_LENGTH}), agy passes prompt via --print flag and Windows command line is capped at 32767 chars`)
+    //promptVia, 無效值回退預設'auto'; viaStdin: stdin明給, 或auto且超過命令列上限(見檔頭【提示詞兩種傳法】); 走命令列而超過上限者以params回報(判定見agyArgs.mjs, 與遞補層同源)
+    let { promptVia, viaStdin, err: routeErr } = readPromptRoute(get(opt, 'promptVia', null), prompt.length)
+    if (routeErr !== '') {
+        return getErrorResult(routeErr)
     }
 
     //exe、skipPermissions、addDirs、cwd為影響執行與安全之純量opt: 未給(undefined、null)用預設('agy'、true、[cwd]、process.cwd()), 給了而無效即以params回報、不起子行程(帳本R-SAFEOPT-1; dspec §11, 不退回預設)
@@ -354,17 +331,15 @@ async function dispatchAntigravity(prompt, opt = {}) {
     }
     let extraArgs = rargs.args
 
-    //readOnly為true時extraArgs不得自帶--settings(含=值與單橫線寫法): 不依賴agy對重複--settings之合併語意(未實測), 於spawn前以params拒絕(attempts 0)
-    if (readOnly && findFlagArg(extraArgs, READ_ONLY_CONFLICT_FLAGS) !== '') {
-        return getErrorResult('extraArgs contains --settings, which conflicts with readOnly (readOnly passes its own --settings with the deny rules); merge your settings into extraArgs yourself and leave readOnly off, or remove it')
+    //extraArgs不得含與readOnly(不依賴agy對重複--settings之合併語意, 未實測)或stdin路徑固定旗標衝突者: 於spawn前以params拒絕(attempts 0; 判定見agyArgs.mjs, 與遞補層同源)
+    let argsErr = checkAgyArgs({ readOnly, extraArgs, promptVia, viaStdin })
+    if (argsErr !== '') {
+        return getErrorResult(argsErr)
     }
 
-    //stdin路徑前置檢查(皆在spawn前、attempts 0): ①extraArgs不得含衝突旗標 ②agy版本須支援--input-format(見檔頭【舊版agy】)
+    //stdin路徑: agy版本須支援--input-format(見檔頭【舊版agy】); 探測與下方實際呼叫用同一份環境(env之物化副本)與工作目錄
     if (viaStdin) {
-        if (findStdinConflictArg(extraArgs) !== '') {
-            return getErrorResult(`extraArgs contains a flag that conflicts with the stdin prompt path (one of ${STDIN_CONFLICT_SHOW}); promptVia '${promptVia}' uses --input-format stream-json --output-format stream-json and no --print; remove it, or use promptVia 'argv' for prompts within ${MAX_PROMPT_LENGTH} chars`)
-        }
-        let sup = await checkAgyStdinSupport(exe, { cwd: rcwd.value, timeoutMs })
+        let sup = await checkAgyStdinSupport(exe, { cwd: rcwd.value, env: renv.env, timeoutMs })
         if (sup.supported === false) {
             return getErrorResult(`agy version [${sup.version}] does not support --input-format stream-json (stdin prompt path needs agy >= ${sup.minVersion}); run [agy update], or use promptVia 'argv' for prompts within ${MAX_PROMPT_LENGTH} chars`)
         }

@@ -29,3 +29,20 @@
 
 4. **對應測試與指令**:`test/unit-exportHelpers.test.mjs`(13 案:主入口即同一函數 1、`orderGoKeys` 5〔非陣列、不可讀〔含上限 2^32-1 本身不拒絕,以 `vm` 限時中斷走訪〕、稀疏、元素讀取拋錯〔含索引本身〕、`length`／索引／元素只讀一次〕、`agyGroupsOf` 3、`splitKeys` 之 opt 4〔含污染 `Object.prototype` 時一般物件不受影響〕);`test/unit-WDispatchAi.test.mjs` 之鍵名清單與型別(各 +3).鑑別前提(2026-12-07):主入口與測試為新版、`goQuotaGate.mjs` 與 `splitKeys.mjs` 換回 1.0.144 時,`orderGoKeys` 之 5 案與 `splitKeys` 之 opt 2 案(非一般物件、讀取拋錯)失敗,其餘 6 案(行為未改者)通過.指令:`npx mocha --no-parallel test/unit-exportHelpers.test.mjs test/unit-WDispatchAi.test.mjs test/unit-goKeyOrder.test.mjs test/unit-resolveProvidersKeys.test.mjs test/unit-subQuotaGate.test.mjs --timeout 180000`;全套 `npm test`.
 5. **與使用端既有寫法之對拍**(使用端提供,Gitea #320):`orderGoKeys` 排序後取第一把未達門檻者,與使用端之選法 20 萬組 0 處不同;`agyGroupsOf` 5 萬組(含非字串)0 處不同;`splitKeys(...).keys` 與使用端之拆法 5 萬組字串 0 處不同(值域為字串;使用端之金鑰檔讀者只產字串).
+
+## R-DOCLIST-1 README 所列之清單與程式逐項相同(2026-12-29 da1829)
+
+1. README 逐項列出程式之列舉值者,值與順序同程式;新增、移除列舉值時同步改文件.內建條目之筆數不寫進敘述句(型錄增減後無人回寫),改寫系列名或「內建 `ocgo:` 條目」;〈行為變更紀錄〉為當時之事實,不回寫.
+2. **站點全集**:
+
+| 站點 | 來源 | 守門 |
+|---|---|---|
+| 種類清單:README 之 `dispatchAi` 說明、`KINDS` 說明、範例輸出 3 處;`adapters.mjs`、`dispatchAi.mjs` 之 JSDoc 各 1 處 | 主入口之 `KINDS` | `unit-readmeLists` L1(凡一列內列出過半種類者皆比對) |
+| `errorType` 表 | `src/getErrorType.mjs` 檔頭【errorType一覽】與分派層原始碼所給之值,三者互相比對 | `unit-readmeLists` L2 |
+| `opencodeGoUsage` 端點出處之敘述:`src/WDispatchAi.mjs` JSDoc | README 與 `rulebook_opencodego.md` | `unit-readmeLists` L3 |
+| 敘述句內之內建條目筆數:只許〈Timeout 總覽〉之量級說明 1 處(其值由 `test/tools/catalogScaleForTest.mjs` 核對) | README | `unit-readmeLists` L4 |
+| 事件型別、`outcome`、`failureKind`、公開函數之選項鍵 | 各檔 | 無;2026-12-29 逐項比對無缺漏,新增時人工同步 |
+
+3. 用量查詢、額度讀者、額度門檻、免費模型篩選各有自己之 `errorType` 詞彙,不屬此表(測試之 `NOT_DISPATCH` 列出,並斷言各檔仍存在).
+4. **盤點指令**:`Grep "'api-openai-compat'" README.md`(列出種類之各處);筆數之樣式見測試之 `entryCountsOf`.
+5. **測試**:`test/unit-readmeLists.test.mjs`(含比對工具對少、多、重複一項之自測).

@@ -51,6 +51,13 @@
 
 13. **四家 CLI 之 `extraArgs` 給了而非字串陣列即拒絕**(2026-12-24):本文於 `sgud/rule/rulebook_safeoptbilling.md`.(規則 12 未另立條文:`src/readSafeOpt.mjs` 註解所稱「規則 11、12」即規則 11 本文之 `env`／`exes`／`pick`／`patch` 各值.)
 
+14. **條目已判 `params` 失敗者(`entryErr` 非空),遞補層不因額度或金鑰狀態改變其處置**(2026-12-29 da1829):不查用量(Go、訂閱類)、不排序金鑰、不參與金鑰共享略過(`skip-key`)與金鑰冷卻、不起子行程、不送請求;錯誤類別維持 `params`,不列入 `quotaExhausted`.
+    - 作法:`trusted`(及由它導出之 `scoped`)、`qg`、`sq` 三個前提皆含 `entryErr === ''`;排序金鑰以 `qg !== null` 為前提,故一併涵蓋.新增以額度或金鑰狀態為據之分支時,須以此三者之一為前提.
+    - 只有轉接器才檢查之「選項互相衝突」,凡不必起子行程、不執行呼叫端之 getter 即可判定者,一律前移到 `checkSafeOpts`,並與轉接器共用同一判定:claude 之 `checkClaudeArgs`;antigravity 之 `readPromptRoute`(傳法與長度上限)與 `checkAgyArgs`(`src/agyArgs.mjs`);opencode 之 `readMergeableConfig`.
+    - 刻意不前移:`config`、`body` 不可序列化(須執行呼叫端之 getter 或 `toJSON`)、agy 版本不支援(須先起子行程)、REST 之必填 `model`／`baseURL` 缺漏(不查用量;規則 6 之 C1).此類仍於 `try` 之後由轉接器以 `params` 回報;達門檻或金鑰已知沒額度時先依額度略過.
+    - 盤點指令:`Grep "entryErr" src/dispatchAiFallback.mjs`;`Grep "return getErrorResult\(" src/dispatchAntigravity.mjs src/dispatchClaude.mjs src/dispatchCodex.mjs src/dispatchOpencode.mjs`(每筆須為 `checkSafeOpts` 已涵蓋、提示詞本身無效、或上列刻意不前移者).
+    - 測試:`test/unit-entryParamsNoQuota.test.mjs`.
+
 ### 盤點指令與判準
 
 - `Grep "get\(opt, '(exe|cwd|sandbox|skipPermissions|addDirs|baseURL)'" src`:每筆須緊接 `readStrOpt`／`readBoolOpt`／`readDirsOpt` 之結果判定(已套)或屬規則 5 末之不經 `readSafeOpt` 者(已套)或規則 7 之刻意不套;其餘(`isestr(exe)` 後退回預設者)為未套.

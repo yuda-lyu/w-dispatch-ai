@@ -886,10 +886,11 @@ async function dispatchAiFallback(prompt, opt = {}) {
     let deadKeys = new Map()
     let exhaustedKeys = new Map()
 
-    //本次呼叫之冷卻與連敗紀錄(見檔頭【供應商冷卻】、cooling.mjs): incN(本次新建或n+1之條目 → { n0〔寫入前之n, 新建為0〕, r0〔寫入前之reason〕, reason〔本次寫入之reason〕 }; 新建亦算本次之一級,
-    //其後同一呼叫之觸發不再+1——外審terra F06)、incK(本次連敗遞增之條目 → 遞增次數)供envDown為真時不落定(以「減去本次之增量」還原, 不以舊值覆寫, 免覆蓋並行呼叫之變更——terra F03);
+    //本次呼叫之冷卻與連敗紀錄(見檔頭【供應商冷卻】、cooling.mjs): coolW(本次寫入而改變了n或reason之條目 → { n0〔本次首次寫入前之n, 新建為0〕, r0〔同時之reason〕, reason〔本次最後寫入之reason〕,
+    //inc〔本次是否已+1或新建; 為真者其後同一呼叫之觸發不再+1——外審terra F06〕 }; 固定視窗之原因〔quota、budget〕於視窗外只改寫reason而不動n, 亦須記入)、incK(本次連敗遞增之條目 → 遞增次數)
+    //供envDown為真時不落定(以「減去本次之增量」還原, 不以舊值覆寫, 免覆蓋並行呼叫之變更——terra F03);
     //cooledIds, 本次已發出條目層cooled事件之條目(每次呼叫每條目至多一則; 內建觸發先於streak)
-    let incN = new Map()
+    let coolW = new Map()
     let incK = new Map()
     let cooledIds = new Set()
     let attemptsSent = 0 //本次呼叫實際送出之嘗試數(不含未送出之params／spawn／aborted; 供鏈首例外與envDown之「有實際嘗試」——terra F04)
@@ -899,12 +900,18 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
     //coolNow, 以同一規則寫入條目冷卻(cooling.mjs之applyCool; 本次已+1者不再+1)並寫回, 回傳寫入結果或null
     let coolNow = (id, reason) => {
-        let w = applyCool(state, id, reason, coolCfg, Date.now(), incN.has(id))
+        let prev = coolW.get(id)
+        let w = applyCool(state, id, reason, coolCfg, Date.now(), prev !== undefined && prev.inc)
         if (w === null) {
             return null
         }
-        if ((w.incremented || w.n0 === 0) && !incN.has(id)) {
-            incN.set(id, { n0: w.n0, r0: w.r0, reason: w.rec.reason })
+        let inc = w.incremented || w.n0 === 0
+        if (prev !== undefined) {
+            prev.reason = w.rec.reason
+            prev.inc = prev.inc || inc
+        }
+        else if (inc || w.rec.reason !== w.r0) {
+            coolW.set(id, { n0: w.n0, r0: w.r0, reason: w.rec.reason, inc })
         }
         saveState()
         return w
@@ -978,17 +985,18 @@ async function dispatchAiFallback(prompt, opt = {}) {
         //轉接器之安全相關純量opt(exe、cwd、sandbox、skipPermissions、addDirs、baseURL、cleanCodexRefs、四家CLI之env〔含各變數之值〕與extraArgs、claude與agy之readOnly、opencode之useStoredAuth與provider)與影響計費之opt(四家CLI與typesafe之model、claude與agy之effort、opencode之outputTokenMax、claude之crossCheck與fetch、anthropic之effort與fetch、REST之body、opencode之config; 規則11、13)給了而無效, 或claude之extraArgs含與readOnly、effort衝突之旗標: 轉接器本就會以params拒絕, 於此先判(單一來源readSafeOpt.mjs之checkSafeOpts),
         //令此類未送出之失敗同條目層params失敗不發try事件(不入onUsage／createUsageCounter之帳; 帳本R-SAFEOPT-1之C1); keyed: 該條目有有效之keys(provider無效且有金鑰才拒絕, 見readProviderOpt)
         if (entryErr === '' && isestr(kind)) {
-            entryErr = checkSafeOpts(kind, entryAttemptOpt, { keyed: nk > 0 })
+            entryErr = checkSafeOpts(kind, entryAttemptOpt, { keyed: nk > 0, promptLength: prompt.length })
         }
-        let trusted = nk > 0 && keysAreActualAuth(entryAttemptOpt)
+        //以下各項(金鑰共享略過與冷卻、用量門檻)皆以entryErr為空為前提: 條目已判params失敗者不查用量、不起子進程、不送請求, 亦不因額度或金鑰狀態改變其錯誤類別(帳本R-SAFEOPT-1規則14)
+        let trusted = entryErr === '' && nk > 0 && keysAreActualAuth(entryAttemptOpt)
         let scoped = trusted && isOfficialAnthropicEntry(entryAttemptOpt)
 
         //Go用量冷卻設定(僅Go條目且有金鑰才有; 條目之quotaGate優先於呼叫層, false關閉)
         let quotaGateEntry = get(entry, 'quotaGate', undefined)
-        let qg = (nk > 0 && isGoEntry(entryAttemptOpt)) ? resolveQuotaGate(quotaGateEntry !== undefined ? quotaGateEntry : quotaGateRaw) : null
+        let qg = (entryErr === '' && nk > 0 && isGoEntry(entryAttemptOpt)) ? resolveQuotaGate(quotaGateEntry !== undefined ? quotaGateEntry : quotaGateRaw) : null
 
         //訂閱類用量門檻設定(僅claude無金鑰者、codex、antigravity才有; 同一個quotaGate鍵, 條目優先於呼叫層, false關閉; 預設只作用於真的該CLI, 見subQuotaGate.mjs)
-        let sq = entryErr !== '' ? null : resolveSubQuotaGate(quotaGateEntry !== undefined ? quotaGateEntry : quotaGateRaw, entryAttemptOpt, nk, id, idExplicit) //條目已判params失敗者不起用量查詢(不起子進程、不送請求)
+        let sq = entryErr !== '' ? null : resolveSubQuotaGate(quotaGateEntry !== undefined ? quotaGateEntry : quotaGateRaw, entryAttemptOpt, nk, id, idExplicit)
         let fps = []
         if (scoped) {
 
@@ -1478,19 +1486,23 @@ async function dispatchAiFallback(prompt, opt = {}) {
     //等待不以剩餘預算封頂(2026-11-11 di402b, 主控裁示甲): 環境歸因屬整鏈結束後之記帳, 而呼叫端之預算恆為各條目逾時之和或更小,
     //斷網時條目常等滿逾時、整鏈結束時剩餘 ≈ 0, 若以剩餘封頂則呼叫端之真實探測(數十毫秒至數秒)來不及回覆即視同「通」, 斷網被計為條目故障(取代terra F17之封頂);
     //為真即本次所做之n遞增與連敗遞增不落定(冷卻時間戳保留; 斷網時各條目同受、順序不變), 結果帶envDown: true。
-    //還原以「減去本次之增量」為之(n−1、k−本次遞增數), 且紀錄已被他呼叫刪除(成交)者不復活——等待期間並行之呼叫可能已改動同一條目(terra F03);
-    //本次寫入之reason仍為現值時一併還原為寫入前之reason(如過期之quota紀錄遇限流, 不落定後仍為quota之固定視窗——terra F08)
+    //還原以「減去本次之增量」為之(本次遞增者n−1、k−本次遞增數), 且紀錄已被他呼叫刪除(成交)者不復活——等待期間並行之呼叫可能已改動同一條目(terra F03);
+    //本次寫入之reason仍為現值時一併還原為寫入前之reason(如過期之quota紀錄遇限流, 不落定後仍為quota之固定視窗——terra F08); n未變而只改寫reason者亦同
+    //(過期之timeout紀錄遇整組沒額度, 不落定後仍為timeout之加長視窗)
     if (envDown !== null && attemptsSent > 0) {
         let ed = await awaitUserFn(() => envDown(), ENV_DOWN_WAIT_MS)
         if (ed.state === 'value' && ed.value === true) {
             let dirty = false
-            for (let [pid, x] of incN) {
+            for (let [pid, x] of coolW) {
                 try {
                     let rec = state.cooling[pid]
                     if (!isobj(rec) || x.n0 < 1) {
                         continue //已被刪除(他呼叫成交), 或本次新建(n 1, 保留時間戳)
                     }
-                    let back = { ...rec, n: Number.isInteger(rec.n) ? Math.max(1, rec.n - 1) : 1 }
+                    let back = { ...rec }
+                    if (x.inc) {
+                        back.n = Number.isInteger(rec.n) ? Math.max(1, rec.n - 1) : 1
+                    }
                     if (rec.reason === x.reason && isestr(x.r0)) {
                         back.reason = x.r0
                     }

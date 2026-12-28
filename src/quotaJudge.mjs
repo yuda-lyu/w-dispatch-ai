@@ -15,6 +15,7 @@ import cdbl from 'wsemi/src/cdbl.mjs'
 //
 // 【快取】cachedQuery為「快取、並行共用進行中之查詢、失敗亦快取同長度」之單一實作: 以字串鍵存於狀態物件之cache(Map); 命中進行中之查詢者共用其結果(cached true);
 //   t − 查詢時刻 < cacheMs內不重查; 時鐘回撥(差為負)視為過期。Go以金鑰指紋為鍵、訂閱類以「讀者家族」為鍵(sub:前綴, 與指紋〔16碼十六進位〕不衝突)。
+//   快取內容為「查得之內容」(value), 不得是套用門檻後之判定: 門檻可逐條目、逐次呼叫不同, 而快取鍵不含門檻; 由取用者每次以該次之門檻重判。
 
 
 /**
@@ -55,13 +56,13 @@ function judgeWindowItems(items) {
 
 
 /**
- * 帶快取與並行共用之查詢(永不reject，produce須自行吞錯並回傳判定物件)
+ * 帶快取與並行共用之查詢(永不reject，produce須自行吞錯並回傳查得之內容；內容不得與門檻等逐次不同之設定有關，見檔頭【快取】)
  *
  * @param {Object} st 輸入狀態物件(內含cache為Map)
  * @param {String} key 輸入快取鍵
  * @param {Object} cfg 輸入設定物件，內含now(函數，回傳毫秒時刻)與cacheMs(快取毫秒)
- * @param {Function} produce 輸入非同步查詢函數()=>Promise，resolve回傳判定物件
- * @returns {Promise} 回傳Promise，resolve回傳判定物件(同produce之結果，另帶cached：是否取自快取或他呼叫進行中之查詢)
+ * @param {Function} produce 輸入非同步查詢函數()=>Promise，resolve回傳查得之內容(物件)
+ * @returns {Promise} 回傳Promise，resolve回傳查得之內容(同produce之結果，另帶cached：是否取自快取或他呼叫進行中之查詢)
  */
 async function cachedQuery(st, key, cfg, produce) {
     let t = cfg.now()
@@ -71,14 +72,14 @@ async function cachedQuery(st, key, cfg, produce) {
             return { ...(await hit.pending), cached: true }
         }
         if (t - hit.t >= 0 && t - hit.t < cfg.cacheMs) {
-            return { ...hit.decision, cached: true }
+            return { ...hit.value, cached: true }
         }
     }
     let pending = produce()
     st.cache.set(key, { t, pending })
-    let decision = await pending
-    st.cache.set(key, { t: cfg.now(), decision })
-    return { ...decision, cached: false }
+    let value = await pending
+    st.cache.set(key, { t: cfg.now(), value })
+    return { ...value, cached: false }
 }
 
 

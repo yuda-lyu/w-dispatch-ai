@@ -259,7 +259,8 @@ describe('goQuotaGate(R-SPAWNGATE-2)', function() {
         it('快取鍵為金鑰指紋, 狀態物件不存金鑰本體', async function() {
             let m = mk(okUsage([96], [10], [10]))
             await checkGoQuota(m.cfg, 'oc_sk_SECRETSECRET')
-            let dump = JSON.stringify([...m.state.cache.entries()].map(([k, v]) => [k, v.decision]))
+            let dump = JSON.stringify([...m.state.cache.entries()].map(([k, v]) => [k, v.value]))
+            assert.strict.ok(dump.includes('"percent":96'), dump) //先證明確實傾印到快取內容
             assert.strict.deepEqual([dump.includes('SECRETSECRET'), [...m.state.cache.keys()].every((k) => /^[0-9a-f]{16}$/.test(k))], [false, true])
         })
 

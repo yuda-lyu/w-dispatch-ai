@@ -2,6 +2,7 @@ import get from 'lodash-es/get.js'
 import isobj from 'wsemi/src/isobj.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import opencodeGoUsage from './opencodeGoUsage.mjs'
 import { judgeWindowItems, cachedQuery } from './quotaJudge.mjs'
@@ -42,7 +43,8 @@ import { TIMER_RULE } from './castTimerMs.mjs'
 //
 // 【冷卻語意】被擋之判定以「查詢時刻」為準, 快取cacheMs(預設60000)內不重打(同一把金鑰並行之多個呼叫共用同一次查詢; 失敗亦快取同長度, 免對壞掉之端點每個呼叫都打);
 //   快取到期後重查, 用量降回門檻以下即恢復派工(滾動視窗會逐步下降, 且使用者可能升級方案), 故不盲信resetsAt而直接冷卻到該時刻——
-//   until(被擋視窗之resetsAt之最晚者, 任一缺漏或無法解析為null)僅供日誌與事件顯示「預計何時全部解除」。判定以金鑰指紋(sha256前16碼, 不存金鑰本體)為鍵。
+//   until(被擋視窗之resetsAt之最晚者, 任一缺漏或無法解析為null)僅供日誌與事件顯示「預計何時全部解除」。快取以金鑰指紋(sha256前16碼, 不存金鑰本體)為鍵。
+//   快取只存查得之各視窗用量(status、percent、resetsAt)或失敗之類別, 不存判定: 門檻可逐條目、逐次呼叫不同, 每次皆以該次之門檻重判, 故調整門檻立即生效而不重查(同訂閱類)。
 
 
 // 【多把金鑰之嘗試順序 goKeyOrder(2026-12-07 排程第977項; 使用者裁示「月額度重置較近之金鑰應優先使用」; 帳本R-GOKEYORDER-1)】
@@ -286,7 +288,35 @@ function fingerprint(key) {
 
 
 /**
+ * 由opencodeGoUsage之結果取出與門檻無關之內容(供快取；形狀同該結果，可交judgeGoUsage判定)
+ *
+ * @param {Object} usage 輸入opencodeGoUsage之結果物件
+ * @returns {Object} 回傳物件，成功為{ ok: true, usage: 各視窗之{ status, percent, resetsAt } }(缺漏之視窗不列)，失敗為{ ok: false, errorType, code }
+ */
+function snapshotOf(usage) {
+    if (!isobj(usage) || usage.ok !== true || !isobj(usage.usage)) {
+        return { ok: false, errorType: get(usage, 'errorType', null), code: get(usage, 'code', null) }
+    }
+    let us = {}
+    for (let { name } of WINDOWS) {
+        let win = get(usage.usage, name, null)
+        if (!isobj(win)) {
+            continue
+        }
+        let status = get(win, 'status', null)
+        let percent = get(win, 'percent', null)
+        let resetsAt = get(win, 'resetsAt', null)
+        //只留原始值(判定所認之型別), 其餘為null: 其後之重判不再讀使用端之物件
+        us[name] = { status: isestr(status) ? status : null, percent: isenum(percent) ? percent : null, resetsAt: isestr(resetsAt) ? resetsAt : null }
+    }
+    return { ok: true, usage: us }
+}
+
+
+/**
  * 查詢並判定某把Go金鑰是否因用量過高而該略過(含快取；永不reject；查詢失敗不擋)
+ *
+ * 快取內容為用量，每次依cfg.max重判：同一把金鑰於快取期間以不同門檻呼叫者，各得其門檻之判定
  *
  * @param {Object} cfg 輸入resolveQuotaGate之結果(非null)
  * @param {String} key 輸入Go工作區金鑰
@@ -296,18 +326,19 @@ async function checkGoQuota(cfg, key) {
     let st = stateOf(cfg)
     let fp = fingerprint(key)
     let usageFn = cfg.usage || ((o) => opencodeGoUsage(o))
-    return cachedQuery(st, fp, cfg, async () => {
+    let { cached, ...snap } = await cachedQuery(st, fp, cfg, async () => {
         let r = await awaitUserFn(() => usageFn({ key, timeoutMs: cfg.timeoutMs }), cfg.timeoutMs + 2000)
         if (r.state !== 'value') {
-            return { blocked: false, reason: 'error', windows: [], until: null, errorType: r.state === 'timeout' ? 'timeout' : 'other', code: null }
+            return { ok: false, errorType: r.state === 'timeout' ? 'timeout' : 'other', code: null }
         }
         try {
-            return judgeGoUsage(r.value, cfg.max)
+            return snapshotOf(r.value)
         }
         catch {
-            return { blocked: false, reason: 'error', windows: [], until: null, errorType: 'other', code: null } //回應物件不可讀(拋錯之getter等): 不擋
+            return { ok: false, errorType: 'other', code: null } //回應物件不可讀(拋錯之getter等): 不擋
         }
     })
+    return { ...judgeGoUsage(snap, cfg.max), cached }
 }
 
 

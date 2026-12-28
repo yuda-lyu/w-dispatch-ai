@@ -13,7 +13,7 @@ import onAttemptStart from './onAttemptStart.mjs'
 import { asText, REASON_NOT_SERIALIZABLE } from './callUserFn.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
-import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, readArgsOpt, checkConfigOpt } from './readSafeOpt.mjs'
+import { readStrOpt, readBoolOpt, readEnvOpt, readProviderOpt, readNameOpt, readTokenMaxOpt, readArgsOpt, checkConfigOpt, readMergeableConfig } from './readSafeOpt.mjs'
 import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import parseOpencodeEvents from './parseOpencodeEvents.mjs'
@@ -465,23 +465,9 @@ async function dispatchOpencode(prompt, opt = {}) {
     let contDeny = get(opt, 'continueLoopOnDeny', null) === true
     try {
         if (contDeny) {
-            let base = null
-            if (isobj(config)) {
-                base = config
-            }
-            else if (isestr(config)) {
-                try {
-                    base = JSON.parse(config)
-                }
-                catch {
-                    base = null //解析失敗之訊息會夾帶config片段(可能含金鑰), 一律改固定訊息(不回顯)
-                }
-                if (!isobj(base)) {
-                    return getErrorResult('config must be a JSON object (string) when continueLoopOnDeny is true')
-                }
-            }
-            else {
-                base = {}
+            let { base, err } = readMergeableConfig(config) //判定與遞補層同源(readSafeOpt.mjs)
+            if (err !== '') {
+                return getErrorResult(err)
             }
             let exp = isobj(base.experimental) ? base.experimental : {}
             config = JSON.stringify({ ...base, experimental: { ...exp, continue_loop_on_deny: true } })

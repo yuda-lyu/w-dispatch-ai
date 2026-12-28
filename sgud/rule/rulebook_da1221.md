@@ -54,7 +54,7 @@
 5. **盤點指令**:`git grep -n "errMsg(" -- src`(逐處判是否回顯呼叫端之例外文字).
 6. **對應測試**:`unit-echoFixedVocab` E1～E8(16 案;修前鏡像 6 紅,E7 之 getter 路徑本即固定詞彙為綠;E7b、E8 之深度上限與無原型記錄器為 mutcheck 補案);`unit-dispatchApiAnthropic`(金鑰不外洩案)、`unit-dispatchApiRestRedact`(S5)、`unit-keyOptReject`(`length-getter-boom`)三案之斷言由「遮蔽後回顯」改為精確之固定詞彙.da1221b 增 `unit-echoFixedVocab` E9(`filterOpencodeFree` 末道)、E10(`query threw:` 遮蔽)、E11(`cliSpawnGate` 之 `now`／`sleep`／`state.mutex`)、E11b(計數、取樣函數拋錯由探測層接住而不到末道).
 7. **衝突旗標之拒收訊息只列本套件之旗標名稱,不含呼叫端所給之字串**(2026-12-24;dspec V20):`extraArgs` 之 `--旗標=值` 為同一個字串,值可能為機密而隨訊息進日誌.
-   - **站點全集**(四家 CLI 轉接器,共 4 處):`dispatchAntigravity` 之 `readOnly` 與 `--settings`、stdin 傳法與 `STDIN_CONFLICT_SHOW`(二處皆 2026-12-24 改);`src/claudeArgs.mjs` 之 `readOnly` 與 `effort`(原即固定文字).`dispatchCodex`、`dispatchOpencode` 無衝突旗標之拒收.
+   - **站點全集**(四家 CLI 轉接器,共 4 處):`src/agyArgs.mjs` 之 `readOnly` 與 `--settings`、stdin 傳法與 `STDIN_CONFLICT_SHOW`(二處皆 2026-12-24 改;2026-12-29 自 `dispatchAntigravity` 移出,訊息不變);`src/claudeArgs.mjs` 之 `readOnly` 與 `effort`(原即固定文字).`dispatchCodex`、`dispatchOpencode` 無衝突旗標之拒收.
    - **盤點指令**:`Grep "findFlagArg\(" src`——回傳值只可用於判斷有無,不得進入 `error`.
    - **驗證方式**:四家轉接器之各項設定逐一給含辨識字串之值,起子行程前即拒收者之訊息皆不含該字串(2235 次呼叫,其中 590 次為 `params`,含該字串者 0).
    - **對應測試**:`unit-dispatchAntigravityReadOnly` R6、`unit-dispatchAntigravityStdin` D(逐字比對訊息,並斷言不含所給之值);`unit-dispatchClaudeReadOnly`(既有).

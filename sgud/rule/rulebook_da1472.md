@@ -81,8 +81,9 @@
    - 「本行程改過者」以最後一次與檔案一致時之內容為基準逐鍵比對;頂層鍵之值為物件者再往下比一層(`cooling`、`cursors`、`quota`、`failStreak` 皆以 id 為鍵),條目整筆取用、不混合兩方之欄位,同一條目兩方皆改過時取本行程者.只比到頂層不足:`dispatchAiFallback` 取得狀態後會補上空的 `cursors`、`cooling`,整個頂層鍵取代即把檔案內其他條目清空.
    - 取不到檔案狀態(`stat` 失敗而非 `NO_DATA_CODES`)者簽章為未知,恆重讀,不當成檔案不存在.
 5. **已知限制**(不處置):跨行程同時「讀、改、寫」同一檔者,後寫者仍蓋掉先寫者之改動,使用端須自行加鎖或各用一檔;行程結束前一直無法讀寫者,該段改動隨行程消失;`createFileStore` 首次讀不到而 `get` 回空物件時,呼叫端若另作副本修改,其間同一行程之他處已讀到檔案,再以該副本 `set` 者,副本之 `cursors`、`cooling` 等整鍵取代檔案原有之內容(`set` 對副本一向以頂層鍵取代).呼叫端應就地修改 `get` 所回之物件再 `set`,不另作副本;`dispatchAiFallback` 即如此,不受影響.
-6. **盤點指令**:`Grep "readStateJson\(" src` → 定義 1、使用 2(`createFileStore`、`createUsageCounter`)、JSDoc 範例 1 列;`Grep "fsReadJson\(" src` → 2 站(`readStateJson`;`quota/readJsonOrNull` 只讀不寫回,刻意不套).新增「讀出後整份寫回」之檔案時須同用本模組.`Grep "sync\((true|false)\)" src/wkf/createUsageCounter.mjs` → 2 列(`bump` 為 `true`、`today` 為 `false`);`Grep "ownRead\(|setOwnKey\(" src/wkf/createUsageCounter.mjs` → 5 列(讀 3、寫 2),該檔不得以 `raw[…]`、`cur[…]` 直接讀寫.
+6. **盤點指令**:`Grep "readStateJson\(" src` → 定義 1、使用 3(`createFileStore` 2〔重讀、補回自用欄位〕、`createUsageCounter` 1)、JSDoc 範例 1 列;`Grep "fsReadJson\(" src` → 2 站(`readStateJson`;`quota/readJsonOrNull` 只讀不寫回,刻意不套).新增「讀出後整份寫回」之檔案時須同用本模組.`Grep "sync\((true|false)\)" src/wkf/createUsageCounter.mjs` → 2 列(`bump` 為 `true`、`today` 為 `false`);`Grep "ownRead\(|setOwnKey\(" src/wkf/createUsageCounter.mjs` → 5 列(讀 3、寫 2),該檔不得以 `raw[…]`、`cur[…]` 直接讀寫.
 7. **對應測試**:`test/unit-stateFileUnreadable.test.mjs`(R 分類與重試、U 計數、S 狀態、M 隨機失敗、N 可讀寫時之次數與格式、L 實際占用).其中 U7 為查詢者與記帳者之 `keepDays` 不同,U8 為裁去最舊之日,U9 為鍵名與原型成員同名;S16 為讀回而未寫成前他行程再改,S17 為寫入失敗前後同一物件,S18 為未曾失敗時就地改而未 `set` 者不保留,S19 為不可擴充之物件.
+8. **`createFileStore` 之 `ownKeys`**(2026-12-29 da1829):`get` 剔除;`set` 時 `at` 以外之各鍵以寫入當下檔案內之值補回(檔案沒有者不新增;傳入之狀態自帶同名鍵者不採用;以 `setOwnKey` 寫,`__proto__` 亦為自有鍵),`at` 恆為本次之時間戳.該次讀不到檔案者不寫檔(寫了即把自用欄位寫掉),同「讀不到」之處置.只有 `at`(預設)者不多讀檔.測試:`test/unit-createFileStoreOwnKeys.test.mjs`.
 
 ## 環境變數名之比對
 

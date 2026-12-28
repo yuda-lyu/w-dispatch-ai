@@ -159,6 +159,56 @@ describe('callAiWithFallback', function() {
         assert.strict.deepEqual(r, rr)
     })
 
+    //規格(callAiWithFallback.mjs之opt.parse): 回null或undefined代表非法(該家失敗, 換下一家), 其他值(含false、0、空字串)為解析結果; 可為async
+    describe('自訂parse之回傳值', function() {
+
+        let NONE = [['null', null], ['undefined', undefined]]
+        let call = (opt) => callAiWithFallback('abc', { providers, promptPrefix: '', ...opt })
+
+        it('回null或undefined(同步與async)皆為驗證失敗, 不交出成果, 亦不呼叫check', async function() {
+            for (let [name, v] of NONE) {
+                for (let parse of [() => v, async () => v]) {
+                    let checks = 0
+                    let t = await call({
+                        spec: { use: 'p-claude' },
+                        parse,
+                        check: () => {
+                            checks++
+                            return true
+                        },
+                    })
+                    assert.strict.deepEqual([name, t.ok, t.json, t.errorType, checks], [name, false, null, 'validation', 0])
+                }
+            }
+        })
+
+        it('第一家解析為undefined → 換下一家, 取其成果', async function() {
+            let n = 0
+            let t = await call({
+                spec: { use: 'p-claude', fallback: ['p-codex'] },
+                parse: () => {
+                    n++
+                    return n === 1 ? undefined : { n }
+                },
+            })
+            assert.strict.deepEqual([t.ok, t.providerId, t.json, t.tried.map((x) => x.outcome === 'ok')], [true, 'p-codex', { n: 2 }, [false, true]])
+        })
+
+        it('其他假值為有效之解析結果', async function() {
+            for (let v of [false, 0, '']) {
+                let t = await call({ spec: { use: 'p-claude' }, parse: () => v })
+                assert.strict.deepEqual([t.ok, t.json], [true, v])
+            }
+        })
+
+        it('check回undefined(未回傳)為不通過, 只有true為通過', async function() {
+            for (let [v, ok] of [[undefined, false], [null, false], [1, false], [true, true]]) {
+                let t = await call({ spec: { use: 'p-claude' }, parse: () => ({ a: 1 }), check: () => v })
+                assert.strict.deepEqual([t.ok, t.json], [ok, ok ? { a: 1 } : null])
+            }
+        })
+    })
+
     it('minAttemptMs等fallback層設定可經工作流層原樣轉傳(曾因白名單漏鍵而失效)', async function() {
         //budgetMs=60000(高於預設門檻20000)+minAttemptMs=600000(遠大於budget):
         //minAttemptMs有被轉送才會立即budget exhausted; 漏鍵時會照樣執行並成功

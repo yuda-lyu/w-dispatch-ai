@@ -9,6 +9,7 @@ import { snapOwn, ownRead } from './ownObj.mjs'
 import { readKey } from './readKeyOpt.mjs'
 import snapArr, { pickStrs } from './snapArr.mjs'
 import { checkClaudeArgs } from './claudeArgs.mjs'
+import { checkAgyArgs, readPromptRoute } from './agyArgs.mjs'
 
 
 // readSafeOpt.mjs — 影響安全或計費之純量opt「給了而無效即拒絕」之判定單一來源(內部模組; 帳本R-SAFEOPT-1; 比照readKeyOpt.mjs之金鑰型opt)
@@ -544,6 +545,43 @@ function readProviderOpt(v, keyed, name = 'provider') {
 }
 
 
+/**
+ * 取可併入設定之config物件(opencode之continueLoopOnDeny為true時，須把一項設定併入config)
+ *
+ * 訊息為固定文字：解析失敗之原訊息會夾帶config片段(可能含金鑰)，不轉述
+ *
+ * @param {*} config 輸入已經checkConfigOpt判為有效之config(未給、字串或一般物件)
+ * @returns {Object} 回傳物件，內含base(可併入之物件；config未給或為空字串時為空物件，不可用時為null)與err(錯誤訊息，可用時為空字串)
+ * @example
+ *
+ * import { readMergeableConfig } from './src/readSafeOpt.mjs'
+ *
+ * console.log(readMergeableConfig('{"a":1}'))
+ * // => { base: { a: 1 }, err: '' }
+ *
+ * console.log(readMergeableConfig('[1]').err)
+ * // => 'config must be a JSON object (string) when continueLoopOnDeny is true'
+ *
+ */
+function readMergeableConfig(config) {
+    if (isobj(config)) {
+        return { base: config, err: '' }
+    }
+    if (!isestr(config)) {
+        return { base: {}, err: '' }
+    }
+    let base = null
+    try {
+        base = JSON.parse(config)
+    }
+    catch {}
+    if (!isobj(base)) {
+        return { base: null, err: 'config must be a JSON object (string) when continueLoopOnDeny is true' }
+    }
+    return { base, err: '' }
+}
+
+
 //SAFE_SPEC, 各kind(同adapters.mjs之鍵)之轉接器自身須判定之安全相關opt(鍵名與判定種類)——供遞補層於發出try事件之前判定(checkSafeOpts)
 //種類: str(readStrOpt)、bool(readBoolOpt)、dirs(readDirsOpt)、env(checkObjOpt加'env', 給了而非物件、或資料屬性之值非字串即拒絕; 只驗形狀與資料屬性之值、不執行getter)、provider(readProviderOpt, 僅key有效時判)、
 //      name(readNameOpt: model、effort)、enum(readEnumOpt, 第三元素為允許集合)、tokmax(readTokenMaxOpt)、fun(readFunOpt)、obj(checkObjOpt只驗形狀: body)、config(checkConfigOpt: opencode之config, tdai2b)、args(readArgsOpt: extraArgs, 規則13); 帳本R-SAFEOPT-1規則11
@@ -568,7 +606,7 @@ let SAFE_SPEC = {
  *
  * @param {String} kind 輸入轉接器種類字串(claude、codex、opencode、antigravity、api-anthropic、api-typesafe-systemone；其餘回空字串)
  * @param {Object} opt 輸入條目疊上共用預設後之設定物件(已物化，可讀)
- * @param {Object} [ctx={}] 輸入情境物件，keyed為true代表該條目另有有效之金鑰(keys陣列帶有效字串；單一opt.key已由opt自身判定)，供provider之判定(僅key有效時才判)
+ * @param {Object} [ctx={}] 輸入情境物件，keyed為true代表該條目另有有效之金鑰(keys陣列帶有效字串；單一opt.key已由opt自身判定)，供provider之判定(僅key有效時才判)；promptLength為提示詞字元數(供antigravity判定傳法，未給視為0)
  * @returns {String} 回傳第一個錯誤訊息字串(不含輸入值)，皆有效或kind不在表內回空字串
  * @example
  *
@@ -640,6 +678,22 @@ function checkSafeOpts(kind, opt, ctx = {}) {
                 extraArgs: readArgsOpt(ownRead(opt, 'extraArgs'), 'extraArgs').args,
             })
         }
+
+        //antigravity: 提示詞傳法之長度上限、extraArgs與readOnly或stdin傳法衝突之旗標(與dispatchAntigravity同源)
+        if (kind === 'antigravity') {
+            let { promptVia, viaStdin, err } = readPromptRoute(ownRead(opt, 'promptVia'), ownRead(ctx, 'promptLength', 0))
+            return err || checkAgyArgs({
+                readOnly: ownRead(opt, 'readOnly'),
+                extraArgs: readArgsOpt(ownRead(opt, 'extraArgs'), 'extraArgs').args,
+                promptVia,
+                viaStdin,
+            })
+        }
+
+        //opencode: continueLoopOnDeny為true時config須可併入設定(與dispatchOpencode同源)
+        if (kind === 'opencode' && ownRead(opt, 'continueLoopOnDeny') === true) {
+            return readMergeableConfig(ownRead(opt, 'config')).err
+        }
     }
     catch {
         return `safe opt is not readable: ${REASON_UNREADABLE}` //同上
@@ -648,4 +702,4 @@ function checkSafeOpts(kind, opt, ctx = {}) {
 }
 
 
-export { ANTHROPIC_EFFORTS, readStrOpt, readBoolOpt, readDirsOpt, readArgsOpt, readEnvOpt, readExesOpt, readPatchOpt, checkObjOpt, assertObjOpt, checkArrOpt, assertArrOpt, readProviderOpt, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, checkConfigOpt, checkSafeOpts }
+export { ANTHROPIC_EFFORTS, readStrOpt, readBoolOpt, readDirsOpt, readArgsOpt, readEnvOpt, readExesOpt, readPatchOpt, checkObjOpt, assertObjOpt, checkArrOpt, assertArrOpt, readProviderOpt, readNameOpt, readEnumOpt, readTokenMaxOpt, readFunOpt, checkReadObj, checkConfigOpt, readMergeableConfig, checkSafeOpts }

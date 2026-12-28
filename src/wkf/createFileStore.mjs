@@ -43,6 +43,7 @@ import { callHookSync } from '../callUserFn.mjs'
 //   get讀不到 → 保留共用物件之內容(首次即讀不到者為空物件), 不更新簽章, 下次再讀。
 //   set時若先前有讀不到或寫入失敗, 而檔案又不是本行程所知之版本 → 先再讀一次: 讀得到即以檔案內容為底, 只併上本行程改過者(mergeOnDisk)再寫; 仍讀不到則只留在記憶體、不寫檔。
 //   寫入失敗 → 不更新簽章, 本行程之改動留在共用物件, 下次寫入時補上; 其間檔案被他行程改寫者, 以同一方式併入。
+//   給了at以外之自用欄位(opt.ownKeys)者, set須自檔案取其當下之值補回: 該次讀不到時同樣只留在記憶體、不寫檔, 免把檔案內之自用欄位寫掉。
 //   行程結束前一直讀不到或寫不進去者, 該次改動隨行程消失。跨行程同時寫同一檔者, 後寫者仍會蓋掉先寫者(既有限制, 見上述【併發假定】)。
 //
 // 【本工廠為同步函數會throw】file與dir皆缺屬設定錯誤, 應於組裝期即失敗(fail fast),
@@ -63,7 +64,7 @@ import { callHookSync } from '../callUserFn.mjs'
  * @param {String} [opt.file=null] 輸入狀態檔完整路徑字串，與dir/name二擇一，並給時以file為準；file、dir、name給了而非非空字串或含NUL字元者同步throw(不改寫到別處)
  * @param {String} [opt.dir=null] 輸入狀態目錄字串，與name組成檔案路徑
  * @param {String} [opt.name='ai-cursor.json'] 輸入狀態檔名字串，預設'ai-cursor.json'
- * @param {Array} [opt.ownKeys=['at']] 輸入本層自用、不屬於套件狀態之欄位名字串陣列，get時剔除set時補回，預設['at']
+ * @param {Array} [opt.ownKeys=['at']] 輸入本層自用、不屬於套件狀態之欄位名字串陣列，get時剔除，set時以寫入當下檔案內之值補回(檔案沒有者不新增，傳入之狀態自帶同名鍵者不採用)，at則恆為本次之時間戳，預設['at']
  * @param {Function} [opt.stamp=ISO時間戳] 輸入時間戳函數()=>String，寫入at欄位用，須為同步函數且回傳可JSON序列化之值(拋錯、回傳Promise或不可序列化時退用預設，不外拋)，預設回傳new Date().toISOString()
  * @returns {Object} 回傳store物件，內含get、set(可直接餵dispatchAiFallback之store)與file(狀態檔路徑)
  * @example
@@ -89,6 +90,8 @@ function createFileStore(opt = {}) {
     if (!isearr(ownKeys)) {
         ownKeys = ['at']
     }
+
+    let keepKeys = ownKeys.filter((k) => typeof k === 'string' && k !== 'at') //set時須自檔案補回者; at由本層每次寫入
 
     let stamp = get(opt, 'stamp', null)
     if (!isfun(stamp)) {
@@ -170,6 +173,17 @@ function createFileStore(opt = {}) {
                 }
             }
 
+            //自用欄位: 取檔案當下之值; 讀不到者不寫檔(寫了即遺失), 改動留在共用物件待下次寫入
+            let disk = {}
+            if (keepKeys.length > 0) {
+                let r = readStateJson(file)
+                if (!r.readable) {
+                    shared.behind = true
+                    return
+                }
+                disk = r.state
+            }
+
             state = shared.state
             //stamp為同步契約: 拋錯或回傳Promise(承接其rejection)皆退用預設時間戳——檔頭「執行期之get/set不throw」;
             //回傳值不可序列化(BigInt、循環參照、已撤銷之Proxy)者亦退用預設, 否則整份寫檔靜默失敗(游標與冷卻遺失)
@@ -183,7 +197,13 @@ function createFileStore(opt = {}) {
                 }
                 catch {}
             }
-            let out = { ...(isobj(state) ? state : {}), at }
+            let out = { ...(isobj(state) ? state : {}) }
+            for (let k of keepKeys) {
+                if (Object.hasOwn(disk, k)) {
+                    setOwnKey(out, k, disk[k])
+                }
+            }
+            out.at = at
             let w = writeStateJson(file, out)
             if (get(w, 'error', undefined) !== undefined) {
                 shared.behind = true //寫入失敗: 不更新簽章, 改動留在共用物件待下次寫入

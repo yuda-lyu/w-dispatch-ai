@@ -121,7 +121,7 @@ function buildChain(providers, spec) {
  * @param {Object} opt.providers 輸入provider定義表物件(名稱 → dispatchAiFallback條目，條目內含kind、model、keys、exe、provider、config等)
  * @param {Object} opt.spec 輸入名額規格物件{ use:'主模型名稱', fallback:['遞補名稱', ...] }
  * @param {Function} [opt.check=null] 輸入結果檢核函數(json)=>Boolean或回傳Promise(以resolve值判定)，須恰為true才通過，拋錯、reject或逾時(與該次嘗試共用timeoutMs)視同不過，預設null代表只要能解析出JSON即通過
- * @param {Function} [opt.parse=extractJsonLoose] 輸入回覆解析函數(stdout)=>Object|null或回傳Promise，回null為不過，拋錯、reject或逾時視同不過，預設寬鬆JSON抽取
+ * @param {Function} [opt.parse=extractJsonLoose] 輸入回覆解析函數(stdout)=>Object|null或回傳Promise，回null或undefined(含未回傳)為不過，其他值(含false、0、'')為解析結果，拋錯、reject或逾時視同不過，預設寬鬆JSON抽取
  * @param {String|Function} [opt.validate=null] 輸入額外之stdout驗證規則(同dispatch functions之validate)，與parse＋check及條目validate取交集(皆過才算過)，預設null
  * @param {Boolean} [opt.rawText=false] 輸入是否以純文字模式運作布林值，true代表不解析JSON(json欄位為修剪後文字、check收文字)，預設false
  * @param {Boolean} [opt.acceptTruncated] 輸入是否接受REST文字類轉接器回報之截斷內容(交parse＋check裁決)布林值，預設為「有給自訂parse且非rawText」(自訂parse即搶救策略之同意訊號，見salvageTruncatedArray.mjs)，其餘情況截斷一律判失敗換家
@@ -260,8 +260,8 @@ async function callAiWithFallback(prompt, opt = {}) {
             return check ? (await settleUserValue(check(s))).value === true : true
         }
         let j = (await settleUserValue(parse(stdout))).value
-        if (j === null) {
-            return false
+        if (j === null || j === undefined) {
+            return false //undefined多為解析函數未回傳, 與null同為不過
         }
         if (check && (await settleUserValue(check(j))).value !== true) {
             return false

@@ -536,11 +536,11 @@ describe('goKeyOrder: OpenCode Go多把金鑰依月額度重置時刻排序(排�
             assert.strict.deepEqual([seqOf(r2), m.calls], [[0, 1], []])
         })
 
-        it('條目已判params失敗(如exe給了無效值): 不為排序而額外查詢(僅逐把判定之1次, 同修前)', async function() {
+        it('條目已判params失敗(如exe給了無效值): 不查用量, 不排序(R-SAFEOPT-1 規則14)', async function() {
             let { qg, calls } = mkGate({ [KA]: usageOf([8, T_FAR]), [KB]: usageOf([37, T_NEAR]) })
             let events = []
             let r = await dispatchAiFallback('abc', { providers: [goEntry({ exe: 123 })], quotaGate: qg, onEvent: (e) => events.push(e) })
-            assert.strict.deepEqual([r.ok, r.errorType, calls.length, events.filter((e) => e.type === 'key-order').length], [false, 'params', 1, 0])
+            assert.strict.deepEqual([r.ok, r.errorType, calls.length, events.filter((e) => e.type === 'key-order').length], [false, 'params', 0, 0])
         })
 
         it('用量讀者之時鐘注入拋錯(判定函數reject)時不拋出: 該把視同查不到重置時刻, 照給定順序嘗試', async function() {

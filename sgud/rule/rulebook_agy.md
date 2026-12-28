@@ -77,14 +77,15 @@
 4. **判成敗只看 `result` 事件**(`src/parseAgyStream.mjs`:取最後一個 `init` 之後的最後一個 `result` 事件,非 JSON／無 `event` 欄之行略過):`status==='SUCCESS'` → `ok:true`、`stdout`＝`result.response`、原始 NDJSON 放結果之 `raw`;其餘 status → `ok:false`、errorType `exec`;**無 `result` 事件一律 `ok:false`**(errorType `exec`,`error` 含 `no result event` 與 stderr 尾 200 字元)——不得以離開碼 0 或非空 stdout 判成功(agy 對不認得之輸入事件離開碼為 0,只印 `init`)。失敗結果(離開碼非 0、逾時)保留 execCli 之 `error`／`errorType`,若有 `result` ERROR 則附其說明;`stdout` 為(截 500 字元之)response 或空字串,不留 NDJSON。
 5. **`validate` 在改寫 `stdout` 之後判**:經 `runExecCli` 之 `reshapeResult` 接縫(與 opencode 之 `detectTruncation` 同一機制;重整先於驗證)。**不得**改成「先驗證、後改寫」(`nonempty` 會以非空 NDJSON 誤過、`json` 會以多行 NDJSON 誤敗)。累積全文用 `onStdout`(失敗結果之 `stdout` 被 execCli 裁到 500 字元,`result` 在最後一行會被裁掉)。
 6. **`extraArgs` 衝突旗標明確拒絕**(擇「拒絕」而非「合流」):stdin 路徑下含衝突旗標者回 `params`、attempts 0、不 spawn;訊息只列本套件之旗標名稱,不含所給之原字串(2026-12-24 改;R-ECHO-1 第 7 點,`rulebook_da1221.md`)。不依賴 agy 對重複旗標之 last-wins(未實測);`-p`／`--print`／`--prompt` 與 `--input-format` 並用時 agy 立即結束(實測離開碼 2),`-i`／`--prompt-interactive` 會進互動模式。argv 路徑之 `extraArgs` 不受影響。
-7. **舊版 agy → 明確錯誤**:stdin 路徑 spawn 前以 `agy --version` 探測(`src/checkAgyStdinSupport.mjs`;門檻 `MIN_STDIN_VERSION='1.1.15'`,數值比較;只快取「已確認支援」者,依 `exe` 為鍵;探測不確定放行〔fail-open〕):低於門檻回 `params`、attempts 0,`error` 含 `[<版本>]`、`needs agy >= 1.1.15`、`agy update`。探測不確定時若 agy 回「flags provided but not defined: -input-format」(Go flag 套件之未知旗標錯誤,實測離開碼 2、約 0.2 秒),結果之 `error` 改寫為同樣的升級指引、errorType 改 `params`(其餘欄位保留)。
+7. **舊版 agy → 明確錯誤**:stdin 路徑 spawn 前以 `agy --version` 探測(`src/checkAgyStdinSupport.mjs`;門檻 `MIN_STDIN_VERSION='1.1.15'`,數值比較;只快取「已確認支援」者;探測不確定放行〔fail-open〕):低於門檻回 `params`、attempts 0,`error` 含 `[<版本>]`、`needs agy >= 1.1.15`、`agy update`。探測不確定時若 agy 回「flags provided but not defined: -input-format」(Go flag 套件之未知旗標錯誤,實測離開碼 2、約 0.2 秒),結果之 `error` 改寫為同樣的升級指引、errorType 改 `params`(其餘欄位保留)。
+   - **探測與實際呼叫須起同一支執行檔**(2026-12-29 da1829):探測之 `cwd` 與 `env` 同實際呼叫(`env` 取同一份物化副本).快取鍵為 `exe`、子行程與本行程之工作目錄、兩者環境變數之 `PATH`／`PATHEXT`／`NODEFAULTCURRENTDIRECTORYINEXEPATH`(名稱依平台大小寫規則,`envOf.mjs`);本行程者亦納入,因 wsemi `execCli` 於 Windows 以本行程之環境解析無副檔名之命令、以子行程之環境解析 `.cmd`／`.bat`.其他「先探測再執行」之站點:`getQuotaAntigravity` 之版本把關與其查詢皆只用本行程環境,一致.測試:`test/unit-checkAgyStdinSupportEnv.test.mjs`.
 8. **不重試**:「無 result 事件」於 execCli 回報成功之後才判定,不經 `maxRetries` 之 execCli 內部重試;離開碼非 0 之失敗照舊由 execCli 重試。
 9. **`usage` 不放結果之 `usage` 欄**:`dispatchAiFallback` 之 `tried[].usage` 與 `callAiWithFallback` 以 API 類形狀消費該欄,agy 之 `{input_tokens,output_tokens,thinking_tokens,…}` 形狀不同;agy 自帶用量留在 `raw`。要提供用量需另案定欄位名與消費端。
 10. `quotaGate`(#93)、`--effort` 與 slug 檔位之規則在兩路徑相同(門檻在遞補層、轉接器之前;`--effort` 與 slug 檔位衝突仍由 agy 回報)。
 
 #### 站點全集與盤點指令
 
-- 傳法與長度檢查:`Grep "viaStdin|promptVia|MAX_PROMPT_LENGTH" src/dispatchAntigravity.mjs`——長度檢查只能出現在 `!viaStdin` 之內。
+- 傳法、長度檢查與衝突旗標:`Grep "viaStdin|promptVia|MAX_PROMPT_LENGTH" src/agyArgs.mjs src/dispatchAntigravity.mjs`——長度檢查只能出現在 `!viaStdin` 之內;判定只在 `src/agyArgs.mjs`(2026-12-29 da1829 自轉接器移出,遞補層之 `checkSafeOpts` 共用,訊息逐字不變;R-SAFEOPT-1 規則 14)。
 - 判成敗:`Grep "reshapeAgyResult|parseAgyStream|hasResult" src`——唯一消費者為 `dispatchAntigravity`;`reshapeResult` 接縫在 `runExecCli` 內先於 `validator`(`Grep "reshapeFn|shape\(" src/runExecCli.mjs`)。
 - 版本探測:`Grep "checkAgyStdinSupport|MIN_STDIN_VERSION" src`。
 - 文件:`Grep "30000字元|30,000|--print旗標" README.md src`——除 `promptVia:'argv'` 與 argv 路徑之敘述外,預期 0 筆「prompt 一律受 30000 限制」之過時敘述。
