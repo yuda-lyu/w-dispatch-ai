@@ -626,8 +626,10 @@ function checkSafeOpts(kind, opt, ctx = {}) {
     }
     try {
         let keyed = ownRead(ctx, 'keyed') === true //只讀自有屬性(dai1158: ctx預設{}不得讀到被污染之繼承鍵)
+        let got = Object.create(null) //各鍵已檢查之值(extraArgs為物化後之副本), 供其後之衝突判定沿用: opt之各鍵只讀一次, 檢查之值即判定之值
         for (let [key, type, extra] of spec) {
             let v = ownRead(opt, key)
+            got[key] = v
             let r = null
             if (type === 'bool') {
                 r = readBoolOpt(v, key)
@@ -658,6 +660,7 @@ function checkSafeOpts(kind, opt, ctx = {}) {
             }
             else if (type === 'args') {
                 r = readArgsOpt(v, key)
+                got[key] = r.args
             }
             else if (type === 'config') {
                 r = { err: checkConfigOpt(v, key) } //opencode之config: 字串或一般物件(只驗形狀, 不序列化、不執行getter)
@@ -673,9 +676,9 @@ function checkSafeOpts(kind, opt, ctx = {}) {
         //claude: 各鍵皆有效後, 判extraArgs是否含與readOnly、effort衝突之旗標(與dispatchClaude同源)
         if (kind === 'claude') {
             return checkClaudeArgs({
-                readOnly: ownRead(opt, 'readOnly'),
-                effort: readEnumOpt(ownRead(opt, 'effort'), 'effort', ANTHROPIC_EFFORTS).value,
-                extraArgs: readArgsOpt(ownRead(opt, 'extraArgs'), 'extraArgs').args,
+                readOnly: got.readOnly,
+                effort: readEnumOpt(got.effort, 'effort', ANTHROPIC_EFFORTS).value,
+                extraArgs: got.extraArgs,
             })
         }
 
@@ -683,8 +686,8 @@ function checkSafeOpts(kind, opt, ctx = {}) {
         if (kind === 'antigravity') {
             let { promptVia, viaStdin, err } = readPromptRoute(ownRead(opt, 'promptVia'), ownRead(ctx, 'promptLength', 0))
             return err || checkAgyArgs({
-                readOnly: ownRead(opt, 'readOnly'),
-                extraArgs: readArgsOpt(ownRead(opt, 'extraArgs'), 'extraArgs').args,
+                readOnly: got.readOnly,
+                extraArgs: got.extraArgs,
                 promptVia,
                 viaStdin,
             })
@@ -692,7 +695,7 @@ function checkSafeOpts(kind, opt, ctx = {}) {
 
         //opencode: continueLoopOnDeny為true時config須可併入設定(與dispatchOpencode同源)
         if (kind === 'opencode' && ownRead(opt, 'continueLoopOnDeny') === true) {
-            return readMergeableConfig(ownRead(opt, 'config')).err
+            return readMergeableConfig(got.config).err
         }
     }
     catch {

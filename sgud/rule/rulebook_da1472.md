@@ -84,6 +84,7 @@
 6. **盤點指令**:`Grep "readStateJson\(" src` → 定義 1、使用 3(`createFileStore` 2〔重讀、補回自用欄位〕、`createUsageCounter` 1)、JSDoc 範例 1 列;`Grep "fsReadJson\(" src` → 2 站(`readStateJson`;`quota/readJsonOrNull` 只讀不寫回,刻意不套).新增「讀出後整份寫回」之檔案時須同用本模組.`Grep "sync\((true|false)\)" src/wkf/createUsageCounter.mjs` → 2 列(`bump` 為 `true`、`today` 為 `false`);`Grep "ownRead\(|setOwnKey\(" src/wkf/createUsageCounter.mjs` → 5 列(讀 3、寫 2),該檔不得以 `raw[…]`、`cur[…]` 直接讀寫.
 7. **對應測試**:`test/unit-stateFileUnreadable.test.mjs`(R 分類與重試、U 計數、S 狀態、M 隨機失敗、N 可讀寫時之次數與格式、L 實際占用).其中 U7 為查詢者與記帳者之 `keepDays` 不同,U8 為裁去最舊之日,U9 為鍵名與原型成員同名;S16 為讀回而未寫成前他行程再改,S17 為寫入失敗前後同一物件,S18 為未曾失敗時就地改而未 `set` 者不保留,S19 為不可擴充之物件.
 8. **`createFileStore` 之 `ownKeys`**(2026-12-29 da1829):`get` 剔除;`set` 時 `at` 以外之各鍵以寫入當下檔案內之值補回(檔案沒有者不新增;傳入之狀態自帶同名鍵者不採用;以 `setOwnKey` 寫,`__proto__` 亦為自有鍵),`at` 恆為本次之時間戳.該次讀不到檔案者不寫檔(寫了即把自用欄位寫掉),同「讀不到」之處置.只有 `at`(預設)者不多讀檔.測試:`test/unit-createFileStoreOwnKeys.test.mjs`.
+   - **同一檔案之多個實例**(2026-12-31 fc1928):共用紀錄 `SHARED` 保存各實例 `ownKeys` 之聯集(`shared.ownKeys`,只增不減),剔除與補回一律依聯集,不依各實例自己所列者;聯集含 `at` 以外之鍵者,任一實例之 `set` 皆讀檔一次.共用物件已有內容而新增實例使聯集變大者:該鍵即自共用物件剔除,簽章清空並設 `behind`,下次 `get` 或 `set` 先重讀檔案併入,未落檔之改動保留.盤點指令:`Grep "ownKeys" src/wkf/createFileStore.mjs`(工廠內除讀取選項與併入聯集外,皆須為 `shared.ownKeys`).測試:同檔 K7、K8.
 
 ## 環境變數名之比對
 

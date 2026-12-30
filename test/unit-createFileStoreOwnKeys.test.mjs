@@ -17,6 +17,8 @@ netGuard()
 //   K4 寫入當下檔案讀不到者不寫檔, 改動留在記憶體, 之後可讀時補寫(同既有之讀取失敗處置); set不拋錯
 //   K5 get所回之物件不含ownKeys之鍵
 //   K6 ownKeys只有at(預設)者, set不多讀檔
+//   K7 同一行程對同一檔案建立多個store而ownKeys不同者, 以各store之聯集為準: 不論建立次序與讀取先後, 任一store之get皆不含、set後檔案內仍在
+//   K8 共用物件已有內容之後才建立而使聯集變大者: 該欄位即不在get所回之物件, 下次讀寫先重讀檔案一次; 其間未落檔之改動保留, 檔案讀不到者不寫檔; 聯集未變大者不重讀
 
 
 let FD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '_tmp', 'store-ownkeys')
@@ -185,5 +187,79 @@ describe('createFileStore之ownKeys: set時補回檔案內之值', function() {
             return n.read
         }
         assert.deepEqual([count({}), count({ ownKeys: ['at'] }), count({ ownKeys: ['at', 'owner'] })], [0, 0, 2])
+    })
+
+    for (let created of [['wide', 'narrow'], ['narrow', 'wide']]) {
+        for (let read of [['wide', 'narrow'], ['narrow', 'wide']]) {
+            it(`K7 兩個store之ownKeys不同: 建立次序${created.join('、')}, 讀取先後${read.join('、')}`, function() {
+                let fp = newFile({ cursors: { a: 1 }, owner: 'x', at: 'T0' })
+                let ss = {}
+                for (let k of created) {
+                    ss[k] = createFileStore({ file: fp, stamp, ...(k === 'wide' ? { ownKeys: ['at', 'owner'] } : {}) })
+                }
+                for (let k of read) {
+                    assert.deepEqual(ss[k].get(), { cursors: { a: 1 } })
+                }
+                assert.ok(ss.wide.get() === ss.narrow.get())
+                ss.narrow.get().cursors.b = 2
+                ss.narrow.set(ss.narrow.get())
+                assert.deepEqual(disk(fp), { cursors: { a: 1, b: 2 }, owner: 'x', at: 'T1' })
+                ss.wide.set(ss.wide.get())
+                assert.deepEqual(disk(fp), { cursors: { a: 1, b: 2 }, owner: 'x', at: 'T1' })
+            })
+        }
+    }
+
+    it('K7 兩個store各列不同之欄位: 兩者之欄位於任一store寫入後皆在', function() {
+        let fp = newFile({ cursors: {}, owner: 'x', note: 'n' })
+        let s1 = createFileStore({ file: fp, stamp, ownKeys: ['owner'] })
+        let s2 = createFileStore({ file: fp, stamp, ownKeys: ['note'] })
+        s1.set({ cursors: { a: 1 } })
+        assert.deepEqual([disk(fp), s1.get()], [{ cursors: { a: 1 }, owner: 'x', note: 'n', at: 'T1' }, { cursors: { a: 1 } }])
+        s2.set({ cursors: { a: 2 } })
+        assert.deepEqual([disk(fp), s2.get()], [{ cursors: { a: 2 }, owner: 'x', note: 'n', at: 'T1' }, { cursors: { a: 2 } }])
+    })
+
+    it('K8 讀取之後才建立另一store: 原持有之物件即不含新列之欄位, 下次讀取重讀一次, 未落檔之改動保留', function() {
+        let fp = newFile({ cursors: { a: 1 }, owner: { p: 1 } })
+        let s1 = createFileStore({ file: fp, stamp })
+        let st = s1.get()
+        assert.deepEqual(st, { cursors: { a: 1 }, owner: { p: 1 } })
+        st.cursors.b = 2
+        st.owner.p = 2
+        let s2 = createFileStore({ file: fp, stamp, ownKeys: ['at', 'owner'] })
+        assert.deepEqual(st, { cursors: { a: 1, b: 2 } })
+        let n = hookRead(fp)
+        assert.ok(s2.get() === st)
+        assert.deepEqual([st, n.read], [{ cursors: { a: 1, b: 2 } }, 1])
+        s1.set(st)
+        assert.deepEqual(disk(fp), { cursors: { a: 1, b: 2 }, owner: { p: 1 }, at: 'T1' })
+    })
+
+    it('K8 建立另一store之後未讀取即寫入: 併入檔案當下之內容; 檔案讀不到者不寫檔', function() {
+        let init = { cursors: { a: 1 }, owner: 'x' }
+        let fp = newFile(init)
+        let s1 = createFileStore({ file: fp, stamp })
+        let st = s1.get()
+        st.cursors.b = 2
+        createFileStore({ file: fp, stamp, ownKeys: ['at', 'owner'] })
+        let busy = true
+        hookRead(fp, () => busy)
+        s1.set(st)
+        busy = false
+        assert.deepEqual([disk(fp), st], [init, { cursors: { a: 1, b: 2 } }])
+        fs.writeFileSync(fp, JSON.stringify({ cursors: { a: 1, other: 9 }, owner: 'y' }))
+        s1.set(st)
+        assert.deepEqual(disk(fp), { cursors: { a: 1, b: 2, other: 9 }, owner: 'y', at: 'T1' })
+    })
+
+    it('K8 聯集未變大者不重讀, 就地之改動照舊保留在共用物件', function() {
+        let fp = newFile({ cursors: { a: 1 }, owner: 'x' })
+        let st = createFileStore({ file: fp, stamp, ownKeys: ['at', 'owner'] }).get()
+        let n = hookRead(fp)
+        for (let ownKeys of [['at', 'owner'], ['owner'], undefined]) {
+            assert.ok(createFileStore({ file: fp, stamp, ownKeys }).get() === st)
+        }
+        assert.equal(n.read, 0)
     })
 })

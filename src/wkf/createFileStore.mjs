@@ -39,6 +39,9 @@ import { callHookSync } from '../callUserFn.mjs'
 //   呼叫端應就地修改get所回之物件再set, 不另作副本(dispatchAiFallback即如此)。
 //   未曾get即以不可擴充(凍結、密封)之物件set者, 共用物件為其淺層複本, 其後get所回者不是該物件。
 //
+// 【同一檔案之多個實例】各實例之opt.ownKeys可不同, 而共用物件只有一份: 自用欄位以本行程對該檔建立過之各實例之聯集為準, 任一實例之get皆不含、set皆自檔案補回。
+//   建立於共用物件已有內容之後而使聯集變大者, 該欄位即自共用物件剔除, 下次get或set先重讀檔案併入, 其間未落檔之改動保留。
+//
 // 【檔案暫時讀不到或寫不進去時(帳本R-STATEREAD-1)】不得當成沒有資料: 修前回空物件而下一次set整份寫回, 既有之冷卻與游標遺失。改為:
 //   get讀不到 → 保留共用物件之內容(首次即讀不到者為空物件), 不更新簽章, 下次再讀。
 //   set時若先前有讀不到或寫入失敗, 而檔案又不是本行程所知之版本 → 先再讀一次: 讀得到即以檔案內容為底, 只併上本行程改過者(mergeOnDisk)再寫; 仍讀不到則只留在記憶體、不寫檔。
@@ -64,7 +67,7 @@ import { callHookSync } from '../callUserFn.mjs'
  * @param {String} [opt.file=null] 輸入狀態檔完整路徑字串，與dir/name二擇一，並給時以file為準；file、dir、name給了而非非空字串或含NUL字元者同步throw(不改寫到別處)
  * @param {String} [opt.dir=null] 輸入狀態目錄字串，與name組成檔案路徑
  * @param {String} [opt.name='ai-cursor.json'] 輸入狀態檔名字串，預設'ai-cursor.json'
- * @param {Array} [opt.ownKeys=['at']] 輸入本層自用、不屬於套件狀態之欄位名字串陣列，get時剔除，set時以寫入當下檔案內之值補回(檔案沒有者不新增，傳入之狀態自帶同名鍵者不採用)，at則恆為本次之時間戳，預設['at']
+ * @param {Array} [opt.ownKeys=['at']] 輸入本層自用、不屬於套件狀態之欄位名字串陣列，get時剔除，set時以寫入當下檔案內之值補回(檔案沒有者不新增，傳入之狀態自帶同名鍵者不採用)，at則恆為本次之時間戳；同一行程對同一檔案建立多個store者，以各store所列者之聯集為準，預設['at']
  * @param {Function} [opt.stamp=ISO時間戳] 輸入時間戳函數()=>String，寫入at欄位用，須為同步函數且回傳可JSON序列化之值(拋錯、回傳Promise或不可序列化時退用預設，不外拋)，預設回傳new Date().toISOString()
  * @returns {Object} 回傳store物件，內含get、set(可直接餵dispatchAiFallback之store)與file(狀態檔路徑)
  * @example
@@ -91,8 +94,6 @@ function createFileStore(opt = {}) {
         ownKeys = ['at']
     }
 
-    let keepKeys = ownKeys.filter((k) => typeof k === 'string' && k !== 'at') //set時須自檔案補回者; at由本層每次寫入
-
     let stamp = get(opt, 'stamp', null)
     if (!isfun(stamp)) {
         stamp = () => new Date().toISOString()
@@ -101,9 +102,22 @@ function createFileStore(opt = {}) {
     //shared, 本行程內同一檔案(絕對路徑)之共用狀態(見檔頭【同一行程同一檔案共用一個狀態物件】)
     let fileKey = path.resolve(file)
     if (!SHARED.has(fileKey)) {
-        SHARED.set(fileKey, { state: null, sig: '', base: '{}', behind: false })
+        SHARED.set(fileKey, { state: null, sig: '', base: '{}', behind: false, ownKeys: new Set() })
     }
     let shared = SHARED.get(fileKey)
+
+    //自用欄位以各實例之聯集為準(見檔頭【同一檔案之多個實例】); 共用物件已有內容而聯集變大者, 剔除新列入之欄位, 並於下次讀寫時先重讀檔案併入(保留未落檔之改動)
+    for (let k of ownKeys) {
+        if (shared.ownKeys.has(k)) {
+            continue
+        }
+        shared.ownKeys.add(k)
+        if (shared.state !== null) {
+            delete shared.state[k]
+            shared.sig = ''
+            shared.behind = true
+        }
+    }
 
     //load, 讀檔(剔除本層自用欄位; 檔案不存在或非法JSON為空物件)並就地更新共用物件, sig為讀檔前取得之簽章。讀不到者不動內容與簽章並回false
     let load = (sig) => {
@@ -116,7 +130,7 @@ function createFileStore(opt = {}) {
             return false
         }
         let fresh = { ...r.state }
-        for (let k of ownKeys) {
+        for (let k of shared.ownKeys) {
             delete fresh[k]
         }
         let base = JSON.stringify(fresh)
@@ -161,7 +175,7 @@ function createFileStore(opt = {}) {
             else if (isobj(state) && state !== shared.state) {
                 Object.assign(shared.state, state) //外來副本之頂層鍵併入共用物件, 不整份取代(副本缺少之頂層鍵不刪除; 同知識管線之共享store作法)
             }
-            for (let k of ownKeys) {
+            for (let k of shared.ownKeys) {
                 delete shared.state[k] //本層自用欄位不留在共用物件(get之契約: 不含自用欄位——外審terra F14)
             }
 
@@ -173,7 +187,8 @@ function createFileStore(opt = {}) {
                 }
             }
 
-            //自用欄位: 取檔案當下之值; 讀不到者不寫檔(寫了即遺失), 改動留在共用物件待下次寫入
+            //自用欄位: 取檔案當下之值; 讀不到者不寫檔(寫了即遺失), 改動留在共用物件待下次寫入。at由本層每次寫入, 不補回
+            let keepKeys = [...shared.ownKeys].filter((k) => typeof k === 'string' && k !== 'at')
             let disk = {}
             if (keepKeys.length > 0) {
                 let r = readStateJson(file)
@@ -220,7 +235,8 @@ function createFileStore(opt = {}) {
 
 //SHARED, 行程內各狀態檔(絕對路徑)之共用狀態:
 //  state(共用物件, 未曾取得為null)、sig(與state相符之檔案簽章, ''為未知)、base(本行程最後一次與檔案一致時之內容, JSON文字)、
-//  behind(先前讀不到或寫入失敗, state可能含未落檔之改動或缺檔案之內容; 寫入成功即解除)
+//  behind(先前讀不到或寫入失敗、或自用欄位之聯集變大而待重讀, state可能含未落檔之改動或缺檔案之內容; 寫入成功即解除)、
+//  ownKeys(本行程對該檔建立過之各實例之自用欄位聯集, 只增不減)
 let SHARED = new Map()
 
 

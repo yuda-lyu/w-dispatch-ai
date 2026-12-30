@@ -56,6 +56,7 @@
     - 只有轉接器才檢查之「選項互相衝突」,凡不必起子行程、不執行呼叫端之 getter 即可判定者,一律前移到 `checkSafeOpts`,並與轉接器共用同一判定:claude 之 `checkClaudeArgs`;antigravity 之 `readPromptRoute`(傳法與長度上限)與 `checkAgyArgs`(`src/agyArgs.mjs`);opencode 之 `readMergeableConfig`.
     - 刻意不前移:`config`、`body` 不可序列化(須執行呼叫端之 getter 或 `toJSON`)、agy 版本不支援(須先起子行程)、REST 之必填 `model`／`baseURL` 缺漏(不查用量;規則 6 之 C1).此類仍於 `try` 之後由轉接器以 `params` 回報;達門檻或金鑰已知沒額度時先依額度略過.
     - 盤點指令:`Grep "entryErr" src/dispatchAiFallback.mjs`;`Grep "return getErrorResult\(" src/dispatchAntigravity.mjs src/dispatchClaude.mjs src/dispatchCodex.mjs src/dispatchOpencode.mjs`(每筆須為 `checkSafeOpts` 已涵蓋、提示詞本身無效、或上列刻意不前移者).
+    - **檢查之值即判定之值**(2026-12-31 fc1928):`checkSafeOpts` 對 `opt` 之各鍵只讀一次,衝突之判定沿用迴圈內已檢查之值(`got`;`extraArgs` 為物化後之副本),不再自 `opt` 重讀.盤點指令:`Grep "ownRead\(opt" src/readSafeOpt.mjs`(同一鍵不得出現兩次;`key`、`promptVia`、`continueLoopOnDeny` 不在 `SAFE_SPEC` 內,各讀一次).測試:下列檔之 N7.
     - 測試:`test/unit-entryParamsNoQuota.test.mjs`.
 
 ### 盤點指令與判準

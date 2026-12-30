@@ -19,7 +19,7 @@ import { envValueOf } from './envOf.mjs'
 // 【門檻1.1.15之依據】`agy changelog`1.1.15原文: 「Added `--input-format stream-json` to print mode, which reads newline-delimited JSON prompts from stdin and runs one turn per message」。
 //   **輸入訊息形狀(`{"event":"user","message":{"role":"user","content":...}}`)僅在agy 1.5.2實測**, 1.1.15～1.5.1之形狀未驗證; 門檻是旗標存在之最早版本, 不保證舊版訊息形狀相同(不符時由「無result事件」之判失敗兜底)。
 //
-// 【探測不確定時放行(fail-open)】`--version`未能啟動、逾時、非零離開、或輸出解析不出三段版本號時, 回supported為null並放行——
+// 【探測不確定時放行(fail-open)】opt.cwd或opt.env讀取拋錯而無從探測、`--version`未能啟動、逾時、非零離開、或輸出解析不出三段版本號時, 回supported為null並放行——
 //   實際呼叫自有其錯誤(執行檔不存在為spawn、旗標不認得由dispatchAntigravity改寫為明確錯誤、無result事件判失敗), 探測不得因自身失敗而擋下可用之agy。
 //
 // 【探測與實際呼叫須起同一支執行檔】探測之工作目錄與環境變數(opt.cwd、opt.env)須與其後之實際呼叫相同: 只給檔名之執行檔依PATH解析, 環境不同即可能探測到另一支、另一版。
@@ -84,7 +84,7 @@ function clearAgyStdinSupportCache() {
  * @param {String} [opt.cwd=undefined] 輸入探測子進程工作目錄字串，須與其後之實際呼叫相同，預設undefined代表process.cwd()
  * @param {Object} [opt.env=undefined] 輸入探測子進程額外環境變數物件(疊於process.env之上)，須與其後之實際呼叫相同，預設undefined代表只用process.env
  * @param {Number} [opt.timeoutMs=15000] 輸入探測逾時毫秒，須為1至2147483647之整數(可為數字字串)，非預期之輸入視為未給，有效值超過15000者取15000(上限15000)
- * @returns {Promise} 回傳Promise，resolve回傳物件，內含supported(true代表版本不低於1.1.15、false代表低於、null代表無法判定[未能啟動、逾時、非零離開或解析不出版本號])、version(--version首行字串，無法取得為'')、minVersion('1.1.15')；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳物件，內含supported(true代表版本不低於1.1.15、false代表低於、null代表無法判定[opt.cwd、opt.env讀取拋錯、未能啟動、逾時、非零離開或解析不出版本號])、version(--version首行字串，無法取得為'')、minVersion('1.1.15')；本函數不會reject
  * @example
  * //need agy cli in system PATH
  *
@@ -106,16 +106,24 @@ function clearAgyStdinSupportCache() {
 async function checkAgyStdinSupport(exe, opt = {}) {
 
     //opt只讀自有屬性(dai1158: 預設{}之cwd不得讀到被污染之Object.prototype.cwd而改在別的目錄起探測子行程)
-    let cwd = ownRead(opt, 'cwd', null)
-    if (!isestr(cwd)) {
-        cwd = null
+    //讀取cwd、env與計算快取鍵時拋錯(env之getter拋錯、PATH為BigInt等)者視為無法判定: 不起探測子行程、不寫快取
+    let cwd = null
+    let env = null
+    let key = ''
+    try {
+        cwd = ownRead(opt, 'cwd', null)
+        if (!isestr(cwd)) {
+            cwd = null
+        }
+        env = ownRead(opt, 'env', null)
+        if (!isobj(env)) {
+            env = null
+        }
+        key = cacheKeyOf(exe, cwd, env)
     }
-    let env = ownRead(opt, 'env', null)
-    if (!isobj(env)) {
-        env = null
+    catch {
+        return { supported: null, version: '', minVersion: MIN_STDIN_VERSION }
     }
-
-    let key = cacheKeyOf(exe, cwd, env)
     let hit = supportCache.get(key)
     if (hit) {
         return hit

@@ -18,6 +18,7 @@ netGuard()
 //   V3 「已確認支援」之快取只用於同一執行檔與會找到同一支執行檔之環境: PATH、PATHEXT、工作目錄任一不同即重新探測; 兩組環境之結果互不沿用
 //   V4 變數名稱之大小寫依平台規則(Windows不分): 同值而寫成Path者視為同一環境, 不重新探測
 //   V5 未給opt.env者照舊(以本行程環境), 同環境只探測一次
+//   V6 直接呼叫本模組而opt.cwd、opt.env讀取拋錯, 或影響快取鍵之變數值不可序列化者: 不reject, 回不確定(supported為null), 不起探測子行程、不寫快取
 //
 // 假執行檔: 三個資料夾各放一支同名之agy-env-x.cmd(版本各為新、舊、另一新版), 呼叫時各自記於calls.log
 
@@ -221,5 +222,21 @@ describe('checkAgyStdinSupport與stdin路徑之環境', function() {
         process.env.PATH = pathOf('new')
         let opt = Object.create({ env: { PATH: pathOf('old') } })
         assert.deepEqual(await ver(opt), [true, '1.6.0'])
+    })
+
+    it('V6 cwd、env讀取拋錯或變數值不可序列化: 回不確定而不reject, 不起探測、不寫快取; 其後之有效呼叫照常探測', async function() {
+        process.env.PATH = pathOf('new')
+        let thrower = (k) => Object.defineProperty({}, k, {
+            enumerable: true,
+            get: () => {
+                throw new Error('getter-text')
+            },
+        })
+        let cases = [{ env: thrower('PATH') }, { env: { PATH: 1n } }, thrower('env'), thrower('cwd')]
+        for (let opt of cases) {
+            assert.deepEqual(await checkAgyStdinSupport(NAME, opt), { supported: null, version: '', minVersion: '1.1.15' })
+        }
+        assert.deepEqual([log('new'), clearAgyStdinSupportCache()], [[], 0])
+        assert.deepEqual(await ver(), [true, '1.6.0'])
     })
 })
