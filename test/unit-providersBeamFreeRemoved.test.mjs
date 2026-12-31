@@ -41,6 +41,7 @@ let readme = readSrc('../README.md')
 //2026-12-13 dai1139b: 依使用者常設規則改序——三條oc:接在iceman-free之後(依序muse → subq → flint), ocgo:之subq接在muse-spark-1.3-contributor之後, 見unit-providersFreeStandingRule
 //2026-12-13 dai1139c: 移除4條付費ocgo:(minimax-m3.1-flash、qwen3.8-flash、mimo-v2.6-flash、muse-spark-1.3-contributor)並新增ocgo:opencode-go/muse-ember-1.1-free(最末), ocgo:餘5條, 見unit-providersFreeStandingRule、unit-providersMuseSubqFlintFree
 //2026-12-24: oc:opencode/subq-savant-1.4-free與ocgo:opencode-go/subq-savant-1.4-free因上游下架移除, 自兩份清單刪去(見unit-providersSubqFreeRemoved)
+//2026-12-31: 新增oc:opencode/crux-alpha-free(最末oc:), 見unit-providersCruxAlphaFree
 let OC_IDS = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -51,6 +52,7 @@ let OC_IDS = [
     'oc:opencode/iceman-free',
     'oc:opencode/muse-ember-1.1-free',
     'oc:opencode/flint-v1.1-free',
+    'oc:opencode/crux-alpha-free',
 ]
 let GO_IDS = [
     'ocgo:opencode-go/deepseek-v4.1-flash',

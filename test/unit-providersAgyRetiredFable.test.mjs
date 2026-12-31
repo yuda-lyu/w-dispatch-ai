@@ -41,7 +41,7 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
                 all.providers.filter((p) => GONE.includes(p.id)).length,
                 all.providers.length,
             ],
-            [[], 0, 0, 40], //2026-12-24移除subq-savant-1.4-free兩條: 42 → 40
+            [[], 0, 0, 41], //2026-12-31新增oc:opencode/crux-alpha-free: 40 → 41; 2026-12-24移除subq-savant-1.4-free兩條: 42 → 40
         )
     })
 
@@ -55,7 +55,7 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
             assert.strict.deepEqual([r.missing, r.providers.map((p) => p.id), r.skipped], [GONE, [keep], []])
         }
         let all = resolveProviders(providersAll, { env, patch })
-        assert.strict.deepEqual([all.providers.length, JSON.stringify(all.providers).includes('1234')], [40, false]) //2026-12-24: 42 → 40
+        assert.strict.deepEqual([all.providers.length, JSON.stringify(all.providers).includes('1234')], [41, false]) //2026-12-31: 40 → 41; 2026-12-24: 42 → 40
     })
 
     it('P2 自帶(extraProviders)同形條目仍可用; 額度群組之對應規則不動(argon: 專屬群組後備Gemini Models, 3.8: Gemini Models)', function() {
@@ -97,12 +97,12 @@ describe('內建型錄: 移除已下架之agy兩條、補收Fable 5.2(2026-12-23
         )
     })
 
-    it('P4 條數: 共40條(agy 6、claude 4、claude-api 4、anthropic 4), 未設OPENCODE_GO_KEYS者36(2026-12-24移除subq-savant-1.4-free兩條前為42、37); README「量級感受」句與目錄一致', function() {
+    it('P4 條數: 共41條(agy 6、claude 4、claude-api 4、anthropic 4), 未設OPENCODE_GO_KEYS者37(2026-12-31新增crux-alpha-free前為40、36; 2026-12-24移除subq-savant-1.4-free兩條前為42、37); README「量級感受」句與目錄一致', function() {
         let n = (prefix) => ids.filter((id) => id.startsWith(prefix)).length
         let c = countsOf(providersAll)
         assert.strict.deepEqual(
             [[c.total, c.go, c.noGo], new Set(ids).size, ['agy:', 'claude:', 'claude-api:', 'anthropic:'].map(n), readmeTotals()],
-            [[40, 4, 36], 40, [6, 4, 4, 4], { total: 40, go: 4, noGo: 36 }],
+            [[41, 4, 37], 41, [6, 4, 4, 4], { total: 41, go: 4, noGo: 37 }],
         )
         assert.ok(read('README.md').includes(scaleSentenceOf(c)), 'README「量級感受」句應為: ' + scaleSentenceOf(c))
     })

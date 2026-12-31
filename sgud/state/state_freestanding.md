@@ -89,3 +89,11 @@
 - **依據**:2026-12-24 每日連網測試,`opencode models` 清單與官方 Go 型錄皆已無此款;同日補查匿名 Console 型錄(二端點)亦無.
 - **未驗**:依條目呼叫之結果、CLI 之 Go 型錄;是否改名或改列付費款未查.待補驗清單見 `rulebook_opencodefree.md` R-OCFREE-2④.
 - **測試**:`unit-providersFreeStandingRule` 案數 33 → 30(A2b 少 1、E3 少 2);`unit-providersMuseSubqFlintFree` 27 → 25;新增 `unit-providersSubqFreeRemoved`.
+
+## 九、2026-12-31 補充:`crux-alpha-free` 收錄(da2070;條數以本節為準,第八節為該日之記載)
+
+- **現況**:目錄新增 `oc:opencode/crux-alpha-free`,接在 `oc:opencode/flint-v1.1-free` 之後、首條 `ocgo:` 之前.內建 41 條:`oc:opencode/*` 10 條、`ocgo:` 4 條(清單同第八節);未設 `OPENCODE_GO_KEYS` 者 37 條.
+- **依據與實測**:`rulebook_opencodefree_log.md` 2026-12-31 則;官方〈Privacy〉原文在條目註解與 README 第 178 條.
+- **已知缺口**:圖片輸入 2 次皆未得回覆;官方載明美國不可用,其他地區未驗;脈絡 1,043,213 與約 1,056,000 之間未再細分.
+- **DeepSeek V4.1 Flash**:上游已換版(1017 → 1214,型錄之 release_date 為 2026-12-14)而代碼不變,`oc:` 與 `ocgo:` 兩條目之實測數據皆為換版前所得,換版後未重測.
+- **測試**:新增 `unit-providersCruxAlphaFree`;其餘 `unit-providers*` 之條數與清單字面隨之更新.

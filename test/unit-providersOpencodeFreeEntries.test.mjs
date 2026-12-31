@@ -28,7 +28,7 @@ let REMOVED = [
 
 //oc:opencode/*之現行順序(2026-12-10 dai1063移除flint-40b-free後8條; 原夾於hy4-flash-free與nemotron-3.5-lightning-free之間; 2026-12-13 dai1136移除seaglass-alpha-free後7條, 原殿後於iceman-free之後;
 //同日dai1139新增muse-ember-1.1-free、subq-savant-1.4-free、flint-v1.1-free後10條, 見unit-providersMuseSubqFlintFree; 2026-12-13 dai1139b依使用者常設規則改序: 三條依序接在iceman-free之後, 見unit-providersFreeStandingRule;
-//2026-12-24移除subq-savant-1.4-free後9條, 見unit-providersSubqFreeRemoved)
+//2026-12-24移除subq-savant-1.4-free後9條, 見unit-providersSubqFreeRemoved; 2026-12-31新增crux-alpha-free後10條, 見unit-providersCruxAlphaFree)
 let OC_ORDER = [
     'oc:opencode/big-pickle',
     'oc:opencode/mimo-v2.6-flash-free',
@@ -39,6 +39,7 @@ let OC_ORDER = [
     'oc:opencode/iceman-free',
     'oc:opencode/muse-ember-1.1-free',
     'oc:opencode/flint-v1.1-free',
+    'oc:opencode/crux-alpha-free',
 ]
 
 
@@ -295,13 +296,13 @@ describe('providers之opencode免費條目收錄: iceman-free、seaglass-alpha-f
         assert.strict.deepEqual(r, [false, false])
     })
 
-    it('iceman-free之位置(2026-11-30收錄時依當時之隱私分組殿後, 屬歷史沿革、位置不動): 緊接nemotron-3.5-super-vl-free之後; 2026-12-13 dai1139b起其後依序為muse-ember、flint-v1.1(其間之subq-savant於2026-12-24移除), 最後一條oc:opencode/*為flint-v1.1-free、其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條, 2026-12-13 dai1136移除seaglass-alpha-free後共7條, 同日dai1139新增三條後共10條, 2026-12-24移除subq-savant後共9條＝OC_ORDER)', function() {
+    it('iceman-free之位置(2026-11-30收錄時依當時之隱私分組殿後, 屬歷史沿革、位置不動): 緊接nemotron-3.5-super-vl-free之後; 2026-12-13 dai1139b起其後依序為muse-ember、flint-v1.1(其間之subq-savant於2026-12-24移除), 最後一條oc:opencode/*為crux-alpha-free(2026-12-31前為flint-v1.1-free)、其後即ocgo:條目; oc:opencode/*仍連續相鄰(2026-11-30為10條, 2026-12-02 dai807移除beam-free後共9條, 2026-12-10 dai1063移除flint-40b-free後共8條, 2026-12-13 dai1136移除seaglass-alpha-free後共7條, 同日dai1139新增三條後共10條, 2026-12-24移除subq-savant後共9條＝OC_ORDER)', function() {
         let ids = providers.map((p) => p.id)
         let i = ids.indexOf(ICE)
         let idx = providers.map((p, k) => (p.id.startsWith('oc:opencode/') ? k : -1)).filter((k) => k >= 0)
         let last = idx[idx.length - 1]
         let r = [ids[i - 1], ids[i + 1], ids[last], ids[last + 1].startsWith('ocgo:'), idx.length, last - idx[0] + 1]
-        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', 'oc:opencode/muse-ember-1.1-free', 'oc:opencode/flint-v1.1-free', true, OC_ORDER.length, OC_ORDER.length])
+        assert.strict.deepEqual(r, ['oc:opencode/nemotron-3.5-super-vl-free', 'oc:opencode/muse-ember-1.1-free', 'oc:opencode/crux-alpha-free', true, OC_ORDER.length, OC_ORDER.length]) //2026-12-31: 最後一條由flint-v1.1-free改為crux-alpha-free(新收者接在其後)
     })
 
     it('經resolveProviders以pick指名iceman-free與已下架之seaglass: iceman-free展開(不需envVar)、seaglass列入missing(不靜默忽略); 全取時iceman-free在providers內、seaglass不在', function() {

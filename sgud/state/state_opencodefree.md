@@ -27,6 +27,8 @@
 | opencode 免費條目之下架／收錄判準與連網守門（含額度用盡下不收錄 ⑥） | `rulebook_opencodefree.md` R-OCFREE-2 | `test/unit-providersOpencodeFreeEntries.test.mjs`(12 條)、`test/api-providersOpencodeFree.test.mjs`(連網,2 條)、`test/unit-providers.test.mjs`(通則) |
 | `oc:opencode/hy4-flash-free` 收錄與 tidepool／iceman 不收之裁定(2026-11-24;R-OCFREE-2② 七項、⑦ 隱私判準) | `rulebook_opencodefree.md` R-OCFREE-2(2026-11-24 盤點) | `test/unit-providersOpencodeFreeEntries.test.mjs`(新 describe 6 案:欄位、排序、未收二者不在目錄且 `pick` 落 `missing`、條目註解、檔頭漂移紀錄、README 第 89 條;另改順序案、條數案 35 → 36)、`test/unit-providersOpencodeGoDocs`／`GoEntries`／`unit-patchCatalogueConfig`(條數)、`test/api-providersOpencodeFree.test.mjs`(連網守門,目錄 ⊆ 當日清單) |
 | OpenCode Console 端點與文件對齊（`zen:jev-1.13-free` baseURL、JSDoc/README 範例、檔頭接入方式與診斷段、連網守門對官方端點欄） | `rulebook_console.md` R-CONSOLE-1 | `test/unit-providersConsoleEndpoint.test.mjs`(14 條)、`test/api-providersConsoleEndpoint.test.mjs`(連網,1 條) |
+| `oc:opencode/crux-alpha-free` 收錄(2026-12-31 da2070);現行條數與清單見 `state_freestanding.md` 九 | `rulebook_opencodefree.md` R-OCFREE-2②⑥⑦⑧、`rulebook_opencodefree_log.md` 2026-12-31 | `test/unit-providersCruxAlphaFree.test.mjs` |
+| opencode 於任務中途壓縮脈絡之旗標 `compacted`(2026-12-31 da2070;已知限制 4 種) | `rulebook_occompact.md` R-OCCOMPACT-1 | `test/unit-opencodeCompact.test.mjs` |
 
 ## 三、已知待辦
 

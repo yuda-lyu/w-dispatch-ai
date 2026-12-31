@@ -242,7 +242,7 @@ describe('ocgo:opencode-go/muse-ember-1.1-free因官方Go型錄已無此id移除
                 ],
                 true,
                 'agy:gemini-4-hydrogen-high',
-                'oc:opencode/flint-v1.1-free',
+                'oc:opencode/crux-alpha-free', //2026-12-31前為flint-v1.1-free
             ])
         })
 

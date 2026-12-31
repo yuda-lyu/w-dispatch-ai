@@ -27,6 +27,7 @@ import pmTimeout from 'wsemi/src/pmTimeout.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import { createDenyWatch, DOOM_LOOP } from './opencodeDeny.mjs'
+import { createCompactWatch } from './opencodeCompact.mjs'
 import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 
 
@@ -169,6 +170,11 @@ import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.
 //   opt.acceptTruncated:true可放行length且有可見輸出之結果(標truncated:true)。未開detectTruncation者行為與修前逐位元相同(預設格式、不判截斷)。
 //   呼叫端自給`--format json`(extraArgs)者視為要原始事件: stdout不改寫, 但仍判截斷並加欄位。
 //
+// 【脈絡壓縮之旗標(結果之compacted; 2026-12-31; 標示、證據與已知限制見opencodeCompact.mjs檔頭, 帳本R-OCCOMPACT-1)】工作階段逼近脈絡上限時opencode自動把前文壓成摘要再續跑, 離開碼與成敗判定皆不變。
+//   有事件流可讀時(detectTruncation為true, 或呼叫端自給`--format json`)見到壓縮之標示者, 結果加compacted: true(成功與失敗皆加; 重試時只看最後一次嘗試); 沒有見到者不加此欄, 其他欄位不受影響。
+//   預設輸出格式沒有事件流, 壓縮過亦不加, 本轉接器不為此加旗標或多起行程: 要此旗標者開detectTruncation。
+//   compacted: true只表示中途發生過壓縮: 答案可能在壓縮之前已寫完, 亦可能依摘要寫成; stdout會含摘要文字(如「## Objective…」)與opencode之續跑訊息, 呼叫端應重驗內容或縮小任務重派。
+//
 // 【失敗原因帶回與日誌對時擷取(opt.opencodeLog, 2026-11-08 da110, Gitea #110)】失敗(離開碼非零、逾時)時error帶stderr尾段並加errorDetail(共用邏輯在runExecCli.mjs／failureDiag.mjs);
 //   opencode另在失敗後讀其日誌檔一次, 取失敗時刻±60秒內providerID／modelID相符之ERROR行的原因附入errorDetail.upstream並把簡短分類放進error文字(實查日誌格式與位置見opencodeUpstream.mjs檔頭)。
 //   (2026-11-15 wda156)日誌列印到stderr者(預設補--print-logs, 見上【免費池用盡與免費層429】⑤c)改由本次嘗試之stderr ERROR列取, 不讀日誌檔; 讀日誌檔只在stopOnLimit:false或呼叫端明示關閉--print-logs時。
@@ -302,7 +308,7 @@ function getFormatArg(args) {
  * @param {Object} [opt.env=undefined] 輸入本次調用額外注入之環境變數物件，同時給予key與provider時會再併入OPENCODE_AUTH_CONTENT，預設undefined；給了而非物件(字串、數字、陣列等)或不可讀者以params回報、不起子進程(不視為未給)；各變數之值須為字串(undefined代表移除該變數，合法；null、數字、布林、物件等以params回報，不轉成字面字串'null'、'123'等交子進程；帳本R-SAFEOPT-1規則11)
  * @param {Number|String} [opt.outputTokenMax=128000] 輸入單次回應輸出上限(token)正整數(數字或數字字串)，注入子進程環境OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX(reasoning與output合計，實際上限取此值與模型型錄limit.output之較小者；opencode自身預設32000)；給了有效值即蓋過呼叫端環境；未給(undefined、null)時，呼叫端環境(opt.env或process.env)已設有效值者原樣保留，否則用套件預設128000；給了而無效(0、負數、小數、非數字、''、Infinity、布林等)以params回報、不起子進程(不悄悄改用預設而使輸出上限與計費改變；帳本R-SAFEOPT-1規則11)；調高會使可用輸入約減少同量，見outputTokenMax.mjs檔頭，預設128000
  * @param {Boolean} [opt.continueLoopOnDeny=false] 輸入是否把`experimental.continue_loop_on_deny: true`併入注入之config布林值(排程第454項)，true代表`ask`權限被自動拒絕時只把錯誤交回模型、工作階段續跑(權限規則不變)，非true視為未給；預設false(不開)：被拒即結束者由本轉接器回errorType 'denied'(見檔頭【ask被自動拒絕】)。唯讀條目(edit deny、bash ask)不建議加：被鎖擋下之回覆會變成「看似成功」而遞補鏈不換家。config為JSON字串時須可解析為物件(否則以params回報)，其`experimental`下之其他鍵保留
- * @param {Boolean} [opt.detectTruncation=false] 輸入是否偵測輸出被上限截斷布林值，true代表改用`--format json`事件流並還原輸出，最後一步終止原因為length時回報失敗(errorType 'incomplete'、truncated:true、finishReason、tokens)且不重試，見檔頭【截斷偵測】，預設false代表不偵測(行為同修前)
+ * @param {Boolean} [opt.detectTruncation=false] 輸入是否偵測輸出被上限截斷布林值，true代表改用`--format json`事件流並還原輸出，最後一步終止原因為length時回報失敗(errorType 'incomplete'、truncated:true、finishReason、tokens)且不重試，見檔頭【截斷偵測】；開啟後亦判得出任務中途之脈絡壓縮(結果加compacted: true，不影響成敗，見檔頭【脈絡壓縮之旗標】)，預設false代表不偵測(行為同修前)
  * @param {Boolean} [opt.acceptTruncated=false] 輸入是否接受被截斷(finish為length)但有可見輸出之結果布林值，true代表放行(照常交validate)並標truncated:true，僅detectTruncation為true時有作用，預設false
  * @param {Number} [opt.timeoutMs=300000] 輸入逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，逾時將強制關閉子進程及其子孫程序，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
  * @param {String} [opt.cwd=process.cwd()] 輸入子進程工作目錄字串，未給(undefined、null)用process.cwd()，給了而非非空字串(含'')以params回報、不起子進程(排程第553項)；其絕對路徑並同步注入環境變數PWD(opencode以繼承之PWD優先於真實cwd決定session目錄，見檔頭)，呼叫端env內之PWD會被覆寫
@@ -312,7 +318,7 @@ function getFormatArg(args) {
  * @param {Boolean} [opt.stopOnLimit=true] 輸入是否於主要請求之免費池用盡(`Free usage limit reached`)、免費層429(`Rate limit exceeded`)或訂閱(opencode-go)到頂(`OpenCode Go usage limit reached`)時樹狀終止子行程布林值(opencode此時run不結束，見檔頭【免費池用盡與免費層429】)，true代表呼叫端未給`--print-logs`類旗標時自動補`--print-logs --log-level ERROR`(已給者不重複、不覆寫)並逐行監看stderr，讀到agent非title之該類錯誤列(免費池用盡與429為providerID opencode，訂閱到頂為providerID opencode-go)即發觀察事件'limit-stop'並終止，回errorType 'quota'(免費池用盡或訂閱到頂，failureKind 'no-credit'；訂閱到頂另帶limitScope 'key'與可解析時之limitWindow、limitResetsInMs、limitUntil)或failureKind 'rate-limit'(429)，該次不重試；false代表不補旗標、不監看(同修前，以逾時回報)，預設true
  * @param {Function} [opt.onTrace=null] 輸入觀察回調函數(同wsemi execCli之onTrace：同步呼叫、事件為凍結物件、拋錯與回傳值皆忽略)，除execCli之事件與runExecCli之'transient-retry'外，本轉接器另發'limit-stop'事件{ kind('quota'或'rate-limit'), pid(該次子行程pid，無則null) }——stopOnLimit為true且判中主要請求之免費池用盡、免費層429或訂閱到頂錯誤列、即將樹狀終止該次子行程時，每次嘗試至多一則，預設null
  * @param {String|Boolean} [opt.opencodeLog=undefined] 輸入opencode日誌檔路徑字串(覆寫預設)或false(不讀)，失敗(離開碼非零、訊號結束、逾時)時才讀一次；日誌列印到stderr者(stopOnLimit預設true時)不讀日誌檔、改取本次stderr之ERROR列(opencode此時不寫入日誌檔)，本選項不作用(檔尾至多2MiB)，取失敗時刻前後各60秒內providerID／modelID與model(須為`provider/model`形式)相符之level=ERROR行的原因，遮蔽後附入errorDetail.upstream並把簡短分類放進error文字(如`Exit code 1 [overloaded]: …`)；找不到、檔案不存在或不可讀皆略過、不影響成敗、不拋錯；預設undefined代表依平台推得`<XDG_DATA_HOME(opt.env優先於process.env)或~/.local/share>/opencode/log/opencode.log`(找不到時退用同資料夾最新之*.log)，見opencodeUpstream.mjs檔頭
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；detectTruncation為true且最後一步被輸出上限截斷時另帶truncated(true)、finishReason('length')、tokens(最後一步之token用量物件{ total, input, output, reasoning, cache })，未截斷者不加此三欄；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N[ [分類]]: <stderr尾段>`(尾段至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空), upstream(僅日誌擷取到時) })；成功時另帶finish(終止原因簡值：detectTruncation為true時取最後一步之終止原因，如'stop'、'length'，否則'unknown')與outputChars(stdout字元數)；incomplete(截斷)失敗結果不加errorDetail、finish、outputChars；stopOnLimit為true且主要請求遇免費池用盡或訂閱(opencode-go)到頂時errorType為'quota'並帶failureKind('no-credit')與failureDetail(遮蔽後之原因；工作區代號亦遮蔽)，訂閱到頂者另帶limitScope('key')與字樣可解析時之limitWindow(如'weekly')、limitResetsInMs、limitUntil(判中時刻加重置所餘之ISO字串)，遇免費層429時帶failureKind('rate-limit')與failureDetail(errorType依既有判定)，三者error皆含分類(如`Exit code 1 [Free usage limit]: …`、`[Go usage limit]`)且errorDetail帶upstream；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；detectTruncation為true且最後一步被輸出上限截斷時另帶truncated(true)、finishReason('length')、tokens(最後一步之token用量物件{ total, input, output, reasoning, cache })，未截斷者不加此三欄；有事件流可讀(detectTruncation為true，或extraArgs自給`--format json`)且opencode於任務中途自動壓縮過脈絡時另帶compacted(true；成功與失敗皆同，不影響其他欄位)，沒有壓縮或沒有事件流者不加此欄，見檔頭【脈絡壓縮之旗標】；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N[ [分類]]: <stderr尾段>`(尾段至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空), upstream(僅日誌擷取到時) })；成功時另帶finish(終止原因簡值：detectTruncation為true時取最後一步之終止原因，如'stop'、'length'，否則'unknown')與outputChars(stdout字元數)；incomplete(截斷)失敗結果不加errorDetail、finish、outputChars；stopOnLimit為true且主要請求遇免費池用盡或訂閱(opencode-go)到頂時errorType為'quota'並帶failureKind('no-credit')與failureDetail(遮蔽後之原因；工作區代號亦遮蔽)，訂閱到頂者另帶limitScope('key')與字樣可解析時之limitWindow(如'weekly')、limitResetsInMs、limitUntil(判中時刻加重置所餘之ISO字串)，遇免費層429時帶failureKind('rate-limit')與failureDetail(errorType依既有判定)，三者error皆含分類(如`Exit code 1 [Free usage limit]: …`、`[Go usage limit]`)且errorDetail帶upstream；本函數不會reject
  * @example
  * //need opencode cli in system PATH
  *
@@ -662,8 +668,25 @@ async function dispatchOpencode(prompt, opt = {}) {
             return userErr2(str)
         }
     }
+
+    //任務中途壓縮脈絡之監看(見opencodeCompact.mjs檔頭; 帳本R-OCCOMPACT-1): 只在本來就取得事件流時(本轉接器加上或呼叫端自給--format json)包onStdout逐行判讀, 不為此加旗標;
+    //自行監看而不用上方acc: acc有長度上限, 且呼叫端自給json而未開detectTruncation者不累積
+    let compactWatch = (rewrite || fmtUser === 'json') ? createCompactWatch() : null
+    if (compactWatch !== null) {
+        let userOut2 = get(optCli, 'onStdout', null)
+        optCli.onStdout = (str) => {
+            compactWatch.push(str)
+            if (isfun(userOut2)) {
+                return userOut2(str)
+            }
+        }
+    }
+
     onAttemptStart(optCli, () => {
         acc = ''
+        if (compactWatch !== null) {
+            compactWatch.reset()
+        }
         denyWatch.reset()
         evDenied = null
         evSeen = false
@@ -810,6 +833,11 @@ async function dispatchOpencode(prompt, opt = {}) {
             })
         }
         r = addUpstream(r, up)
+    }
+
+    //任務中途壓縮過脈絡(最後一次嘗試之事件流見到標示): 成功與失敗結果皆加compacted, 其他欄位與成敗判定不變; 未壓縮或沒有事件流可讀者不加此欄
+    if (compactWatch !== null && compactWatch.hit()) {
+        r = { ...r, compacted: true }
     }
 
     //結果之stdout／stderr／error遮蔽注入之機密值(成功之stdout為模型輸出, 只遮機密值本身; 失敗之輸出另遮金鑰樣式集與內建憑證樣式); 無機密值時原樣

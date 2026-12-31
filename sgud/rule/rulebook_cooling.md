@@ -12,6 +12,7 @@
 4. **邊界政策**:差額 < `minAttemptMs` 者照條目自己之逾時處置(冷卻、組盡、最終 `timeout`)——「預算＝各條目逾時之和」時末家恆被毫秒級封頂(探測 P2)。末家／非末家之最終型別不對稱為刻意(整鏈是否試完)。
 5. 站點全集(重試層與標記):`src/runExecCli.mjs`(無驗證路徑之首次與接管重試、暫時性重試、有驗證路徑每輪)、`src/dispatchApiOpenaiCompat.mjs`、`src/dispatchApiOpenaiResponses.mjs`、`src/dispatchApiAnthropic.mjs`、`src/dispatchApiTypesafeSystemone.mjs` 之重試迴圈——皆 `cut.note`／`cut.mark`。盤點:`rg -n "createCutTracker|cut\.(note|mark)" src`。
 6. 測試:`test/unit-dispatchAiFallbackBudgetCut.test.mjs`(`judgeBudgetCut` 邊界:差額 = `minAttemptMs` 為是、`minAttemptMs−1` 為否;`[真時間] DA-1` ①～⑦);既有案改寫:`unit-dispatchAiFallback`(剩餘預算壓進 timeoutMs)、`unit-cliSpawnGateAdapters`(守門＋預算)、`unit-createAiCaller`(逐次預算整合)、`unit-userFnValidate`(驗證等待逾時於被封頂之嘗試)。
+7. **budgetMs等於minAttemptMs**(2026-12-31;只補文件,行為不改):停止之條件為「剩餘 < `minAttemptMs`」,恰等於者仍開工。兩者相等時,起算到第一次判定之間時鐘走過 1 毫秒即不開工,回 `budget exhausted`(`errorType: 'budget'`,`tried` 只有一筆 `outcome: 'budget-out'`,沒有送出任何請求);沒走過則開工一次,該次失敗後剩餘必低於門檻,不再試下一把金鑰與下一條目。以假執行檔實跑:相等者 40 次中 34 次有開工、6 次一次都沒開工;首條失敗之 15 次皆未試到下一條;預算為門檻 2 倍者 15 次皆換到下一條而成功(比例隨機器快慢而變,不作為規格)。`opt.budgetMs`、`opt.minAttemptMs` 之 JSDoc 與 README 對應列須寫明:應明顯大於門檻、相等時至多開工一次。測試:`test/unit-budgetEqualsMinAttempt.test.mjs`(時鐘以替身固定,E1～E3 為既有行為之特性案,E4 守文件)。
 
 ## R-COOL-2 冷卻紀錄與加長(#130)
 

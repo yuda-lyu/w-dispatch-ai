@@ -24,6 +24,11 @@ import createFakeCli from './fakeCliForTest.mjs'
 //   length-then-error 先有text 'cut'與reason length之step_finish, 其後才有錯誤事件, 離開碼1(離開碼非0者不判截斷, 屬一般exec失敗)
 //   two-sessions    先印一個舊session(text 'old text', reason length), 再印新session(text 'latest', reason stop)——模擬execCli內部重試後stdout含多次嘗試
 //   none            不印任何東西(離開碼0)
+//   compacted       任務中途自動壓縮脈絡(2026-12-31; 事件之型別、欄位與先後取自opencode 1.19.6實測): step1(tool-calls) → 摘要'## Objective…'(stop) → 標示(text事件, part.synthetic與metadata.compaction_continue皆true) → 'final answer'(stop)
+//   compacted-length 同compacted, 但最後一步reason length(輸出截斷)
+//   compacted-error 伺服器回報超出脈絡而壓縮: step1 → 錯誤事件ContextOverflowError → 摘要 → 標示 → 'final answer'(stop), 離開碼1(實測即如此)
+//   compact-words   未壓縮而文字與工具輸出含壓縮之字樣: 工具輸出之字串值內含整行標示、模型回覆自行寫出'## Objective'與'compaction_continue'
+//   compacted-once  第一次被呼叫(以--fake-count-file之行數判定)同compacted-error, 其後同stop(供重試後重新判讀之案)
 // 模型名取`-m`之值(無則'fake-model')。
 
 
@@ -46,12 +51,20 @@ let EOL = '\\r\\n'
 if (countFile) {
     fs.appendFileSync(countFile, '1\\n')
 }
+if (scen === 'compacted-once') {
+    scen = fs.readFileSync(countFile, 'utf8').split('\\n').filter((x) => x !== '').length === 1 ? 'compacted-error' : 'stop'
+}
 
 let tk = (total, input, output, reasoning) => ({ total, input, output, reasoning, cache: { write: 0, read: 0 } })
 let ev = (sid, type, extra) => JSON.stringify({ type, timestamp: 1, sessionID: sid, ...extra })
 let text = (sid, t) => ev(sid, 'text', { part: { id: 'p', sessionID: sid, type: 'text', text: t, time: { start: 1, end: 2 } } })
 let stepStart = (sid) => ev(sid, 'step_start', { part: { id: 'p', sessionID: sid, type: 'step-start' } })
 let stepFinish = (sid, reason, tokens) => ev(sid, 'step_finish', { part: { id: 'p', sessionID: sid, type: 'step-finish', reason, tokens, cost: 0 } })
+
+//壓縮脈絡後opencode自行加入之續跑訊息(標示; opencode 1.19.6實測之形狀)
+let CONTINUE = 'Continue if you have next steps, or stop and ask for clarification if you are unsure how to proceed.'
+let compactMark = (sid) => ev(sid, 'text', { part: { id: 'p', messageID: 'm', sessionID: sid, type: 'text', metadata: { compaction_continue: true }, synthetic: true, text: CONTINUE, time: { start: 1, end: 1 } } })
+let toolUse = (sid, output) => ev(sid, 'tool_use', { part: { type: 'tool', tool: 'read', callID: 'c1', state: { status: 'completed', input: { filePath: 'note-a.txt' }, output, metadata: {}, title: 'note-a.txt', time: { start: 1, end: 2 } }, id: 'p', sessionID: sid, messageID: 'm' } })
 
 //steps: [{ texts: [...], reason, tokens }]
 let SC = {
@@ -110,6 +123,37 @@ else if (scen === 'length-then-error') {
     else {
         out += 'cut' + EOL
         err += 'Error: boom after length' + EOL
+    }
+}
+else if (scen === 'compacted' || scen === 'compacted-length' || scen === 'compacted-error') {
+    let summary = '## Objective\\n- synthetic summary'
+    let last = scen === 'compacted-length' ? 'length' : 'stop'
+    let over = scen === 'compacted-error'
+    code = over ? 1 : 0
+    if (json) {
+        out += stepStart(sidA) + EOL + toolUse(sidA, 'alpha line one') + EOL + stepFinish(sidA, 'tool-calls', tk(39020, 39000, 20, 0)) + EOL
+        if (over) {
+            out += ev(sidA, 'error', { error: { name: 'ContextOverflowError', data: { message: 'maximum context length is 40000 tokens' } } }) + EOL
+        }
+        out += stepStart(sidA) + EOL + text(sidA, summary) + EOL + stepFinish(sidA, 'stop', tk(60, 50, 10, 0)) + EOL
+        out += compactMark(sidA) + EOL
+        out += stepStart(sidA) + EOL + text(sidA, 'final answer') + EOL + stepFinish(sidA, last, tk(1005, 1000, 5, 0)) + EOL
+    }
+    else {
+        out += summary + EOL + CONTINUE + EOL + 'final answer' + EOL
+        if (over) {
+            err += 'Error: maximum context length is 40000 tokens' + EOL
+        }
+    }
+}
+else if (scen === 'compact-words') {
+    let words = '## Objective\\n- the field compaction_continue is only mentioned here'
+    if (json) {
+        out += stepStart(sidA) + EOL + toolUse(sidA, 'quoted: ' + compactMark(sidA)) + EOL + stepFinish(sidA, 'tool-calls', tk(20, 10, 10, 0)) + EOL
+        out += stepStart(sidA) + EOL + text(sidA, words) + EOL + stepFinish(sidA, 'stop', tk(30, 20, 10, 0)) + EOL
+    }
+    else {
+        out += words + EOL
     }
 }
 else if (scen === 'two-sessions') {

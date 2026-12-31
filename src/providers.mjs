@@ -686,6 +686,12 @@
 //     ③條數: 內建providers 42 → 40條(oc:opencode/* 10 → 9條; ocgo: 5 → 4條; 未設OPENCODE_GO_KEYS者37 → 36條); 其餘條目之id、內容與相對順序零改動。
 //     原條目欄位: oc:版為model opencode/subq-savant-1.4-free、provider opencode、useStoredAuth false、OC_READONLY、OC_EFFORT; ocgo:版為model opencode-go/subq-savant-1.4-free、provider opencode-go、envVar OPENCODE_GO_KEYS、detectTruncation true、OC_READONLY、OC_EFFORT(兩者皆不帶outputTokenMax)。
 //       實測數據與型錄欄位見上方2026-12-13之收錄紀錄。日後型錄重列且實測可通時, 依收錄檢核重收即可。
+//   2026-12-31之收錄(opencode 1.19.6; 帳本R-OCFREE-2②⑦⑧; 使用者常設規則: 有免費模型即自動實測與收錄; 模型呼叫皆匿名且只送合成無意義內容):
+//     ①型錄: `opencode models opencode --refresh --verbose`列10個cost為0者, 目錄之9條oc:opencode/*皆仍在; 新見crux-alpha-free(release_date 2026-12-30)。匿名GET /zen/v1/models(144個)亦列此款; 公開Go型錄(匿名GET /inference/go/v1/models, 40個)無此款。
+//     ②新增oc:opencode/crux-alpha-free, 置於flint-v1.1-free之後、ocgo:條目之前。型錄欄位、官方原文與實測數據見該條註解: 簡答、推理題各3次全過, read正確, 寫檔被唯讀鎖擋下, 脈絡至1,043,213 token答對而約1,056,000被拒;
+//       圖片輸入2次皆未得回覆(不影響收錄, 如實記載)。匿名REST與對照組皆429, 不收zen:版。外部呼叫合計18次(CLI 16次、REST 2次)。
+//     ③條數: 內建providers 40 → 41條(oc:opencode/* 9 → 10條; ocgo:維持4條; 未設OPENCODE_GO_KEYS者36 → 37條); 其餘條目之id、內容與相對順序零改動。
+//     ④DeepSeek V4.1 Flash換版(代碼不變): 免費版(CLI目錄)與Go版(公開Go型錄)皆已改列DeepSeek V4.1 Flash 1214、release_date 2026-12-14; 脈絡、輸出上限、檔位、單價與月額皆同前, 兩條目只補註解, 未重測。Go版之CLI型錄須帶金鑰, 本輪不帶金鑰故未查。
 //
 // 【使用方式】
 //   import providers from 'w-dispatch-ai/src/providers.mjs'
@@ -847,6 +853,8 @@ let providers = [
         },
         extraArgs: OC_EFFORT,
         //CLI目錄release_date 2026-09-10; 推理模型, context 200000、輸出上限32000、可輸入圖片; 檔位low/high/max。
+        //【2026-12換版, 代碼不變】2026-12-31查CLI目錄(`opencode models opencode --refresh --verbose`, opencode 1.19.6): 名稱「DeepSeek V4.1 Flash 1214 Free」、release_date 2026-12-14; context、輸出上限、圖片輸入與檔位皆同上列。
+        //下列實測與脈絡長度皆為換版前所得, 換版後未重測。
         //實測: 簡答6.9s、推理題6.5s答對、讀檔8.6s正確、寫檔金絲雀6.9s被OC_READONLY擋下未落地(回空字串而ok:true)
         //【脈絡長度(2026-10-19實測, opencode 1.19.3)】非1M: 坊間稱此免費版支援1M(DeepSeek V4.1 Flash原生1M)不成立。
         //以針在乾草堆(針在開頭、問題在結尾)經CLI實測: 伺服器接受至輸入約239K token(239168成功且答對), 約239.9K起
@@ -998,6 +1006,32 @@ let providers = [
     //(oc:opencode/seaglass-alpha-free: 2026-11-30 da762新增〔使用者明示收錄, 僅最小實測〕, 2026-12-13 dai1136因已自官方Console型錄、官方Go型錄與`opencode models --refresh`清單消失而移除〔R-OCFREE-2①第一條件成立; 第二條件因任務書禁呼模型而未驗〕; 收錄時之實測數據與原條目欄位留於檔頭漂移紀錄2026-12-13)
     //(tidepool-alpha-free未收: 2026-11-30 CLI清單與官方文件仍列, 但依條目同形呼叫72.2s後回「Upstream request failed: Model is unavailable.」, 見檔頭2026-11-30漂移紀錄;
     //  2026-12-13 dai1139b依常設規則逐項重測仍失敗〔非隱私考量〕: CLI簡答79.9s、推理題72.6s、read 71.7s、寫檔金絲雀74.1s皆離開碼1(errorType 'exec', 「Upstream request failed: Model is unavailable.」), 匿名與key#1之REST各2次皆約0.3～0.5s回HTTP 400 server_error, 對照組big-pickle為429; 詳檔頭2026-12-13 dai1139b紀錄)
+    //以下crux-alpha-free條目2026-12-31新增(依R-OCFREE-2②⑦⑧實測後收, 見檔頭2026-12-31紀錄): 接在既有最末之oc:opencode/*條目(flint-v1.1-free)之後、ocgo:條目之前; 既有條目不動
+    {
+        id: 'oc:opencode/crux-alpha-free',
+        model: 'opencode/crux-alpha-free',
+        kind: 'opencode',
+        provider: 'opencode',
+        useStoredAuth: false,
+        config: {
+            permission: OC_READONLY,
+        },
+        extraArgs: OC_EFFORT,
+        //CLI目錄(`opencode models opencode --refresh --verbose`, opencode 1.19.6, 2026-12-31): status active、cost全0、release_date 2026-12-30, 推理模型, context 1048576、輸出上限131072、可輸入文字與圖片,
+        //檔位none/low/medium/high/xhigh/max(有high故帶OC_EFFORT); 輸出上限不另設outputTokenMax(1M級, 沿dispatchOpencode預設128000, 同muse-ember-1.1-free)。官方標示限時免費, 名稱為代號, 供應商未公開。
+        //【隱私】官方〈Privacy〉原文(2026-12-31讀取): 「Crux-Alpha Free: Trial use only — do not submit personal or confidential data. During its free period, collected data may be retained and used to improve the model. Hosted outside the US and EU; not available in the US.」;
+        //  〈Free models〉原文(同日): 「Crux-Alpha Free is a stealth model that’s free on OpenCode for a limited time. The team is using this time to collect feedback and improve the model, and your data may be used for training.」; 可送何種資料由使用端自行決定, 本套件不代為取捨。
+        //  官方載明美國不可用: 本機可用不代表他處可用。
+        //【實測】2026-12-31, opencode 1.19.6, 條目原樣(匿名、OC_READONLY、variant high)經resolveProviders＋dispatchAiFallback, OPENCODE_DISABLE_CLAUDE_CODE=1、逾時120秒、合成無意義內容; 耗時為durationMs:
+        //  簡答3次皆回OK(15.9、36.9、12.8s); 推理題3次皆答對(7.8、6.9、5.8s); read工具讀相對路徑原文正確(38.7s);
+        //  寫檔金絲雀2次(13.5、10.7s)皆被唯讀鎖擋下, 檔未落地, 轉接器回ok:false、errorType 'denied'(deniedRule為bash)。
+        //  圖片(PNG, 純色底加四位數字)2次皆未得回覆: 第1次(14.6s)推理紀錄已正確認出底色與數字, 但接著要以bash核對而被唯讀鎖擋下、回空; 第2次(提示不使用工具)至120秒逾時。故只能說收得到圖片輸入, 不能說可用。
+        //【脈絡長度】(針在乾草堆, 本機覆寫limit之output 8000與outputTokenMax 8000, 由伺服器自判; token為伺服器回報之total): 237,365答對(33.3s); 1,043,213(型錄上限之99.5%)答對(該步91.2s),
+        //  其後因超過本機之可用輸入, opencode自動壓縮脈絡再續跑, 整次216.0s、ok:true(結果之compacted可判, 見dispatchOpencode.mjs檔頭【脈絡壓縮之旗標】);
+        //  約1,056,000(依前一點之比例估算)為伺服器所拒: 「[InvalidParameter] Total tokens of multi-modal content and text exceed max message tokens.」(離開碼1; 同一輸入前一次則回429「The inference service is overloaded」)。
+        //  結論: 實際上限在兩者之間, 與型錄相符, 不覆寫limit。1,043,213之輸入加輸出上限8000已逾1,048,576而仍受理, 故未見「輸入＋輸出上限」合計之限制。
+        //REST不收zen:版: 同日匿名POST /inference/openai/v1/chat/completions回429 FreeUsageLimitError, 對照之big-pickle亦同, 不足以區分(同hy4-flash-free之先例)。
+    },
     //══ 以下4條為OpenCode Go(月費訂閱)之CLI類條目(2026-11-03 da65新增8條, Gitea #65; 2026-11-07曾增1條免費期條目、2026-11-10因上游下架移除; 2026-11-30 da762c曾新增hungerg-free與hy4-flash-free、2026-12-01 dai799因上游下架移除; 2026-12-02 dai807首條beam-free因上游下架移除; 2026-12-13 dai1139新增subq-savant-1.4-free、dai1139b改置本群最末; 同日dai1139c移除4條付費款並新增muse-ember-1.1-free為最末; 2026-12-14 dai1148c新增beam-contributor為最末〔會以請求資料訓練, 註解以【訓練資料】標註〕; 2026-12-17 da1295因官方Go型錄已無此id移除muse-ember-1.1-free, 2026-12-24同因移除subq-savant-1.4-free, 見檔頭漂移紀錄; 詳檔頭【OpenCode Go】段, 帳本R-OCGO-1) ══
     //共通: provider為opencode-go(與model前綴同名)、金鑰變數OPENCODE_GO_KEYS(不沿用OPENCODE_KEYS)、須金鑰(不匿名)、唯讀鎖同其餘oc:條目、
     //檔位依CLI型錄(opencode 1.19.5 `opencode models opencode-go --verbose`)逐條核對。不收REST類Go條目(必帶x-opencode-session, 見檔頭)。
@@ -1020,6 +1054,8 @@ let providers = [
         //〔CLI型錄〕release 2026-09-10, 推理, context 1000000、輸出384000、可輸入圖片, 檔位low/high/max。月額$100; 單價$0.15/$0.60(Off-Peak)、$0.30/$1.20(Peak: UTC週一至週五01-04與06-10)。
         //2026-11-30複查(da762c): 公開Go型錄名稱「DeepSeek V4.1 Flash 1017」(release 2026-10-17)、limit.context 1000000、output 384000, 與上列相符; 本條不帶outputTokenMax,
         //請求之max_tokens為min(型錄output 384000, 轉接器預設128000)＝128000(要更長輸出者以patch覆寫); cost.multipliers載平日UTC 01-04與06-10計價×2(UTC+8 09-12、14-18), 型錄中只有本條與deepseek-v4-pro帶此倍率。
+        //【2026-12換版, 代碼不變】2026-12-31查公開Go型錄(匿名GET /inference/go/v1/models): 名稱「DeepSeek V4.1 Flash 1214」(canonical_id deepseek/deepseek-v4.1-flash-1214、release_date 2026-12-14); limit.context 1000000、output 384000、
+        //檔位low/high/max、單價$0.15/$0.60、上述倍率與Go月額$100(Go Plus $200)皆與換版前相同, 仍載不訓練(training false)、零保留(zdr true)。下列〔提出端〕〔本機實測〕皆為換版前所得, 換版後未重測。
         //〔提出端〕簡答7.2s成功。同名免費版oc:opencode/deepseek-v4.1-flash-free脈絡非1M(實測約239K), 本條付費版之實際脈絡上限未測, 不假設為型錄之1M。
         //〔本機實測〕(2026-11-30 da762c, opencode 1.19.6、variant high、OC_READONLY、經resolveProviders＋dispatchAiFallback、key#2〔key#1被quotaGate略過〕; 皆於離峰): 簡答6.1s(回OK)、
         //推理題7.1s答對(47)、read工具讀工作目錄內之檔12.2s原文正確、寫檔金絲雀6.3s被唯讀鎖擋下未落地(errorType:'denied'、deniedTool bash)。使用端外審(C類末位)以pick指名本條即可(見README Go段)。

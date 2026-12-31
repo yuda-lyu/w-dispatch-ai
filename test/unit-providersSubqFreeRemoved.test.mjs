@@ -16,13 +16,14 @@ netGuard()
 //   S1 oc:opencode/subq-savant-1.4-free與ocgo:opencode-go/subq-savant-1.4-free不在目錄, 亦無其他條目之id或model含subq-savant;
 //   S2 使用端仍指名時照「未知條目」之現行規則: pick列入missing(缺Go金鑰時亦非skipped)、patch無作用、不拋錯;
 //   S3 其餘40條之id與相對順序不變;
-//   S4 條數40(oc:opencode/* 9、ocgo: 4、未設OPENCODE_GO_KEYS者36), README「量級感受」句與resolveProviders之JSDoc一致;
+//   S4 條數40(oc:opencode/* 9、ocgo: 4、未設OPENCODE_GO_KEYS者36; 2026-12-31新增crux-alpha-free後為41、10、4、37), README「量級感受」句與resolveProviders之JSDoc一致;
 //   S5 文件: providers.mjs檔頭有同日紀錄(依據、未驗之項、處置、條數、原條目欄位)與原位置之移除註記; README有改版須知、OpenCode Go段與模型表不再列此款;
 //   S6 帳本與現況: 兩份帳本各有同日下架紀錄, 第二條件未驗者列於待補驗清單(帳本與現況兩處同列), 盤點指令之站點全集為4。
 
 
 let GONE = ['oc:opencode/subq-savant-1.4-free', 'ocgo:opencode-go/subq-savant-1.4-free']
 let KEEP = ['oc:opencode/flint-v1.1-free', 'ocgo:opencode-go/beam-contributor']
+let CRUX = 'oc:opencode/crux-alpha-free' //2026-12-31新增
 let ids = providers.map((p) => p.id)
 let read = (rel) => fs.readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 
@@ -78,15 +79,16 @@ describe('內建型錄: 移除上游已下架之subq-savant-1.4-free兩條(2026-
 
     it('S3 移除前之opencode條目去掉此二條後, id與相對順序不變; 其前後之條目因而相鄰', function() {
         let before = IDS_BEFORE.filter((id) => !GONE.includes(id))
-        assert.deepEqual(ids.slice(0, before.length), before)
-        assert.equal(ids[before.length].startsWith('agy:'), true)
+        let now = ids.filter((id) => id !== CRUX) //2026-12-31新增者不屬本檔所守之清單(位置見unit-providersCruxAlphaFree)
+        assert.deepEqual(now.slice(0, before.length), before)
+        assert.equal(now[before.length].startsWith('agy:'), true)
     })
 
-    it('S4 條數: 共40條, oc:opencode/* 9條、ocgo: 4條、未設OPENCODE_GO_KEYS者36條; README「量級感受」句與resolveProviders之JSDoc一致', function() {
+    it('S4 條數: 共41條, oc:opencode/* 10條、ocgo: 4條、未設OPENCODE_GO_KEYS者37條(2026-12-31新增crux-alpha-free前為40、9、4、36); README「量級感受」句與resolveProviders之JSDoc一致', function() {
         let c = countsOf(providers)
-        assert.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 40, go: 4, noGo: 36, ocFree: 9 }, 40, { total: 40, go: 4, noGo: 36 }])
+        assert.deepEqual([c, new Set(ids).size, readmeTotals()], [{ total: 41, go: 4, noGo: 37, ocFree: 10 }, 41, { total: 41, go: 4, noGo: 37 }])
         assert.ok(read('README.md').includes(scaleSentenceOf(c)), 'README「量級感受」句應為: ' + scaleSentenceOf(c))
-        assert.ok(read('src/resolveProviders.mjs').includes('// => 40 [] (設.env已備齊各條目之envVar; 內建條目共40條〔含4條OpenCode Go之ocgo:'))
+        assert.ok(read('src/resolveProviders.mjs').includes('// => 41 [] (設.env已備齊各條目之envVar; 內建條目共41條〔含4條OpenCode Go之ocgo:'))
     })
 
     it('S5 providers.mjs: 檔頭有2026-12-24下架紀錄, 條目原位置各留一行移除註記, 現況句同步', function() {
