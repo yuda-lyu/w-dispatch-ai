@@ -1,6 +1,8 @@
 import get from 'lodash-es/get.js'
 import omit from 'lodash-es/omit.js'
 import { omitOwn, mergeOwn } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
+import { cwdNow } from './toAbsPath.mjs'
 import shaTag from './shaTag.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
@@ -67,6 +69,9 @@ import { isTimeoutLike } from './attemptDeadline.mjs'
 //                       其失敗與keys[]無關，不累計quotaExhausted、不共享略過、不記金鑰冷卻。略過時最終結果為合成之失敗結果(不掛他家轉接器之stdout／stderr／code／pid, skippedFrom標明證據來源)
 //     context-too-long  脈絡過長: 立即結束整個呼叫(不換金鑰、不試後續條目——後續條目的脈絡上限未知, 且同請求換金鑰必然相同), 回error 'CONTEXT_TOO_LONG: …';
 //                       是否改試脈絡更大之條目由呼叫端決定(另以脈絡更大之providers再呼叫)
+//                       **出自opencode條目者例外(2027-01-01, 回饋 #189; 帳本R-OCCONTEXT-1)**: opencode之各條目為不同供應商之不同模型, 脈絡上限各不相同,
+//                       故只跳過該條目(同一條目不換金鑰; outcome與事件皆為'skip-group', 帶failureKind與failureDetail)並續試後續條目; 冷卻與連敗之規則不變(同其他'exec'失敗)。
+//                       失敗結果另帶contextTooLong(本次因此跳過之條目id陣列, 僅有時才有); 最後一筆失敗即為此類者, error另以'CONTEXT_TOO_LONG: '開頭
 //     rate-limit        限流: 既有規則(換下一把; cooldownMs>0時條目冷卻——內建觸發除429與TIMEOUT外新增failureKind為rate-limit者, 令CLI類限流亦不需coolDetect)
 //     overloaded        過載: 既有規則(換下一把; 不冷卻)
 //     key-invalid / no-permission  金鑰無效或無權限: 換下一把, 不冷卻(只影響該把, 不牽連他把)
@@ -218,7 +223,8 @@ import { isTimeoutLike } from './attemptDeadline.mjs'
 
 //fallback層自用之設定鍵, 其餘鍵作為各attempt之共用預設原樣轉傳
 //meta為保留鍵: 呼叫端掛自有資訊(分類/標籤/註記)用, 保證永不轉傳(見檔頭【meta保留鍵】)
-let FALLBACK_KEYS = ['providers', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'shouldStop', 'coolDetect', 'store', 'onEvent', 'meta', 'quotaGate', 'quotaUntilOf', 'goKeyOrder', 'attemptHints']
+//pathBase、entryPathBase為工作流與createAiCaller傳入之內部鍵: 相對路徑之解析基準(本次呼叫之選項、條目; 帳本R-LATEPATH-1), 未給用本函數被呼叫當時之工作目錄
+let FALLBACK_KEYS = ['providers', 'budgetMs', 'minAttemptMs', 'cooldownMs', 'cooldownGrowth', 'cooldownMaxMs', 'coolAfterFails', 'envDown', 'shouldStop', 'coolDetect', 'store', 'onEvent', 'meta', 'quotaGate', 'quotaUntilOf', 'goKeyOrder', 'attemptHints', 'pathBase', 'entryPathBase']
 
 
 //providers條目自用之設定鍵, 其餘鍵(含kind)即該條目之opt原樣轉傳對應轉接器
@@ -703,12 +709,12 @@ function judgeBudgetCut(o) {
  * @param {Function} [opt.quotaUntilOf=null] 輸入訂閱類條目(claude無金鑰者、codex、antigravity)失敗後由完整失敗結果判定「額度重置時刻」之同步函數(r)=>Date|ISO字串|毫秒數|null，有效且在未來即以entry:<id>寫入store.quota並發source為limit-text之quota-skip事件，該條目在重置前之後續呼叫直接略過(逾現在加8天者截斷)；拋錯、回傳Promise、回傳無效值皆視同null；優先於內建之重置時刻判定(claude條目依Claude Code官方額度字樣「You've hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)」與結果之limitUntil；codex條目依結果之limitUntil)；antigravity之額度字樣本套件未內建，須由觀察到字樣的呼叫端注入；本層自用鍵不轉傳；僅對明給id之條目生效，預設null
  * @param {Function} [opt.shouldStop=null] 輸入中止判定函數()=>Boolean，於每次嘗試之間與CLI類spawnGate守門等待中檢查，回傳true即停止遞補回報ABORTED(不中止進行中之嘗試)——供呼叫端於成果已無人接收時(如客戶端斷線)止損；經工作流層原樣轉傳，中止後各後續呼叫進門即回ABORTED令整條工作流快速收束；回調須為同步函數(回傳值恰為true才中止)，拋出例外或回傳Promise(承接其rejection)皆視同false，預設null
  * @param {*} [opt.meta=undefined] 輸入呼叫端自有資訊，保留鍵保證永不轉傳各轉接器，預設undefined
- * @param {Function} [opt.onEvent=null] 輸入事件回調函數(ev)=>{}，ev.type可為'try'、'ok'、'next-key'、'skip-group'、'budget-out'、'aborted'、'quota-skip'(用量達門檻而略過某把金鑰(Go)或某訂閱類條目，未送請求；帶windows、until、cached、error，另帶source：'usage-api'由用量查詢判定、'ledger'由額度帳(store.quota)命中而未查詢、'limit-text'訂閱類條目失敗後由結果文字解析出重置時刻並已入帳〔此事件於該次失敗之後發出，windows為空，該次嘗試之tried照舊〕)、'quota-gate-error'(用量查詢失敗而不擋，帶errorType、code，同一把金鑰或同一讀者家族快取期間內只發一次)、'quota-ledger-void'(Gitea #116：訂閱類條目之額度帳經帳號比對或定期重探而作廢，該次判定改走用量讀者；帶key〔被作廢之帳鍵〕、reason〔'account-changed'登入帳號與入帳時不同、'recheck-below'重探時用量已低於門檻〕、until、source、accountFrom／accountTo〔帳號識別雜湊前8碼或null，不含email〕，先於該次之quota-skip或try事件)、'key-order'(排程第977項：Go條目之多把金鑰依月額度重置時刻排序[goKeyOrder 'monthlyReset']後、該組首個try之前發出一次，帶providerId、mode('monthlyReset')、order[{ keyIndex(金鑰序號，依嘗試順序), resetsAt(月視窗重置時刻ISO字串，查不到為null) }]，不帶金鑰與其指紋；goKeyOrder為'given'、單把金鑰、非Go條目、quotaGate為false時不發)、'cooled'(冷卻觸發，帶error與cooldownMs，僅cooldownMs>0時出現；條目層者每次呼叫每條目至多一則，cooldownMs為本次有效視窗，另帶n與reason('timeout'、'rate-limit'、'detect'、'quota'、'budget'、'streak')，reason為streak時另帶streak、errorType、keys、attempted；沒額度之金鑰冷卻與整組沒額度之條目冷卻另帶scope('key'或'entry')與failureKind)、'budget-cut'(嘗試之逾時被本層期限封頂且整鏈已用盡、差額≥minAttemptMs，帶error、errorType、appliedTimeoutMs、entryTimeoutMs、durationMs；隨即回budget exhausted，不發skip-group／group-exhausted)、'skip-key'(本次呼叫內已知沒額度之金鑰被略過而未送請求，僅Anthropic官方端點條目，帶failureKind與error)、'context-too-long'(脈絡過長，整個呼叫隨即結束，帶failureKind與error)、'group-exhausted'(本組未成交而試完，每次呼叫每組恰一次，位於本組最後一個next-key或skip-group之後、下一組首個try之前；帶keys(有效金鑰數，0代表登入態之單一虛擬金鑰)、attempted(本組實際嘗試數，不含skip-key)、by('all-keys'每把皆換鑰失敗，或'skip-group'以與金鑰無關之失敗收尾)、errorTypes(本組各次嘗試之errorType依序)、error(本組最後一次錯誤)，有failureKind時另帶failureKinds，組內每一把皆沒額度時另帶quotaExhausted: true；成交、預算用盡、中止之組不發，亦不寫入tried)；失敗事件(next-key/skip-group)另帶errorType、stdout(被拒回覆)與stderr(錯誤輸出)供診斷，後兩者於失敗路徑已由轉接器截斷；回調拋出例外或回傳被reject之Promise皆不影響主流程(不等待其結果)，預設null
+ * @param {Function} [opt.onEvent=null] 輸入事件回調函數(ev)=>{}，ev.type可為'try'、'ok'、'next-key'、'skip-group'、'budget-out'、'aborted'、'quota-skip'(用量達門檻而略過某把金鑰(Go)或某訂閱類條目，未送請求；帶windows、until、cached、error，另帶source：'usage-api'由用量查詢判定、'ledger'由額度帳(store.quota)命中而未查詢、'limit-text'訂閱類條目失敗後由結果文字解析出重置時刻並已入帳〔此事件於該次失敗之後發出，windows為空，該次嘗試之tried照舊〕)、'quota-gate-error'(用量查詢失敗而不擋，帶errorType、code，同一把金鑰或同一讀者家族快取期間內只發一次)、'quota-ledger-void'(Gitea #116：訂閱類條目之額度帳經帳號比對或定期重探而作廢，該次判定改走用量讀者；帶key〔被作廢之帳鍵〕、reason〔'account-changed'登入帳號與入帳時不同、'recheck-below'重探時用量已低於門檻〕、until、source、accountFrom／accountTo〔帳號識別雜湊前8碼或null，不含email〕，先於該次之quota-skip或try事件)、'key-order'(排程第977項：Go條目之多把金鑰依月額度重置時刻排序[goKeyOrder 'monthlyReset']後、該組首個try之前發出一次，帶providerId、mode('monthlyReset')、order[{ keyIndex(金鑰序號，依嘗試順序), resetsAt(月視窗重置時刻ISO字串，查不到為null) }]，不帶金鑰與其指紋；goKeyOrder為'given'、單把金鑰、非Go條目、quotaGate為false時不發)、'cooled'(冷卻觸發，帶error與cooldownMs，僅cooldownMs>0時出現；條目層者每次呼叫每條目至多一則，cooldownMs為本次有效視窗，另帶n與reason('timeout'、'rate-limit'、'detect'、'quota'、'budget'、'streak')，reason為streak時另帶streak、errorType、keys、attempted；沒額度之金鑰冷卻與整組沒額度之條目冷卻另帶scope('key'或'entry')與failureKind)、'budget-cut'(嘗試之逾時被本層期限封頂且整鏈已用盡、差額≥minAttemptMs，帶error、errorType、appliedTimeoutMs、entryTimeoutMs、durationMs；隨即回budget exhausted，不發skip-group／group-exhausted)、'skip-key'(本次呼叫內已知沒額度之金鑰被略過而未送請求，僅Anthropic官方端點條目，帶failureKind與error)、'context-too-long'(脈絡過長，整個呼叫隨即結束，帶failureKind與error；出自opencode條目者不發此事件，發'skip-group'並續試後續條目)、'group-exhausted'(本組未成交而試完，每次呼叫每組恰一次，位於本組最後一個next-key或skip-group之後、下一組首個try之前；帶keys(有效金鑰數，0代表登入態之單一虛擬金鑰)、attempted(本組實際嘗試數，不含skip-key)、by('all-keys'每把皆換鑰失敗，或'skip-group'以與金鑰無關之失敗收尾)、errorTypes(本組各次嘗試之errorType依序)、error(本組最後一次錯誤)，有failureKind時另帶failureKinds，組內每一把皆沒額度時另帶quotaExhausted: true；成交、預算用盡、中止之組不發，亦不寫入tried)；失敗事件(next-key/skip-group)另帶errorType、stdout(被拒回覆)與stderr(錯誤輸出)供診斷，後兩者於失敗路徑已由轉接器截斷；回調拋出例外或回傳被reject之Promise皆不影響主流程(不等待其結果)，預設null
  * @param {Number} [opt.timeoutMs=300000] 輸入各attempt共用之逾時毫秒，須為1至2147483647之整數(計時器上限，可為數字字串)，條目可覆寫，非預期之輸入(含超過上限、Infinity、小數、0、負數、'0x10'、包裝物件)視為未給而用預設，不夾至上限、不報錯，全套件統一預設300000
  * @param {String|Function} [opt.validate=undefined] 輸入各attempt共用之stdout驗證規則(同dispatch functions之validate，自訂函數可回傳Promise)，條目可覆寫，預設undefined
  * @param {Boolean} [opt.acceptTruncated=false] 輸入是否接受REST文字類轉接器回報之截斷內容布林值(原樣轉傳轉接器)，1.0.37起截斷於validate之前判失敗，validate內含搶救策略者須給true，預設false
  * @param {Number} [opt.maxRetries=0] 輸入各attempt共用之同家重試次數非負整數(0至4294967295之整數或其十進位數字字串，Infinity、小數、負數、'0x10'與超過上限者視為未給)，韌性建議交給換家而非重試同一家，預設0；opencode條目遇`database is locked`(本機資料庫鎖競爭)之快速失敗另由轉接器層多重試一次，不佔此次數(見runExecCli.mjs檔頭【暫時性錯誤重試】)，仍失敗才換家
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，除execCli既有欄位(ok、stdout、stderr、code、error、durationMs、attempts、pid)外，追加providerId(實際使用之群組)、keyIndex(實際使用之金鑰索引，無keys時為null)、kind、model、tried(全部嘗試歷程陣列，成功時亦回傳；失敗項含errorType、stdout與stderr供診斷被拒原因)；失敗結果帶機器可讀之errorType(一覽見getErrorType.mjs檔頭)；api類轉接器提供usage(token用量)時原樣流出於結果與tried各項，CLI類無此欄；REST文字類轉接器另帶finishReason與truncated(是否截斷)，同樣流出於結果與tried各項；api-anthropic與claude帶key之失敗另帶failureKind／failureDetail(細分類，見檔頭【failureKind處置】，流出於結果與tried各項)，tried之outcome另有'budget-cut'(見事件budget-cut)；最終失敗結果(含budget-out、budget-cut、中止之提前返回)在有供應商整組皆沒額度時另帶quotaExhausted(供應商id陣列)，整鏈皆敗且envDown回true時另帶envDown: true，且最後一筆為該情形時error為'QUOTA_EXHAUSTED: …'、為脈絡過長時為'CONTEXT_TOO_LONG: …'(此時整個呼叫已結束)、為呼叫方式或環境錯誤時為'ENV_ERROR: …'；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，除execCli既有欄位(ok、stdout、stderr、code、error、durationMs、attempts、pid)外，追加providerId(實際使用之群組)、keyIndex(實際使用之金鑰索引，無keys時為null)、kind、model、tried(全部嘗試歷程陣列，成功時亦回傳；失敗項含errorType、stdout與stderr供診斷被拒原因)；失敗結果帶機器可讀之errorType(一覽見getErrorType.mjs檔頭)；api類轉接器提供usage(token用量)時原樣流出於結果與tried各項，CLI類無此欄；REST文字類轉接器另帶finishReason與truncated(是否截斷)，同樣流出於結果與tried各項；api-anthropic與claude帶key之失敗，以及opencode之免費池或訂閱額度用盡、免費層限流、脈絡超限，另帶failureKind／failureDetail(細分類，見檔頭【failureKind處置】，流出於結果與tried各項)，tried之outcome另有'budget-cut'(見事件budget-cut)；最終失敗結果(含budget-out、budget-cut、中止之提前返回)在有供應商整組皆沒額度時另帶quotaExhausted(供應商id陣列)，有opencode條目因脈絡超限而被跳過時另帶contextTooLong(供應商id陣列)，整鏈皆敗且envDown回true時另帶envDown: true，且最後一筆為該情形時error為'QUOTA_EXHAUSTED: …'、為脈絡過長時為'CONTEXT_TOO_LONG: …'(出自claude、api-anthropic者未試後續條目即結束；出自opencode者為整鏈皆敗)、為呼叫方式或環境錯誤時為'ENV_ERROR: …'；本函數不會reject
  * @example
  * //need opencode, claude, codex cli in system PATH
  *
@@ -791,11 +797,21 @@ async function dispatchAiFallback(prompt, opt = {}) {
         return { ...getErrorResult(`providers is not readable: ${REASON_UNREADABLE}`), tried: [] } //固定詞彙, 不轉述例外文字(V20/K9; 2026-12-15 da1221第7項)
     }
 
+    //pathBase、entryBase, 相對路徑於呼叫當時定案之基準(帳本R-LATEPATH-1): 各次嘗試在前一次嘗試、額度查詢等等待之後, 期間使用端切換工作目錄不得令其後之嘗試落到他處
+    let pathBase = get(opt, 'pathBase', null)
+    if (!isestr(pathBase)) {
+        pathBase = cwdNow()
+    }
+    let entryBase = get(opt, 'entryPathBase', null)
+    if (!isestr(entryBase)) {
+        entryBase = pathBase
+    }
+
     //條目為呼叫端物件: 於冷卻重排與逐組迴圈之前一次物化(只讀一次, 重排與嘗試共用同一副本), 不可讀者記下訊息(以原陣列索引標示),
     //於迴圈中以params失敗(與kind無效同為整組跳過), 不reject
     providers = providers.map(([p, i]) => {
         let r = readCallerObj(p, `providers[${i}]`)
-        return r.ok ? r.value : Object.assign(Object.create(null), { [ENTRY_ERR]: r.msg }) //無原型(不可讀之條目亦不被污染之Object.prototype影響)
+        return r.ok ? fixPaths(r.value, entryBase) : Object.assign(Object.create(null), { [ENTRY_ERR]: r.msg }) //無原型(不可讀之條目亦不被污染之Object.prototype影響)
     })
     if (providers.length === 0) {
         return { ...getErrorResult('providers must be a non-empty array'), tried: [] }
@@ -863,7 +879,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
     //sharedOpt, 剔除fallback層自用鍵後作為各attempt共用預設, 條目覆寫之
     //(無原型: lodash omit之結果為一般物件, 其後讀未給之鍵會讀到被污染之Object.prototype; 2026-12-14 dai1158第1158、1159項)
-    let sharedOpt = omitOwn(opt, FALLBACK_KEYS)
+    let sharedOpt = fixPaths(omitOwn(opt, FALLBACK_KEYS), pathBase)
 
     //quotaGate(用量門檻: OpenCode Go見goQuotaGate.mjs, 訂閱類claude／codex／antigravity見subQuotaGate.mjs): 呼叫層設定, 條目之同名鍵覆寫; 為本層自用鍵, 不轉傳轉接器
     let quotaGateRaw = get(opt, 'quotaGate', undefined)
@@ -895,8 +911,14 @@ async function dispatchAiFallback(prompt, opt = {}) {
     let cooledIds = new Set()
     let attemptsSent = 0 //本次呼叫實際送出之嘗試數(不含未送出之params／spawn／aborted; 供鏈首例外與envDown之「有實際嘗試」——terra F04)
 
-    //withQuota, 提前返回亦帶已累積之quotaExhausted(budget-out、budget-cut、中止; 脈絡過長路徑原已帶)
-    let withQuota = (out) => (exhaustedKeys.size > 0 ? { ...out, quotaExhausted: [...exhaustedKeys.keys()] } : out)
+    let contextIds = new Set() //因脈絡超限而跳過之opencode條目id
+
+    //withSkipped, 失敗結果(含budget-out、budget-cut、中止、脈絡過長之提前返回)皆帶已累積之quotaExhausted與contextTooLong, 各僅有時才帶
+    let withSkipped = (out) => ({
+        ...out,
+        ...(exhaustedKeys.size > 0 ? { quotaExhausted: [...exhaustedKeys.keys()] } : {}),
+        ...(contextIds.size > 0 ? { contextTooLong: [...contextIds] } : {}),
+    })
 
     //coolNow, 以同一規則寫入條目冷卻(cooling.mjs之applyCool; 本次已+1者不再+1)並寫回, 回傳寫入結果或null
     let coolNow = (id, reason) => {
@@ -1063,7 +1085,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             if (stopRequested()) {
                 emit({ type: 'aborted', providerId: id, keyIndex: null, keyId: id })
                 tried.push({ providerId: id, keyIndex: null, keyId: id, outcome: 'aborted' })
-                return withQuota({ ...getErrorResult('ABORTED', 'aborted'), tried })
+                return withSkipped({ ...getErrorResult('ABORTED', 'aborted'), tried })
             }
 
             //keyIndex, 無keys時為null
@@ -1102,7 +1124,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
                 if (remaining0 < minAttemptMs) {
                     emit({ type: 'budget-out', providerId: id, keyIndex, keyId, remainingMs: remaining0 })
                     tried.push({ providerId: id, keyIndex, keyId, outcome: 'budget-out' })
-                    return withQuota({ ...getErrorResult('budget exhausted', 'budget'), tried })
+                    return withSkipped({ ...getErrorResult('budget exhausted', 'budget'), tried })
                 }
             }
 
@@ -1178,6 +1200,9 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
             //attemptOpt, 共用預設 <- 條目覆寫 <- 本把金鑰
             let attemptOpt = mergeOwn(sharedOpt, entryOpt) //同entryAttemptOpt(undefined視為未給; 無原型)
+            if (isestr(kind) && Object.hasOwn(KIND_CLI, kind) && get(attemptOpt, 'cwd', null) === null && pathBase !== null) {
+                attemptOpt.cwd = pathBase //未給cwd者固定為呼叫當時之工作目錄, 不隨各次嘗試當時者改變
+            }
             if (nk > 0) {
                 attemptOpt.key = keys[keyIndex]
             }
@@ -1193,7 +1218,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
                 if (remaining < minAttemptMs) {
                     emit({ type: 'budget-out', providerId: id, keyIndex, keyId, remainingMs: remaining })
                     tried.push({ providerId: id, keyIndex, keyId, outcome: 'budget-out' })
-                    return withQuota({ ...getErrorResult('budget exhausted', 'budget'), tried })
+                    return withSkipped({ ...getErrorResult('budget exhausted', 'budget'), tried })
                 }
                 effTimeout = Math.min(effTimeout, remaining)
 
@@ -1243,7 +1268,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
             if (r.ok !== true && r.errorType === 'aborted') {
                 emit({ type: 'aborted', providerId: id, keyIndex, keyId })
                 tried.push({ providerId: id, keyIndex, keyId, outcome: 'aborted' })
-                return withQuota({ ...getErrorResult('ABORTED', 'aborted'), tried })
+                return withSkipped({ ...getErrorResult('ABORTED', 'aborted'), tried })
             }
 
             //成功, 推進游標(額度均攤)並回傳; 任一次成功立即解除該家冷卻(刪紀錄, n歸零)與持久連敗
@@ -1291,7 +1316,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
                         emit({ type: 'cooled', providerId: id, keyIndex, keyId, error: r.error, cooldownMs: w.cooldownMs, n: w.rec.n, reason: 'budget', renewed: w.renewed })
                     }
                 }
-                return withQuota({ ...getErrorResult('budget exhausted', 'budget'), tried })
+                return withSkipped({ ...getErrorResult('budget exhausted', 'budget'), tried })
             }
 
             //失敗分流
@@ -1314,21 +1339,25 @@ async function dispatchAiFallback(prompt, opt = {}) {
                 fk = ''
             }
 
-            //脈絡過長: 同一請求換金鑰、換同脈絡上限之條目結果必然相同, 且後續條目之脈絡上限未知——立即結束整個呼叫並回明確錯誤, 是否改試更大脈絡之條目由呼叫端決定
-            if (fk === 'context-too-long') {
+            //脈絡過長: 同一請求換金鑰、換同脈絡上限之條目結果必然相同, 且後續條目之脈絡上限未知——立即結束整個呼叫並回明確錯誤, 是否改試更大脈絡之條目由呼叫端決定;
+            //出自opencode條目者只跳過該條目(下方整組跳過), 續試後續條目(見檔頭【failureKind處置】)
+            let isContextSkip = fk === 'context-too-long' && kind === 'opencode'
+            if (isContextSkip) {
+                contextIds.add(id)
+            }
+            else if (fk === 'context-too-long') {
                 let evx = { providerId: id, keyIndex, keyId, error: r.error, errorType: r.errorType, ...fkOf(r), stdout: r.stdout, stderr: r.stderr }
                 emit({ type: 'context-too-long', ...evx })
                 tried.push({ ...evx, outcome: 'context-too-long', durationMs: r.durationMs, ...(r.usage !== undefined ? { usage: r.usage } : {}), ...finOf(r) })
                 let why = (isestr(r.failureDetail) && r.failureDetail !== '') ? r.failureDetail : r.error
 
                 //先前已確認額度用盡之供應商仍附上(2026-10-25外審二#5: 提前返回不得遺失已累積之quotaExhausted)
-                return {
+                return withSkipped({
                     ...r,
                     error: `CONTEXT_TOO_LONG: ${why} (not retried with other keys or providers; retry with a smaller prompt or a provider with a larger context window)`,
-                    ...(exhaustedKeys.size > 0 ? { quotaExhausted: [...exhaustedKeys.keys()] } : {}),
                     ...lastMeta,
                     tried,
-                }
+                })
             }
 
             //沒額度: 記入本次呼叫之deadKeys(Anthropic官方端點範圍內, 後續條目略過該把); cooldownMs>0時另記金鑰冷卻(指紋, 不存金鑰本體)令之後的呼叫中該把降至組內最後;
@@ -1392,9 +1421,9 @@ async function dispatchAiFallback(prompt, opt = {}) {
 
             //失敗事件與tried一併帶被拒回覆(stdout)與錯誤輸出(stderr), 供呼叫端診斷失敗原因
             //(如驗證失敗時模型究竟回了什麼); 兩者於失敗路徑已由轉接器截斷(≤500/1000字元), 不會過大
-            if (!isKeyQuota && (isKeyIndependentFail(r) || isAdapterQuota)) {
+            if (!isKeyQuota && (isKeyIndependentFail(r) || isAdapterQuota || isContextSkip)) {
 
-                //與金鑰無關, 整組跳過(含轉接器回報之免費池用盡: 改派下一條目, 不試組內其他金鑰);
+                //與金鑰無關, 整組跳過(含轉接器回報之免費池用盡與opencode條目之脈絡超限: 改派下一條目, 不試組內其他金鑰);
                 //金鑰層級之額度用盡(isKeyQuota, 訂閱到頂)先於上列判定、不在此, 走下方換下一把——該結果已由錯誤列確認為該把訂閱之額度, 即使error因終止失敗而以TIMEOUT開頭
                 //或帶截斷旗標, 其成因亦非「同服務卡住」或「換鑰結果必然相同」(外審terra #2／#4)
                 emit({ type: 'skip-group', providerId: id, keyIndex, keyId, error: r.error, errorType: r.errorType, ...fkOf(r), stdout: r.stdout, stderr: r.stderr })
@@ -1534,10 +1563,7 @@ async function dispatchAiFallback(prompt, opt = {}) {
         }
     }
 
-    //額度用盡之供應商(僅有時才帶此鍵)與明確錯誤: 最後一筆失敗為沒額度且其條目整組皆沒額度→QUOTA_EXHAUSTED; 為呼叫方式或環境錯誤→ENV_ERROR
-    if (exhaustedKeys.size > 0) {
-        out.quotaExhausted = [...exhaustedKeys.keys()]
-    }
+    //明確錯誤: 最後一筆失敗為沒額度且其條目整組皆沒額度→QUOTA_EXHAUSTED; 為呼叫方式或環境錯誤→ENV_ERROR; 為脈絡超限(opencode條目)→CONTEXT_TOO_LONG
     let lfk = get(r, 'failureKind', '')
     let ldetail = (isestr(r.failureDetail) && r.failureDetail !== '') ? r.failureDetail : r.error
     if (lfk === 'no-credit' && lastMeta && exhaustedKeys.has(lastMeta.providerId)) {
@@ -1546,7 +1572,10 @@ async function dispatchAiFallback(prompt, opt = {}) {
     else if (lfk === 'env-error') {
         out.error = `ENV_ERROR: ${ldetail}`
     }
-    return out
+    else if (lfk === 'context-too-long') {
+        out.error = `CONTEXT_TOO_LONG: ${ldetail} (all entries failed; retry with a smaller prompt or a provider with a larger context window)`
+    }
+    return withSkipped(out)
 }
 
 

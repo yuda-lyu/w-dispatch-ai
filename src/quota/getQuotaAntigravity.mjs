@@ -19,6 +19,7 @@ import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
 import { mergeOwn } from '../ownObj.mjs'
+import toAbsPath from '../toAbsPath.mjs'
 import { REASON_UNEXPECTED } from '../callUserFn.mjs'
 
 
@@ -310,8 +311,8 @@ async function runQuery(email, opt, t0) {
     //timeoutMs
     let timeoutMs = readTimerMs(opt, 'timeoutMs', DEFAULT_TIMEOUT_MS)
 
-    //cwd
-    let cwd = rcwd.value === null ? os.tmpdir() : rcwd.value
+    //cwd, 於呼叫當時定案(帳本R-LATEPATH-1: 版本探測之後才起查詢)
+    let cwd = rcwd.value === null ? os.tmpdir() : toAbsPath(rcwd.value)
 
     //checkVersion與withCredits
     let checkVersion = get(opt, 'checkVersion', true) !== false

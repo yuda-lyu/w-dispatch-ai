@@ -30,7 +30,7 @@
 - 已知限制:①`execCli` 自理之非驗證失敗重試(`maxRetries>0` 且未給 `validate`)不重新守門,整輪只守一次(驗證不過而重試者每次重守;測試「已知限制」案釘住現況);②預約票為提示非鎖,兩行程「讀票→寫票」落在同一毫秒內仍可能各放行;③預約為保守估計(假設放行後無行程結束),放行後 `settleMs` 內若他個行程恰好結束,空出之名額至多晚 `settleMs` 才被取用(實機:`pollMs 1000` 時約 3 秒;預設 `pollMs 10000` 下輪詢本身平均即晚 5 秒,此影響次要);④claude／codex 之真實派工 CPU 與 agy 之 CPU 未測;⑤非 Windows(`ps`)路徑只以夾具測試、未在實機驗;⑥守門只數 image 名稱:同機他人之同名行程亦計入(此為設計:機器級);⑦等待最長 `gateWaitMaxMs`(預設 10 分鐘)後放行,故機器持續滿載時上限形同「每個呼叫至多延後 10 分鐘」而非拒絕;⑧預約票資料夾預設在 `os.tmpdir()`:Windows 為各使用者私有之 Temp,共用 `/tmp` 之多使用者機器上他人可寫入偽票令本機最長延後 `gateWaitMaxMs`(其後 fail-open 放行,他人本即能以多開 `opencode` 造成同樣延後),該情境請 `ticketDir: false` 或指向私有資料夾.
 - 盤點指令:`Grep "spawnGateKind" src/`(站點全集 5:四個轉接器＋`runExecCli`);`Grep "cliSpawnGate" src/`;`Grep "spawnGate" README.md`;`node tmp/da67/diffBehavior.mjs`(與 HEAD 逐位元比對,收於證據夾 `scripts/`);`node tmp/da67/measureBaseline.mjs`、`measureOverhead.mjs`、`realBatch.mjs`、`realCross.mjs`(實測腳本).
 - 判準:已套＝四個轉接器皆傳 `spawnGateKind` 且 `runExecCli` 於無 validate 路徑與驗證重試迴圈每次 spawn 前守門;未套＝轉接器漏傳 kind、`spawnGate` 被轉傳進 `execCli`、守門未運作時改動 `timeoutMs`、結果在未等待時多欄位;刻意不套＝REST 類、claude／codex／antigravity 預設限制、`execCli` 自理重試之逐次守門.
-- 對應測試:`test/unit-cliSpawnGate.test.mjs`(解析與預設值、tasklist／ps 解析、`createCountCli`、`createCpuSampler`、守門行為〔issue §4 之行程數 3／2、CPU 0.95／0.5、RAM 0.9／0.5、逾時 fail-open〕、fail-open 各形、整批併發離散事件模擬、取樣後重查、跨行程預約票)、`test/unit-spawnGateDeadlineEarlier.test.mjs`(排程第 417 項:使用端自給期限與遞補層期限取早,見 R-COOL-5)、`test/unit-cliSpawnGateAdapters.test.mjs`(四家接點、每次驗證重試重守門、已知限制、`budgetMs` 計入與 `shouldStop` 中止、遞補層與 `createAiCaller` 傳遞)、`test/api-cliSpawnGateReal.test.mjs`(真實 `tasklist`／`ps` 與 RAM、CPU 取樣;環境不足略過)、`test/tools/spawnGateWorldForTest.mjs`.
+- 對應測試:`test/unit-cliSpawnGate.test.mjs`(解析與預設值、tasklist／ps 解析、`createCountCli`、預設取樣之接線、守門行為〔issue §4 之行程數 3／2、CPU 0.95／0.5、RAM 0.9／0.5、逾時 fail-open〕、fail-open 各形、整批併發離散事件模擬、取樣後重查、跨行程預約票)、`test/unit-spawnGateDeadlineEarlier.test.mjs`(排程第 417 項:使用端自給期限與遞補層期限取早,見 R-COOL-5)、`test/unit-cliSpawnGateAdapters.test.mjs`(四家接點、每次驗證重試重守門、已知限制、`budgetMs` 計入與 `shouldStop` 中止、遞補層與 `createAiCaller` 傳遞)、`test/api-cliSpawnGateReal.test.mjs`(真實 `tasklist`／`ps` 與 RAM、CPU 取樣;環境不足略過)、`test/tools/spawnGateWorldForTest.mjs`.
 
 ## R-SPAWNGATE-2 OpenCode Go 用量冷卻(`quotaGate`)
 
@@ -84,3 +84,13 @@
 | 等價 | Q16 `percent` 數字字串不轉換(`Number(' 96 ')` 本即去空白) | 無法被抓到(等價) |
 
 首輪存活之處置:X07 → 新增測試「驗證重試時第二次守門被 shouldStop 中止」(`unit-cliSpawnGateAdapters`)後重跑 `X0*` 7 個全 killed;Q16 → 判等價,不改測試.另有一項非變異之發現:`diffBehavior` 前先以變異 X04 + 專屬測試釘住「守門未運作時 `timeoutMs` 原值不動」(否則 `deadlineAt − Date.now()` 會使修前相同之結果差幾毫秒).
+
+## R-SPAWNGATE-10 整機 CPU 與記憶體改用 `w-sysmonitor` 讀取(2027-01-01 dd2074)
+
+1. **不自寫取樣**:CPU 用 `w-sysmonitor` 之 `createCpuSampler`(預設窗 1000 ms、不足 300 ms 重用、10 秒內取差,與原自寫者同值),取樣器存於狀態物件 `state.cpu`;記憶體用 `getMemUsage` 之 `usedRatio`.依賴列於 `dependencies`.
+2. **判定、預設值、訊息不變**:以相同之整機讀數與假時鐘對拍新舊兩版,放行次序與等待逐值相同(400 組隨機情境);兩版之比例因算式不同,末位浮點可差,不影響判定.
+3. **匯出**:`src/cliSpawnGate.mjs` 不再匯出 `createCpuSampler`(主入口本即未匯出;已查下游與技能皆無取用).
+4. **行為差異**:毫秒鍵只收 1 以上之整數(本庫內無傳入者);時鐘倒退時重新取窗,不沿用舊值;macOS 之已用比例改為不含可回收快取.
+5. **macOS 之 RAM 門檻預設是否改為啟用——只評估,未改**:原預設關,是因 `os.freemem()` 含可回收快取而比例偏高.`getMemUsage` 已改由 `vm_stat` 與 `sysctl` 計算,此理由大致消失;但該算法尚無實機輸出可核對,且兩指令失敗時退回 `os.freemem()`,會偏高而使派工白等(至多 `gateWaitMaxMs`).**建議**:取得一台 macOS 實機之讀數與「活動監視器」比對相符後,再改為與其他平台同為 0.85.
+- 盤點指令:`rg -n "os\.cpus|os\.freemem|os\.totalmem|w-sysmonitor" src` → 只有 `cliSpawnGate.mjs` 之兩列匯入、核心數(`maxCli` 預設)與註解.
+- 對應測試:`test/unit-cliSpawnGate.test.mjs`(〈預設取樣之接線〉〈預設取樣讀不出使用率〉與〈預設取樣與預設門檻〉5 案)、`test/unit-ownOptSites.test.mjs`、`test/api-cliSpawnGateReal.test.mjs`.

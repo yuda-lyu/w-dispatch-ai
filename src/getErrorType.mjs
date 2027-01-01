@@ -73,7 +73,8 @@ import { failReasonOf, isTimeoutFail } from './failReason.mjs'
 //   故api-anthropic之全部失敗結果與claude在API金鑰在場(key，或opt.env.ANTHROPIC_API_KEY)且已進入執行階段之失敗結果另帶failureKind
 //   ('no-credit'｜'context-too-long'｜'rate-limit'｜'overloaded'｜'key-invalid'｜'no-permission'｜'network'｜'env-error'｜'other')與failureDetail,
 //   判準、依據與未實測者見failureKind.mjs檔頭。errorType之值域與判準不因此改變(本檔一覽仍適用); 其他kind與成功結果無failureKind——
-//   例外(2026-11-15 Gitea #156): dispatchOpencode於主要請求之免費池用盡／免費層429而終止子行程時帶failureKind('no-credit'／'rate-limit', 判準見opencodeLimit.mjs), 其餘opencode失敗無此欄。
+//   例外(2026-11-15 Gitea #156): dispatchOpencode於主要請求之免費池用盡／免費層429而終止子行程時帶failureKind('no-credit'／'rate-limit', 判準見opencodeLimit.mjs),
+//   於提示詞逾模型脈絡而被伺服器拒收時帶'context-too-long'(errorType仍為'exec'; 2027-01-01 回饋 #189, 判準見opencodeContext.mjs), 其餘opencode失敗無此欄。
 //   遞補層(dispatchAiFallback)依failureKind處置(見其檔頭【failureKind處置】), 本檔getErrorType不產生failureKind。
 
 

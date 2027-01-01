@@ -63,6 +63,12 @@ describe('dispatchAntigravity', function() {
         assert.strict.deepEqual(r, rr)
     })
 
+    it('argv路徑: 呼叫端給之opt.input為轉接器自用鍵而不轉傳, 子行程之stdin為空', async function() {
+        let t = await dispatchAntigravity('abc', { exe: fake.exe, promptVia: 'argv', input: 'leak' })
+        let o = JSON.parse(t.stdout)
+        assert.strict.deepEqual([t.ok, o.args[o.args.length - 1], o.stdin], [true, 'abc', ''])
+    })
+
     it('轉義膨脹突破命令列上限時(spawn同步拋ENAMETOOLONG)回傳錯誤結果物件不reject, errorType為spawn且attempts為1', async function() {
         //規格: README errorType表之spawn列(命令列過長屬子進程未能啟動); attempts為實際嘗試次數(帳本R-SPAWN-1)
         //29000個引號長度過前置檢查, 但spawn轉義後約58000字元 → 同步拋ENAMETOOLONG, wsemi>=1.9.15由execCli以結果物件回報(實際嘗試1次)

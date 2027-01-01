@@ -1,5 +1,7 @@
 import get from 'lodash-es/get.js'
 import { omitOwn } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
+import toAbsPath from './toAbsPath.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
@@ -176,7 +178,7 @@ async function dispatchCodex(prompt, opt = {}) {
     let timeoutMs = readTimerMs(opt, 'timeoutMs', dfTimeoutMs)
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
-    let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項)
+    let optCli = fixPaths(omitOwn(opt, OWN_KEYS)) //無原型(2026-12-14 dai1158 第1159項)
     if (renv.env !== null) {
         optCli.env = renv.env
     }
@@ -230,13 +232,15 @@ async function dispatchCodex(prompt, opt = {}) {
         return getErrorResult(rclean.err)
     }
     let cleanOn = rclean.value !== false
-    let cwdEff = rcwd.value === null ? process.cwd() : rcwd.value
+    //cwdEff(與optCli內之ticketDir)於呼叫當時定案(帳本R-LATEPATH-1): 下方列舉ref須等待, 其後之派工與收尾刪除須與列舉為同一處
+    let cwdEff = rcwd.value === null ? process.cwd() : toAbsPath(rcwd.value)
     let before = cleanOn ? await listCodexRefs(cwdEff) : { ok: false, refs: new Set() }
 
     //execCli(經runExecCli: 自訂validate拋錯視同驗證失敗、失敗結果補上機器可讀之errorType, 見runExecCli.mjs), prompt一律走stdin
     //spawnGate(使用端給之守門設定, 原樣留在optCli)與spawnGateKind交runExecCli於每次spawn前守門(見cliSpawnGate.mjs; codex預設不限)
     let r = await runExecCli(exe, args, {
         ...optCli,
+        cwd: cwdEff,
         input: prompt,
         timeoutMs,
         spawnGateKind: 'codex',

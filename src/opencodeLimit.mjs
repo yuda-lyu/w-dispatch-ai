@@ -133,6 +133,40 @@ function reasonOf(f) {
 
 
 /**
+ * 判斷日誌欄位是否為主要請求之ERROR列：level為ERROR、有agent欄且非title(標題用小模型之附帶請求)、mode欄若存在須為primary(子代理之列不代表主要請求)
+ *
+ * @param {Object} f 輸入parseLogFields之回傳
+ * @returns {Boolean} 回傳是否為主要請求之ERROR列布林值
+ */
+function isMainError(f) {
+    let agent = f.agent || ''
+    if (f.level !== 'ERROR' || agent === '' || agent === 'title') {
+        return false
+    }
+    return !Object.prototype.hasOwnProperty.call(f, 'mode') || f.mode === 'primary'
+}
+
+
+/**
+ * 取本次嘗試之ERROR列中，主要請求之最後一列之原因文字(供opencodeContext.mjs判讀)
+ *
+ * @param {Array} lines 輸入ERROR列字串陣列(createLimitWatch之errorLines()；已去色碼)
+ * @returns {String} 回傳原因字串，無主要請求之列為空字串
+ * @example
+ *
+ * import { mainErrorText } from './src/opencodeLimit.mjs'
+ *
+ * console.log(mainErrorText(['level=ERROR agent=build mode=primary error.error="AI_APICallError: boom"', 'level=ERROR agent=title error.error="x"']))
+ * // => 'AI_APICallError: boom'
+ *
+ */
+function mainErrorText(lines) {
+    let f = lines.map(parseLogFields).filter(isMainError).pop()
+    return f === undefined ? '' : reasonOf(f)
+}
+
+
+/**
  * 去ANSI色碼與行尾CR
  *
  * @param {String} raw 輸入原始行
@@ -204,16 +238,10 @@ function classifyLimitLine(raw) {
         return null
     }
     let f = parseLogFields(cleanLine(raw))
-    if (f.level !== 'ERROR') {
+    if (!isMainError(f)) {
         return null
     }
-    let agent = f.agent || ''
-    if (agent === '' || agent === 'title') {
-        return null
-    }
-    if (Object.prototype.hasOwnProperty.call(f, 'mode') && f.mode !== 'primary') {
-        return null
-    }
+    let agent = f.agent
     let providerID = f.providerID || ''
     if (providerID !== LIMIT_PROVIDER && providerID !== GO_PROVIDER) {
         return null
@@ -424,4 +452,4 @@ function upstreamFromLines(lines, q = {}) {
 }
 
 
-export { LIMIT_PROVIDER, GO_PROVIDER, LINE_MAX, KEEP_LINES, parseLogFields, parseGoLimit, classifyLimitLine, printLogsOn, logFlagsToAdd, createLimitWatch, upstreamFromLines }
+export { LIMIT_PROVIDER, GO_PROVIDER, LINE_MAX, KEEP_LINES, parseLogFields, parseGoLimit, classifyLimitLine, printLogsOn, logFlagsToAdd, createLimitWatch, mainErrorText, upstreamFromLines }

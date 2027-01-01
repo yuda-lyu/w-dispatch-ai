@@ -5,7 +5,7 @@ import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
-import cliSpawnGate, { resolveSpawnGate, createGateState, createCountCli, createCpuSampler, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket } from '../src/cliSpawnGate.mjs'
+import cliSpawnGate, { resolveSpawnGate, createGateState, createCountCli, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket } from '../src/cliSpawnGate.mjs'
 import { createWorld, settleAll } from './tools/spawnGateWorldForTest.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 
@@ -80,7 +80,7 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             assert.strict.deepEqual(rs, rr)
         })
 
-        it('非Windows之預設image去.exe; darwin之RAM門檻預設關(os.freemem不含可回收快取)(issue §1.1-1)', function() {
+        it('非Windows之預設image去.exe; darwin之RAM門檻預設關(issue §1.1-1; 理由見cliSpawnGate.mjs檔頭【整機取樣】)', function() {
             let linux = resolveSpawnGate({ kind: 'opencode', cores: 4, platform: 'linux' })
             let darwin = resolveSpawnGate({ kind: 'opencode', cores: 4, platform: 'darwin' })
             assert.strict.deepEqual([linux.images, linux.ramUsedMax, darwin.images, darwin.ramUsedMax, darwin.cpuMax], [['opencode'], 0.85, ['opencode'], null, 0.9])
@@ -235,7 +235,7 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
         })
     })
 
-    describe('計數與取樣之預設實作(parse、createCountCli、createCpuSampler)', function() {
+    describe('計數與取樣之預設實作(parse、createCountCli、w-sysmonitor之取樣)', function() {
 
         it('parseTasklistCsv: 數第一欄等於image之行(不分大小寫); 無符合時之提示訊息(各語系)不計', function() {
             let csv = [
@@ -295,56 +295,57 @@ describe('cliSpawnGate(R-SPAWNGATE-1)', function() {
             await assert.rejects(() => bad(['opencode']), /no ps/)
         })
 
-        it('createCpuSampler: 首次取樣等windowMs並算使用率; 0.3秒內重用上次值; 0.3~10秒內以差值計(不等); 超過10秒重取(等)', async function() {
-            let clock = fakeClock(0)
-            let sleeps = []
-            let total = 0
-            let idle = 0
-            let busyShare = 0.5 //每次呼叫cpus之前, 依下一段之使用率推進累計值
-            let advance = (dt) => {
-                total += dt
-                idle += dt * (1 - busyShare)
-            }
-            let cpus = () => [{ times: { user: total - idle, nice: 0, sys: 0, idle, irq: 0 } }]
-            let sampler = createCpuSampler({
-                cpus,
-                now: clock.now,
-                sleep: async (ms) => {
-                    sleeps.push(ms)
-                    clock.sleep(ms)
-                    advance(ms)
-                },
+        //CPU與RAM之取樣取自w-sysmonitor(其自身之行為由該套件測試); 此處驗守門之接線: 用注入之now、sleep、取樣器存於狀態物件跨次重用、判定用之讀數(帳本R-SPAWNGATE-10)
+        it('預設取樣之接線: 首次經注入之sleep等1000毫秒; 0.3秒內之下一次守門重用上次值; 0.3~10秒內以差值計而不等; 逾10秒重取', async function() {
+            await withOsLoad({ cpu: 0.5, ram: 0.4 }, async (set) => {
+                let clock = fakeClock(1000)
+                let sleeps = []
+                let state = createGateState()
+                let run = async () => {
+                    let seen = []
+                    let r = await cliSpawnGate({
+                        kind: 'opencode',
+                        spawnGate: {
+                            maxCli: false,
+                            minGapMs: false,
+                            ticketDir: false,
+                            ramUsedMax: 0.85,
+                            cpuMax: 0.9,
+                            state,
+                            now: clock.now,
+                            sleep: async (ms) => {
+                                sleeps.push(ms)
+                                await clock.sleep(ms)
+                            },
+                            onTrace: (e) => e.type === 'check' && seen.push([Math.round(e.cpu * 100) / 100, Math.round(e.ram * 100) / 100]),
+                        },
+                    })
+                    return [r.outcome, seen]
+                }
+                assert.strict.deepEqual([await run(), [...sleeps]], [['pass', [[0.5, 0.4]]], [1000]])
+                set({ cpu: 0.2 })
+                await clock.sleep(299)
+                assert.strict.deepEqual([await run(), [...sleeps]], [['pass', [[0.5, 0.4]]], [1000]])
+                await clock.sleep(1)
+                assert.strict.deepEqual([await run(), [...sleeps]], [['pass', [[0.2, 0.4]]], [1000]])
+                await clock.sleep(10001)
+                set({ cpu: 0.3, ram: 0.5 })
+                assert.strict.deepEqual([await run(), [...sleeps]], [['pass', [[0.3, 0.5]]], [1000, 1000]])
             })
-
-            //首次: 等1000ms, 使用率0.5
-            let v1 = await sampler.sample()
-            assert.strict.deepEqual([v1, sleeps], [0.5, [1000]])
-
-            //0.1秒後: 重用(不等、值不變)
-            await clock.sleep(100)
-            advance(100)
-            busyShare = 1
-            let v2 = await sampler.sample()
-            assert.strict.deepEqual([v2, sleeps], [0.5, [1000]])
-
-            //5秒後: 以「自上次取樣(1秒處)起」之差計(含其後0.1秒之使用率0.5與此段5秒之使用率1: 1 − 50/5100 ≈ 0.99), 不等
-            await clock.sleep(5000)
-            advance(5000)
-            let v3 = await sampler.sample()
-            assert.strict.deepEqual([Math.round(v3 * 100) / 100, sleeps], [0.99, [1000]])
-
-            //超過10秒: 重取, 等1000ms
-            await clock.sleep(20000)
-            advance(20000)
-            busyShare = 0.2
-            let v4 = await sampler.sample()
-            assert.strict.deepEqual([Math.round(v4 * 100) / 100, sleeps], [0.2, [1000, 1000]])
         })
 
-        it('createCpuSampler: 累計時間無增長(total差為0)時回傳null而非NaN', async function() {
-            let clock = fakeClock(0)
-            let sampler = createCpuSampler({ cpus: () => [{ times: { user: 5, nice: 0, sys: 0, idle: 5, irq: 0 } }], now: clock.now, sleep: clock.sleep })
-            assert.strict.deepEqual(await sampler.sample(), null)
+        it('預設取樣讀不出使用率(累計時間無增長)者視為探針失敗而放行, 不以NaN判定', async function() {
+            let had = os.cpus
+            let clock = fakeClock(1000)
+            let seen = []
+            os.cpus = () => [{ times: { user: 5, nice: 0, sys: 0, idle: 5, irq: 0 } }]
+            try {
+                let r = await cliSpawnGate({ kind: 'opencode', spawnGate: { maxCli: false, minGapMs: false, ticketDir: false, ramUsedMax: false, cpuMax: 0.9, state: createGateState(), now: clock.now, sleep: clock.sleep, onTrace: (e) => e.type === 'probe-fail' && seen.push([e.probe, e.reason]) } })
+                assert.strict.deepEqual([r.outcome, seen], ['pass', [['cpu', 'invalid']]])
+            }
+            finally {
+                os.cpus = had
+            }
         })
     })
 

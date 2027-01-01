@@ -161,6 +161,27 @@ describe('createFileStore之ownKeys: set時補回檔案內之值', function() {
         assert.deepEqual(disk(fp), { cursors: { a: 2, b: 3 }, owner: 'x', at: 'T1' })
     })
 
+    it('K4 未曾get即set而當下讀不到: 其後檔案未被改動者, 以傳入者為全部內容寫出; 已被改動者, 併入檔案之新內容', function() {
+        let run = (change) => {
+            let fp = newFile({ cursors: { a: 1 }, owner: 'x', at: 'T0' })
+            let store = createFileStore({ file: fp, ownKeys: ['at', 'owner'], stamp })
+            let busy = true
+            hookRead(fp, () => busy)
+            store.set({ cursors: { b: 2 } })
+            busy = false
+            if (change) {
+                fs.writeFileSync(fp, JSON.stringify({ cursors: { a: 1, other: 9999 }, owner: 'y' })) //長度須與原內容不同: 檔案版本以修改時間與大小辨識, 同一時間刻度內之同長度改寫分不出來
+            }
+            store.set({ cursors: { b: 2 } })
+            restore()
+            return disk(fp)
+        }
+        assert.deepEqual([run(false), run(true)], [
+            { cursors: { b: 2 }, owner: 'x', at: 'T1' },
+            { cursors: { a: 1, other: 9999, b: 2 }, owner: 'y', at: 'T1' },
+        ])
+    })
+
     it('K4 讀不到期間檔案被他處改寫: 可讀後以檔案內容為底併上本行程改過者, 自訂鍵取檔案之新值', function() {
         let fp = newFile({ cursors: { a: 1 }, owner: 'x' })
         let store = createFileStore({ file: fp, ownKeys: ['at', 'owner'], stamp })

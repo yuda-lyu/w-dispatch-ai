@@ -5,6 +5,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import readOwnOpt, { quietReader } from '../readOwnOpt.mjs'
 import { mergeOwn } from '../ownObj.mjs'
+import { cwdNow } from '../toAbsPath.mjs'
 import callAiWithFallback from './callAiWithFallback.mjs'
 import readTimerMs from '../readTimerMs.mjs'
 import castBudgetMs from '../castBudgetMs.mjs'
@@ -117,7 +118,7 @@ async function runFanout(opt = {}) {
     if (!rcallOpt.ok) {
         return { ok: false, result: null, integrated: false, agents: [], candidates: [], totalMs: 0, error: rcallOpt.msg }
     }
-    let callOpt = rcallOpt.value
+    let callOpt = mergeOwn({ pathBase: cwdNow() }, rcallOpt.value) //pathBase: 遞補層解析相對路徑之基準, 於呼叫當時定案(整合段在各agent完成之後; 帳本R-LATEPATH-1)
 
     task = asText(task) //同頂層prompt: String包裝物件取其原始字串, 判型不執行使用者程式碼
     if (task === '') {

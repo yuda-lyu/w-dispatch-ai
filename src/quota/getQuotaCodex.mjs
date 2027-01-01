@@ -19,6 +19,7 @@ import toQuotaWindow from './toQuotaWindow.mjs'
 import toQuotaResult from './toQuotaResult.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
 import { snapOwn, mergeOwn } from '../ownObj.mjs'
+import toAbsPath from '../toAbsPath.mjs'
 
 
 // getQuotaCodex.mjs — 查詢Codex(ChatGPT訂閱)帳號之當前額度
@@ -223,11 +224,12 @@ async function viaAppServer(opt) {
  * 以備援端點取得額度並正規化
  *
  * @param {Object} opt 輸入設定物件
- * @param {String} codexHome 輸入codex設定目錄字串
+ * @param {String} codexHome 輸入codex設定目錄字串(用於訊息)
  * @param {Number} timeoutMs 輸入逾時毫秒
+ * @param {String} dirAuth 輸入呼叫當時定案之codex設定目錄絕對路徑字串(用於讀檔)
  * @returns {Promise} 回傳結果片段物件{ok, email, plan, windows, credits, raw, error, errorType}
  */
-async function viaHttp(opt, codexHome, timeoutMs) {
+async function viaHttp(opt, codexHome, timeoutMs, dirAuth) {
 
     //env, 同主函數之注入來源
     let env = get(opt, 'env', null)
@@ -237,7 +239,7 @@ async function viaHttp(opt, codexHome, timeoutMs) {
 
     //auth
     let fpAuth = path.join(codexHome, 'auth.json')
-    let auth = readJsonOrNull(fpAuth)
+    let auth = readJsonOrNull(path.join(dirAuth, 'auth.json'))
     let token = get(auth, 'tokens.access_token', '')
     let accountId = get(auth, 'tokens.account_id', '')
 
@@ -400,6 +402,7 @@ async function getQuotaCodex(email = '', opt = {}) {
             codexHome = path.join(homeDir, '.codex')
         }
     }
+    let dirAuth = toAbsPath(codexHome) //於呼叫當時定案(帳本R-LATEPATH-1: 讀檔在app-server查詢之後, 期間切換工作目錄不得改讀他處之帳號)
 
     //timeoutMs
     let timeoutMs = readTimerMs(opt, 'timeoutMs', dfQuotaTimeoutMs)
@@ -443,7 +446,7 @@ async function getQuotaCodex(email = '', opt = {}) {
     }
 
     //http fallback
-    let h = await viaHttp(mergeOwn(opt, { env, usageUrl: rusage.value === null ? URL_USAGE : rusage.value }), codexHome, timeoutMs) //env與usageUrl為上方已判定者(不再重讀呼叫端物件); 無原型之合併(dai1158)
+    let h = await viaHttp(mergeOwn(opt, { env, usageUrl: rusage.value === null ? URL_USAGE : rusage.value }), codexHome, timeoutMs, dirAuth) //env與usageUrl為上方已判定者(不再重讀呼叫端物件); 無原型之合併(dai1158)
     let note = appErr !== null ? ` (app-server path failed: ${appErr.error})` : ''
     if (!h.ok) {
         return fin('chatgpt-wham-usage-api', {

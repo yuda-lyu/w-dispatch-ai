@@ -7,6 +7,8 @@ import runFanoutPipeline from './wkf/runFanoutPipeline.mjs'
 import readOwnOpt from './readOwnOpt.mjs'
 import { readCallerObj } from './callUserFn.mjs'
 import { mergeOwn } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
+import { cwdNow } from './toAbsPath.mjs'
 
 
 // dispatchAiWkf.mjs — 工作流工廠: 注入provider定義表與共用預設, 回傳綁定版API
@@ -126,6 +128,9 @@ function dispatchAiWkf(opt = {}) {
         throw new Error(`dispatchAiWkf: opt.${rdefaults.msg}`)
     }
     let defaults = isobj(rdefaults.value) ? rdefaults.value : Object.create(null) //readCallerObj之快照為無原型; 無效(非物件)視為未給
+
+    //相對路徑於建立當時定案(帳本R-LATEPATH-1): defaults內之cwd等, 與providers各條目自帶者(entryPathBase: 遞補層解析條目相對路徑之基準; providers本身原樣保留)
+    defaults = mergeOwn(fixPaths(defaults), { entryPathBase: cwdNow() })
 
     //合併語意(2026-12-14 dai1158 第1158項②, 帳本R-OWNOPT-1; 本工廠內單一規則): 以mergeOwn由左而右合併(defaults ← 逐次設定或callOpt),
     //「給了undefined」視為未給、不蓋掉defaults之值(K3; 修前之展開語法 `{ ...defaults, ...so }` 會以undefined蓋掉, 令預設悄悄失效); 函數與其他值照常覆寫;

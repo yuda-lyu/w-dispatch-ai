@@ -28,13 +28,27 @@ import stripVt from './stripVt.mjs'
 // 【其他類別於離開碼非0時不判denied(2026-12-15 da1221第3項之結論; 由簽章行格式與本套件既有判定推論, 未以真opencode實測)】其他類別之詢問發生在工具執行內, 被拒只使該工具呼叫失敗(模型可續跑或工作階段於該步後結束), 離開碼為0;
 //   離開碼非0代表另有原因(額度、429、當機、使用者設定之逾時…), 簽章行只是同一輸出中先出現過之無關訊息——改標denied會遮蔽真因, 並令遞補層整組跳過(本應逐把換金鑰或另行處置之失敗被誤跳)。
 //   既有案(unit-opencodeDeny.test.mjs 之 denied-exit1: external_directory簽章行加離開碼1 → exec)即釘住此判定; doom_loop為唯一之特例, 因其本身即「導致離開碼非0」之原因。
+//
+// 【簽章跨多行(2027-01-01, 回饋 #188; 帳本R-OCDENY-3)】opencode把被拒之樣式原樣印出: shell指令含換行者, 簽章之起首`permission requested: <類別> (`與結尾`); auto-rejecting`落在不同行,
+//   逐行判讀認不出, 結果為validation而非denied。故起首行符合而同一行沒有結尾者, 續併其後各行至結尾出現; 樣式以\n連接(CRLF之\r去除)。
+//   ①嚴格程度與單行相同: 起首與結尾之字樣皆須出現才算, 只有其一者不判。
+//   ②併接中每一行仍先單獨判讀: 本身即完整簽章者照單行採用並放棄併接; 出現另一個起首者改由該行重新併接——前者不完整時, 不致把其後之正常簽章併掉。
+//   ③上限為SPAN_LINES_MAX行或SPAN_CHARS_MAX字元, 逾限即放棄併接, 由下一行重新判讀。未見結尾而行程結束者不判。
 
 
-//簽章行: `permission requested: <類別> (<樣式>); auto-rejecting`(類別為英數與底線; 樣式可含括號)
-let RE_DENY_LINE = /permission requested:\s*([A-Za-z_][A-Za-z0-9_-]*)\s*\((.*)\)\s*;\s*auto-rejecting/
+//簽章行: `permission requested: <類別> (<樣式>); auto-rejecting`(類別為英數與底線; 樣式可含括號; 樣式以[\s\S]而非.比對: 後者不收\r、U+2028、U+2029, 指令含此等換行字元時即認不出)
+let RE_DENY_LINE = /permission requested:\s*([A-Za-z_][A-Za-z0-9_-]*)\s*\(([\s\S]*)\)\s*;\s*auto-rejecting/
+
+//跨多行之簽章(見檔頭【簽章跨多行】): 起首行(取類別與該行之樣式部分)與結尾行(取結尾前之樣式部分)
+let RE_DENY_HEAD = /permission requested:\s*([A-Za-z_][A-Za-z0-9_-]*)\s*\(([\s\S]*)$/
+let RE_DENY_TAIL = /^([\s\S]*)\)\s*;\s*auto-rejecting/
 
 //單行與緩衝上限(逐行判讀, 超長行不判)
 let LINE_MAX = 4000
+
+//跨多行之併接上限: 行數與總字元數(後者同Linux單一命令列參數之上限128 KB; Windows之命令列上限32767字元更小)
+let SPAN_LINES_MAX = 2000
+let SPAN_CHARS_MAX = 131072
 
 //doom_loop: opencode對「同一工具以相同輸入連續3次」之詢問類別(見檔頭【doom_loop】)
 let DOOM_LOOP = 'doom_loop'
@@ -69,7 +83,50 @@ function parseDenyLine(line) {
 
 
 /**
- * 建立stderr簽章監看器：逐區塊餵入(push)，跨區塊之行於收到換行時才判；結束時(hit、doom)並判殘留之末行
+ * 判讀單一行是否為跨多行簽章之起首(`permission requested: <類別> (<樣式之前段>`)
+ *
+ * @param {String} line 輸入一行文字，須已確認其本身不是完整之簽章行
+ * @returns {Object|null} 回傳併接狀態{ category, segs(各行之樣式部分字串陣列), size(已併字元數) }，非起首回傳null
+ */
+function openSpan(line) {
+    if (line.length > LINE_MAX) {
+        return null
+    }
+    let m = RE_DENY_HEAD.exec(stripVt(line))
+    return m === null ? null : { category: m[1], segs: [m[2]], size: line.length }
+}
+
+
+/**
+ * 判斷併接再加一行是否逾上限
+ *
+ * @param {Object} span 輸入併接狀態
+ * @param {String} line 輸入一行文字
+ * @returns {Boolean} 回傳是否逾行數或總字元數上限布林值
+ */
+function isSpanFull(span, line) {
+    return span.segs.length >= SPAN_LINES_MAX || span.size + line.length > SPAN_CHARS_MAX
+}
+
+
+/**
+ * 判讀一行是否為併接中之簽章之結尾(`<樣式之後段>); auto-rejecting`)
+ *
+ * @param {Object|null} span 輸入併接狀態，null代表未在併接
+ * @param {String} line 輸入一行文字
+ * @returns {Object|null} 回傳{ category, pattern(各行以\n連接並去頭尾空白) }，未在併接、逾上限或非結尾回傳null
+ */
+function closeSpan(span, line) {
+    if (span === null || isSpanFull(span, line)) {
+        return null
+    }
+    let m = RE_DENY_TAIL.exec(stripVt(line))
+    return m === null ? null : { category: span.category, pattern: [...span.segs, m[1]].join('\n').trim() }
+}
+
+
+/**
+ * 建立stderr簽章監看器：逐區塊餵入(push)，跨區塊之行於收到換行時才判；結束時(hit、doom)並判殘留之末行；簽章本身跨多行者併接後判(見檔頭【簽章跨多行】)
  *
  * hit只記第一個簽章行；doom另記第一個類別為doom_loop之簽章行(不論其前是否已有他類別之簽章行: 他類被拒後續跑、其後才遇doom_loop者仍須辨識)；reset於每次嘗試(spawn)前呼叫
  *
@@ -77,6 +134,7 @@ function parseDenyLine(line) {
  */
 function createDenyWatch() {
     let buf = ''
+    let span = null //併接中之跨多行簽章(openSpan之回傳), 未在併接為null
     let found = null
     let doom = null
     let take = (p) => {
@@ -90,9 +148,28 @@ function createDenyWatch() {
             doom = p
         }
     }
+    let takeLine = (line) => {
+        let p = parseDenyLine(line) ?? closeSpan(span, line)
+        if (p !== null) {
+            span = null
+            take(p)
+            return
+        }
+        let head = openSpan(line)
+        if (head !== null) {
+            span = head
+            return
+        }
+        if (span === null || isSpanFull(span, line)) {
+            span = null //逾上限: 放棄併接, 由下一行重新判讀
+            return
+        }
+        span.segs.push(stripVt(line))
+        span.size += line.length
+    }
     let flushTail = () => {
         if (buf !== '' && doom === null) {
-            take(parseDenyLine(buf))
+            take(parseDenyLine(buf) ?? closeSpan(span, buf)) //只判不改併接狀態: hit、doom可重複呼叫
         }
     }
     return {
@@ -103,19 +180,23 @@ function createDenyWatch() {
             buf += str
             let i = buf.search(/\r?\n/)
             while (i >= 0) {
-                take(parseDenyLine(buf.slice(0, i)))
+                takeLine(buf.slice(0, i))
                 buf = buf.slice(buf.indexOf('\n', i) + 1)
                 if (doom !== null) {
                     break
                 }
                 i = buf.search(/\r?\n/)
             }
-            if (buf.length > LINE_MAX) {
-                buf = buf.slice(-LINE_MAX) //未換行之超長殘留只留尾端, 不無限累積
+            if (span !== null && isSpanFull(span, buf)) {
+                span = null //併接中之未完行已逾上限: 同上放棄併接
+            }
+            if (span === null && buf.length > LINE_MAX) {
+                buf = buf.slice(-LINE_MAX) //未換行之超長殘留只留尾端, 不無限累積(併接中者不裁: 裁掉前段即得到殘缺之樣式, 總長另受SPAN_CHARS_MAX限制)
             }
         },
         reset: () => {
             buf = ''
+            span = null
             found = null
             doom = null
         },
@@ -131,4 +212,4 @@ function createDenyWatch() {
 }
 
 
-export { parseDenyLine, createDenyWatch, DOOM_LOOP }
+export { parseDenyLine, createDenyWatch, DOOM_LOOP, SPAN_LINES_MAX, SPAN_CHARS_MAX }

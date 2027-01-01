@@ -7,6 +7,7 @@ import isearr from 'wsemi/src/isearr.mjs'
 import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
 import { ownRead } from '../ownObj.mjs'
+import toAbsPath from '../toAbsPath.mjs'
 import stateFileOf from './stateFileOf.mjs'
 import readStateJson, { NO_DATA_CODES } from './readStateJson.mjs'
 import writeStateJson from './writeStateJson.mjs'
@@ -101,6 +102,9 @@ function createFileStore(opt = {}) {
 
     //shared, 本行程內同一檔案(絕對路徑)之共用狀態(見檔頭【同一行程同一檔案共用一個狀態物件】)
     let fileKey = path.resolve(file)
+
+    //fileAbs, 讀寫與取簽章皆用建立當時定案之絕對路徑(帳本R-LATEPATH-1): 建立後切換工作目錄者, 不得改讀寫他處之同名檔; 回傳之file維持原字串
+    let fileAbs = toAbsPath(file)
     if (!SHARED.has(fileKey)) {
         SHARED.set(fileKey, { state: null, sig: '', base: '{}', behind: false, ownKeys: new Set() })
     }
@@ -121,7 +125,7 @@ function createFileStore(opt = {}) {
 
     //load, 讀檔(剔除本層自用欄位; 檔案不存在或非法JSON為空物件)並就地更新共用物件, sig為讀檔前取得之簽章。讀不到者不動內容與簽章並回false
     let load = (sig) => {
-        let r = readStateJson(file)
+        let r = readStateJson(fileAbs)
         if (!r.readable) {
             if (shared.state === null) {
                 shared.state = {}
@@ -157,7 +161,7 @@ function createFileStore(opt = {}) {
 
         get: () => {
             //首次讀取, 或檔案於本行程之外被改動或刪除: 重讀並就地換掉共用物件之內容(持有者看到新內容); 讀不到者照舊回共用物件, 下次再讀
-            let sig = sigOf(fileKey)
+            let sig = sigOf(fileAbs)
             if (shared.state === null || !isSameSig(sig, shared.sig)) {
                 load(sig)
             }
@@ -170,7 +174,7 @@ function createFileStore(opt = {}) {
                 if (!Object.isExtensible(shared.state)) {
                     shared.state = { ...shared.state } //凍結、密封者不能就地更新, 取淺層複本; 否則其後剔除自用欄位或併入檔案內容時拋錯
                 }
-                shared.sig = sigOf(fileKey) //未曾get即set者, 以傳入者為全部內容寫出(不先讀檔); 記下此時之檔案版本, 供寫入失敗時判斷檔案其後有無被改動
+                shared.sig = sigOf(fileAbs) //未曾get即set者, 以傳入者為全部內容寫出(不先讀檔); 記下此時之檔案版本, 供寫入失敗時判斷檔案其後有無被改動
             }
             else if (isobj(state) && state !== shared.state) {
                 Object.assign(shared.state, state) //外來副本之頂層鍵併入共用物件, 不整份取代(副本缺少之頂層鍵不刪除; 同知識管線之共享store作法)
@@ -181,7 +185,7 @@ function createFileStore(opt = {}) {
 
             //先前讀不到或寫入失敗, 而檔案不是本行程所知之版本: 先再讀一次併入檔案內容; 仍讀不到者只留在記憶體, 不寫檔
             if (shared.behind) {
-                let sig = sigOf(fileKey)
+                let sig = sigOf(fileAbs)
                 if (!isSameSig(sig, shared.sig) && !load(sig)) {
                     return
                 }
@@ -191,7 +195,7 @@ function createFileStore(opt = {}) {
             let keepKeys = [...shared.ownKeys].filter((k) => typeof k === 'string' && k !== 'at')
             let disk = {}
             if (keepKeys.length > 0) {
-                let r = readStateJson(file)
+                let r = readStateJson(fileAbs)
                 if (!r.readable) {
                     shared.behind = true
                     return
@@ -219,13 +223,13 @@ function createFileStore(opt = {}) {
                 }
             }
             out.at = at
-            let w = writeStateJson(file, out)
+            let w = writeStateJson(fileAbs, out)
             if (get(w, 'error', undefined) !== undefined) {
                 shared.behind = true //寫入失敗: 不更新簽章, 改動留在共用物件待下次寫入
                 return
             }
             shared.base = jsonOf(shared.state) ?? '{}'
-            shared.sig = sigOf(fileKey) //本行程自己之寫入不觸發重讀
+            shared.sig = sigOf(fileAbs) //本行程自己之寫入不觸發重讀
             shared.behind = false
         },
 

@@ -70,6 +70,7 @@ describe('dispatchOpencode 免費池用盡／免費層429即終止', function() 
         fake = createFakeCli('fake-oclimit-a', CODE_ENTRY_LIMIT)
         echo = createFakeCli('fake-oclimit-echo')
         gateDir = path.join(fake.fd, 'gates')
+        fs.rmSync(gateDir, { recursive: true, force: true }) //先清: 前次執行被強制終止者會留下次數檔
         fs.mkdirSync(gateDir, { recursive: true })
     })
 

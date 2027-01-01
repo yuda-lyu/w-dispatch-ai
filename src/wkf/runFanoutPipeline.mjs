@@ -1,5 +1,6 @@
 import readOwnOpt from '../readOwnOpt.mjs'
 import { omitOwn, mergeOwn } from '../ownObj.mjs'
+import { cwdNow } from '../toAbsPath.mjs'
 import runFanout from './runFanout.mjs'
 import runRolePipeline from './runRolePipeline.mjs'
 
@@ -85,6 +86,8 @@ async function runFanoutPipeline(opt = {}) {
     }
     opt = rown.o
 
+    let pathBase = cwdNow() //後段在前段完成之後才起跑, 其相對路徑之基準於此定案(帳本R-LATEPATH-1)
+
     //前段: Fanout(多開 → 整合), 剔除後段專屬鍵後原樣轉傳
     let rA = await runFanout(omitOwn(opt, B_ONLY_KEYS)) //無原型之交接物件(2026-12-14 dai1158 第1159項)
     if (!rA.ok) {
@@ -92,7 +95,7 @@ async function runFanoutPipeline(opt = {}) {
     }
 
     //後段: RolePipeline, 剔除前段專屬鍵後原樣轉傳, input即前段成果
-    let rB = await runRolePipeline(mergeOwn(omitOwn(opt, A_ONLY_KEYS), { input: rA.result }))
+    let rB = await runRolePipeline(mergeOwn(omitOwn(opt, A_ONLY_KEYS), { input: rA.result, pathBase }))
 
     return {
         ok: rB.ok,

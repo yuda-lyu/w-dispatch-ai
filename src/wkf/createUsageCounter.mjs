@@ -10,6 +10,7 @@ import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 import castIntOr from '../castIntOr.mjs'
 import readOwnOpt from '../readOwnOpt.mjs'
 import { ownRead } from '../ownObj.mjs'
+import toAbsPath from '../toAbsPath.mjs'
 import stateFileOf from './stateFileOf.mjs'
 import readStateJson from './readStateJson.mjs'
 import writeStateJson from './writeStateJson.mjs'
@@ -94,6 +95,7 @@ function createUsageCounter(opt = {}) {
 
     let file = stateFileOf('createUsageCounter', ro.src, 'ai-usage.json')
     let fileKey = path.resolve(file)
+    let fileAbs = toAbsPath(file) //讀寫用建立當時定案之絕對路徑(帳本R-LATEPATH-1); 回傳之file維持原字串
 
     //預設日期為wsemi nowDay2str: 主機本機時區之今日'YYYY-MM-DD'(帳本R-DATE-1)
     let getDateIn = get(opt, 'getDate', null)
@@ -127,7 +129,7 @@ function createUsageCounter(opt = {}) {
     //sync, 讀檔並併入待併紀錄; 有待併紀錄且讀得到檔案者寫回, 寫成才移除待併紀錄(讀不到或寫入失敗者留待下次)。回傳併入後之內容(讀不到者只含待併紀錄)
     //trim: 寫回時是否只留最近keepDays天; 記帳(bump)為true, 查詢(today)為false而保留檔案內全部日期(見檔頭)
     let sync = (trim) => {
-        let { readable, state: raw } = readStateJson(file)
+        let { readable, state: raw } = readStateJson(fileAbs)
         let pend = PENDING.get(fileKey)
         if (pend === undefined) {
             return raw
@@ -146,7 +148,7 @@ function createUsageCounter(opt = {}) {
             if (trim) {
                 out = dtpick(raw, Object.keys(raw).sort().slice(-keepDays)) //只留最近keepDays天; ''鍵(本函數不會寫出)略過
             }
-            let w = writeStateJson(file, out)
+            let w = writeStateJson(fileAbs, out)
             if (get(w, 'error', undefined) === undefined) {
                 PENDING.delete(fileKey)
             }

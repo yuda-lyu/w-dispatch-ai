@@ -4,7 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { readAttemptHints } from '../src/attemptDeadline.mjs'
-import cliSpawnGate, { createCountCli, createCpuSampler, createGateState } from '../src/cliSpawnGate.mjs'
+import cliSpawnGate, { createCountCli, createGateState } from '../src/cliSpawnGate.mjs'
 import { coolCfgOf, normRec, REASONS } from '../src/cooling.mjs'
 import { isGoEntry, resolveQuotaGate } from '../src/goQuotaGate.mjs'
 import { resolveSubQuotaGate } from '../src/subQuotaGate.mjs'
@@ -175,7 +175,7 @@ rl.on('close', () => process.exit(0))
             assert.strict.equal(readAttemptHints({ attemptHints: Object.create({ deadlineAt: DA }) }), null)
         })
 
-        it('createCountCli: platform、run只認自有鍵(X1); createCpuSampler: cpus、sleep、now、windowMs只認自有鍵(X1)', async function() {
+        it('createCountCli: platform、run只認自有鍵(X1); 守門交預設CPU取樣器之選項不讀被污染之cpus、sleep、now(X1)', async function() {
             //platform: 以記錄用run觀察所選平台之指令(win32為tasklist、其他為ps)
             let other = process.platform === 'win32' ? 'linux' : 'win32'
             let probe = async (x) => {
@@ -200,7 +200,7 @@ rl.on('close', () => process.exit(0))
             await createCountCli({ platform: process.platform, run: rec })(['dai1158-no-such-image']).catch(() => null)
             assert.strict.equal(polluted.length, 1, '前提: run為自有鍵時被呼叫')
 
-            //createCpuSampler
+            //預設CPU取樣器(w-sysmonitor): 未注入now、sleep時, 污染之同名鍵不得被用到(以真實時鐘取一次窗, 約1秒)
             let seen = []
             let pol = {
                 cpus: () => {
@@ -215,22 +215,11 @@ rl.on('close', () => process.exit(0))
                     seen.push('sleep')
                 },
             }
-            let v = await withPolluted(pol, () => createCpuSampler({ windowMs: 5 }).sample())
+            let cpu = []
+            let gate = { maxCli: false, ramUsedMax: false, cpuMax: 1, minGapMs: false, ticketDir: false, state: createGateState(), onTrace: (e) => e.type === 'check' && cpu.push(e.cpu) }
+            await withPolluted(pol, () => cliSpawnGate({ kind: 'opencode', spawnGate: gate }))
             assert.strict.deepEqual(seen, [], '污染之cpus、now、sleep被讀到')
-            assert.ok(v === null || (typeof v === 'number' && v >= 0 && v <= 1))
-            let seen2 = []
-            let own = {
-                windowMs: 5,
-                cpus: () => {
-                    seen2.push('cpus')
-                    return []
-                },
-                sleep: async () => {
-                    seen2.push('sleep')
-                },
-            }
-            await createCpuSampler(own).sample()
-            assert.ok(seen2.length > 0, '前提: 為自有鍵時被使用')
+            assert.ok(cpu.length === 1 && cpu[0] >= 0 && cpu[0] <= 1, `前提: 確實取得CPU讀數(${cpu})`)
         })
 
         it('cliSpawnGate: 取互斥鎖時交pmKeyMutex之選項物件不讀被污染之onTrace(X1)', async function() {

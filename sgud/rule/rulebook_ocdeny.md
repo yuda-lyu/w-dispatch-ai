@@ -33,3 +33,18 @@
 ### 變異驗證
 
 見 `sgud/state/state_tdai1.md`〈驗證〉(D 系列 17 項;變異腳本為一次性、不入庫).
+
+## R-OCDENY-3 預設輸出格式之簽章跨多行者,併接後判讀
+
+> 2027-01-01 dd2074(回饋 #188).被拒之 shell 指令含換行時,stderr 之簽章拆成多行,逐行判讀認不出,結果為 `validation` 或「`ok: true` 而 stdout 為空」.R-OCDENY-2(`doom_loop`)見 `rulebook_da1221.md`.
+
+1. **併接**(`src/opencodeDeny.mjs` 之 `createDenyWatch`):一行符合起首(`permission requested: <類別> (`)而同一行沒有結尾(`); auto-rejecting`)者,續併其後各行至結尾.單行可判者照舊單行判讀.
+2. **上限**:`SPAN_LINES_MAX` 2,000 行、`SPAN_CHARS_MAX` 131,072 字元(不計換行).逾限即放棄併接,**由下一行重新判讀**,其後之正常簽章不漏.
+3. **併接途中另見一則完整簽章者**,放棄先前之起首而採該則;另見新的起首者,由新的起首重新併接.
+4. **未見結尾而行程結束者不判**,維持原結果.
+5. **採信條件與單行相同**:只看 stderr,只在 stdout 為空時採信;模型於 stdout 印出相似文字者不影響.
+6. `deniedRule` 之換行與連續空白折為單一空格,上限 4,000 字元;結果為單行文字.
+7. 開 `detectTruncation` 者由事件流判讀,結果不變.
+
+- 盤點指令:`rg -n "createDenyWatch|parseDenyLine|SPAN_" src`;站點全集:`src/opencodeDeny.mjs`、`src/dispatchOpencode.mjs`(建立、餵入、清空、改標).
+- 對應測試:`test/unit-opencodeDenySpan.test.mjs`(1、3、20 行;CRLF;切在任一位元組;途中另一則完整簽章;未結束即離開;`detectTruncation`;兩個上限之界線).

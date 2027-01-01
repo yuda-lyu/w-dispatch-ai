@@ -1,5 +1,7 @@
 import get from 'lodash-es/get.js'
 import { omitOwn } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
+import toAbsPath from './toAbsPath.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
@@ -304,6 +306,10 @@ async function dispatchAntigravity(prompt, opt = {}) {
         printTimeout = `${Math.floor(timeoutMs / 1000) + PRINT_TIMEOUT_BUFFER_S}s`
     }
 
+    //cwdEff, 有效工作目錄於呼叫當時定案(帳本R-LATEPATH-1): 下方版本探測須等待, 探測、--add-dir預設值與實際派工須為同一處;
+    //相對之cwd原樣放入--add-dir者, 會由子行程再以其工作目錄解析一次而指到下一層
+    let cwdEff = rcwd.value === null ? process.cwd() : toAbsPath(rcwd.value)
+
     //addDirs, 逐項展開為--add-dir(agy該旗標可重複)
     //未給時自動納入有效cwd(明給的或預設process.cwd()): agy以自身scratch目錄為工作區,
     //不採子進程之cwd, 僅--add-dir能擴其檔案可視範圍——僅給cwd時弱模型直接回「找不到檔案」、
@@ -317,7 +323,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
     }
     let addDirs = rdirs.dirs
     if (addDirs === null) {
-        addDirs = [rcwd.value === null ? process.cwd() : rcwd.value]
+        addDirs = [cwdEff]
     }
     let addDirArgs = []
     for (let d of addDirs) {
@@ -339,7 +345,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
 
     //stdin路徑: agy版本須支援--input-format(見檔頭【舊版agy】); 探測與下方實際呼叫用同一份環境(env之物化副本)與工作目錄
     if (viaStdin) {
-        let sup = await checkAgyStdinSupport(exe, { cwd: rcwd.value, env: renv.env, timeoutMs })
+        let sup = await checkAgyStdinSupport(exe, { cwd: cwdEff, env: renv.env, timeoutMs })
         if (sup.supported === false) {
             return getErrorResult(`agy version [${sup.version}] does not support --input-format stream-json (stdin prompt path needs agy >= ${sup.minVersion}); run [agy update], or use promptVia 'argv' for prompts within ${MAX_PROMPT_LENGTH} chars`)
         }
@@ -358,7 +364,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
     )
 
     //optCli, 剔除本轉接器自用鍵後原樣轉傳, 令呼叫端可用execCli全部設定(例如onStdout、maxBuffer)
-    let optCli = omitOwn(opt, OWN_KEYS) //無原型(2026-12-14 dai1158 第1159項: lodash omit之結果為一般物件, 其後get讀未給之鍵會讀到被污染之Object.prototype)
+    let optCli = fixPaths(omitOwn(opt, OWN_KEYS)) //無原型(2026-12-14 dai1158 第1159項: lodash omit之結果為一般物件, 其後get讀未給之鍵會讀到被污染之Object.prototype)
     if (renv.env !== null) {
         optCli.env = renv.env
     }
@@ -396,6 +402,7 @@ async function dispatchAntigravity(prompt, opt = {}) {
     //spawnGate(使用端給之守門設定, 原樣留在optCli)與spawnGateKind交runExecCli於每次spawn前守門(見cliSpawnGate.mjs; antigravity預設不限)
     return runExecCli(exe, args, {
         ...optCli,
+        cwd: cwdEff,
         ...(viaStdin ? { input } : {}),
         timeoutMs,
         spawnGateKind: 'antigravity',

@@ -42,6 +42,7 @@ describe('opencode任務中途壓縮脈絡之旗標compacted', function() {
 
     before(function() {
         fake = createFakeOpencodeEvents('fake-oc-compact')
+        fs.rmSync(FD_TMP, { recursive: true, force: true }) //先清: 前次執行被強制終止者會留下次數檔
         fs.mkdirSync(FD_TMP, { recursive: true })
     })
 

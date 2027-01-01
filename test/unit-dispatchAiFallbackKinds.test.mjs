@@ -585,6 +585,19 @@ describe('dispatchAiFallback failureKind處置', function() {
             assert.strict.deepEqual([r.ok, r.failureKind, outcomes(r), n], [false, 'network', ['skip-group'], 3])
         })
 
+        it('REST: 呼叫層帶遞補層自用之內部鍵(attemptHints)者不轉傳轉接器: 無budgetMs時重試不受其期限約束', async function() {
+            let n = 0
+            let down = async () => {
+                n++
+                let e = new TypeError('fetch failed')
+                e.cause = { code: 'ECONNRESET' }
+                throw e
+            }
+            let hints = { deadlineAt: Date.now() + 1000, minAttemptMs: 60000 }
+            let { r } = await call([rest('anthropic:t9a3', ['sk-ant-good-111111'], { fetch: down, maxRetries: 2, retryDelayMs: 1 })], { attemptHints: hints })
+            assert.strict.deepEqual([r.ok, r.failureKind, n], [false, 'network', 3])
+        })
+
         it('REST: 連不上後遞補下一個條目（整組跳過而非整體結束）', async function() {
             let down = async () => {
                 let e = new TypeError('fetch failed')

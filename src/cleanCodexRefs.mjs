@@ -1,6 +1,7 @@
 import isestr from 'wsemi/src/isestr.mjs'
 import sep from 'wsemi/src/sep.mjs'
 import execCli from 'wsemi/src/execCli.mjs'
+import toAbsPath from './toAbsPath.mjs'
 
 
 // cleanCodexRefs.mjs — 派工結束後清除Codex於目標repo留下之refs/codex/*(2026-11-22 排程第388項②; 帳本R-CODEX-3)
@@ -118,6 +119,7 @@ async function removeNewCodexRefs(cwd, before) {
     if (!(before instanceof Set)) {
         return { removed: 0 } //缺基準: 無從分辨哪些為本次派工新留下者, 一律不刪
     }
+    cwd = toAbsPath(cwd) //列舉與各次刪除之間皆有等待, 於呼叫當時定案, 不因其間切換工作目錄而刪他處repo之ref(帳本R-LATEPATH-1)
     let now = await listCodexRefs(cwd)
     if (!now.ok) {
         return { removed: 0 }

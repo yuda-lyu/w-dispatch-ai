@@ -81,3 +81,11 @@
 | 2026-12-31 | 處置 | 承接 #187 | 已採用:條目表與〈判讀結果〉皆已改 | 全域技能設定庫 dispatch-opencode |
 | 2026-12-31 | 處置 | 承接 #188 | 採納,排入下次改版;在此之前派工開 `detectTruncation` 即不受影響 | 主控排程 |
 | 2026-12-31 | 處置 | 承接 #189 | 採納,排入下次改版:opencode 之脈絡超限標 `context-too-long`,遞補時只跳過該條目(各條目之脈絡上限不同) | 主控排程 |
+| 2027-01-01 | 處置 | 承接 #188 | 已修(dd2074):起首行符合而行內無結尾者,併接至結尾再判,結果為 `denied`;上限 2,000 行或 131,072 字元 | `rulebook_ocdeny.md` R-OCDENY-3;`test/unit-opencodeDenySpan.test.mjs` |
+| 2027-01-01 | 處置 | 承接 #189 | 已修(dd2074):由錯誤輸出判得者標 `failureKind: 'context-too-long'`、不重試;遞補只跳過該條目,失敗結果帶 `contextTooLong` | `rulebook_occontext.md` R-OCCONTEXT-1;`test/unit-opencodeContext.test.mjs` |
+| 2027-01-01 | 自有套件 | wsemi(`src/_fsPathAbs.mjs`) | 建議公開一個「相對路徑於呼叫當時轉為絕對路徑」之函數,可指定基準資料夾與 path 模組.wsemi 內部已有同一作法而未匯出;本套件 `src/toAbsPath.mjs` 與 w-data-scheduler 之同名檔各自寫了一份.V25 要求每個收路徑之公開函數自己轉,其他套件還會再寫(提案性質) | 兩套件之 `toAbsPath.mjs`;跨套件規格〈輸入參數之檢測機制〉V25 |
+| 2027-01-01 | 全域技能 | dispatch-opencode(`SKILL.md`〈判讀結果〉) | 本套件發布含此改動之版本後,建議〈判讀結果〉之表加一列 `errorType: 'exec'` 且 `failureKind: 'context-too-long'`:提示詞逾該模型之脈絡,換金鑰與重跑皆無用,縮短提示詞或改用脈絡較大之條目,遞補鏈會自行試後續條目,失敗結果之 `contextTooLong` 列出被跳過者(提案性質) | README 第 183、184 條 |
+| 2027-01-01 | 全域技能 | role-coder-for-validate(`references/對拍工具.md`) | 建議補一句:以假時鐘對拍時,被測物內仍用真實計時器之極短逾時會使同一版自己跑兩次也不同;先跑「同版對同版」取得雜訊之底,再決定哪些案容許重跑,重跑次數列入報告(提案性質) | 本輪守門對拍:有期限之案每 400 組約 0～4 次因此不同,同版對同版亦有 1～2 次 |
+| 2027-01-01 | 處置 | 承接 2027-01-01 dispatch-opencode(`SKILL.md`〈判讀結果〉) | 採納,隨發布更新該表 | AI 設定庫 |
+| 2027-01-01 | 處置 | 承接 2027-01-01 role-coder-for-validate(`references/對拍工具.md`) | 不另加:同檔 §2 第 1 點(先以舊版對舊版跑一次)與 §3 第 1 點(兩次自比仍不同之案列出件數)已涵蓋 | 該檔 |
+| 2027-01-01 | 處置 | macOS 之 RAM 門檻預設是否改為 0.85 | 主控裁定維持關:沒有實機讀數可核對;取得讀數並相符後再議 | `rulebook_spawngate.md` R-SPAWNGATE-10 第 5 點 |

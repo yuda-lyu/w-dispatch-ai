@@ -1,5 +1,6 @@
 import get from 'lodash-es/get.js'
 import { omitOwn, mergeOwn } from '../ownObj.mjs'
+import { cwdNow } from '../toAbsPath.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -97,7 +98,7 @@ async function runRolePipeline(opt = {}) {
     if (!rcallOpt.ok) {
         return { ok: false, result: null, stages: {}, results: {}, order: [], failedStage: null, totalMs: 0, error: rcallOpt.msg }
     }
-    let callOpt = rcallOpt.value
+    let callOpt = mergeOwn({ pathBase: get(opt, 'pathBase', null) ?? cwdNow() }, rcallOpt.value) //pathBase: 遞補層解析相對路徑之基準, 於呼叫當時定案(第2階段起在前一階段完成之後; 帳本R-LATEPATH-1); runFanoutPipeline傳入其自身被呼叫時者
 
     if (!isarr(stages) || stages.length === 0) { //不用isearr: 其於長度恰為1時會判型第0個元素(wsemi 1.9.68以前敵意元素即拋; 1.9.69起回false, 整個陣列被判無效而掩蓋逐元素之params), 元素交下方readCallerObj(經probeReadable)逐一防護
         return { ok: false, result: null, stages: {}, results: {}, order: [], failedStage: null, totalMs: 0, error: 'stages must be a non-empty array' }

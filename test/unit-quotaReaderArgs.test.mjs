@@ -73,10 +73,11 @@ describe('unit-quotaReaderArgs', function() {
 
     for (let [name, fn, dfUrl, base, secrets] of rows) {
 
-        it(`${name}: 未給usageUrl → 查官方端點; 給了 → 只查所給者`, async function() {
+        it(`${name}: 未給usageUrl(含null) → 查官方端點; 給了 → 只查所給者`, async function() {
             let [, u1] = await withFetch(echo, () => fn('', base))
             let [, u2] = await withFetch(echo, () => fn('', { ...base, usageUrl: 'http://127.0.0.1:9/usage' }))
-            assert.strict.deepEqual([u1, u2], [[dfUrl], ['http://127.0.0.1:9/usage']])
+            let [, u3] = await withFetch(echo, () => fn('', { ...base, usageUrl: null }))
+            assert.strict.deepEqual([u1, u2, u3], [[dfUrl], ['http://127.0.0.1:9/usage'], [dfUrl]])
         })
 
         it(`${name}: timeoutMs用於查詢 → 到時回timeout, 訊息載明該毫秒數`, async function() {

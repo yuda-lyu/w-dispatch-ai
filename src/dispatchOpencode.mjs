@@ -1,6 +1,7 @@
 import path from 'path'
 import get from 'lodash-es/get.js'
 import { omitOwn, snapOwn } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
@@ -28,6 +29,7 @@ import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import { createDenyWatch, DOOM_LOOP } from './opencodeDeny.mjs'
 import { createCompactWatch } from './opencodeCompact.mjs'
+import { createContextWatch } from './opencodeContext.mjs'
 import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
 
 
@@ -105,7 +107,7 @@ import { redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.
 //     b. error尾段與errorDetail.stderrTail: 取stderr最後300字元, 子行程自行失敗而其最後輸出為ERROR列時, 尾段會是該列(而非修前之`Error: …`行)——內容更具體, 非分類依據;
 //     c. errorDetail.upstream: 日誌列印到stderr時opencode不寫入日誌檔(本機實測: 同一匿名成功呼叫, 帶旗標者opencode.log增0位元組、不帶者增17490位元組), 故改由本次嘗試之stderr ERROR列取
 //        (擇一規則同日誌檔: 非title優先、其次最後一筆、provider/model相符), 不再讀日誌檔(opt.opencodeLog只管讀檔, 此時不作用); 修前之讀檔在並行時可能取到他行程之列, 改後無此問題;
-//     d. errorType／failureKind: 只新增上列兩種情形, 其餘失敗之判定不變(錯誤列未判中者照舊為exec／timeout且無failureKind);
+//     d. errorType／failureKind: 只新增上列兩種情形, 其餘失敗之判定不變(錯誤列未判中者照舊為exec／timeout且無failureKind, 唯脈絡超限者見opencodeContext.mjs檔頭);
 //     e. 呼叫端自給--log-level DEBUG／INFO等而未給--print-logs者: 該層級之日誌由日誌檔改印到stderr(該層級原樣保留)。
 //   opt.stopOnLimit:false: 不補旗標、不監看、上游原因照舊讀日誌檔, 與修前逐位元相同(此時run不結束之情形仍以TIMEOUT回報)。
 //   呼叫端以--print-logs=false或--no-print-logs明示關閉時無從監看, 行為同stopOnLimit:false。
@@ -202,6 +204,9 @@ let OWN_KEYS = ['exe', 'model', 'key', 'provider', 'useStoredAuth', 'agent', 'co
 
 //免費池用盡／免費層429判中時之failureDetail上限(字元), 同failureKind.mjs之detail慣例
 let LIMIT_DETAIL_MAX = 200
+
+//DENIED_RULE_MAX, deniedRule之樣式含換行者(簽章跨多行, 見opencodeDeny.mjs檔頭)折成單行後之字元上限(同單行簽章之上限); 單行者原樣
+let DENIED_RULE_MAX = 4000
 
 
 //等待樹狀終止完成之上限(毫秒): wsemi之execProcessKillPid對taskkill不設逾時(POSIX之ps另有15秒逾時), 此為等待之上限(終止本身於背景照常進行)
@@ -318,7 +323,7 @@ function getFormatArg(args) {
  * @param {Boolean} [opt.stopOnLimit=true] 輸入是否於主要請求之免費池用盡(`Free usage limit reached`)、免費層429(`Rate limit exceeded`)或訂閱(opencode-go)到頂(`OpenCode Go usage limit reached`)時樹狀終止子行程布林值(opencode此時run不結束，見檔頭【免費池用盡與免費層429】)，true代表呼叫端未給`--print-logs`類旗標時自動補`--print-logs --log-level ERROR`(已給者不重複、不覆寫)並逐行監看stderr，讀到agent非title之該類錯誤列(免費池用盡與429為providerID opencode，訂閱到頂為providerID opencode-go)即發觀察事件'limit-stop'並終止，回errorType 'quota'(免費池用盡或訂閱到頂，failureKind 'no-credit'；訂閱到頂另帶limitScope 'key'與可解析時之limitWindow、limitResetsInMs、limitUntil)或failureKind 'rate-limit'(429)，該次不重試；false代表不補旗標、不監看(同修前，以逾時回報)，預設true
  * @param {Function} [opt.onTrace=null] 輸入觀察回調函數(同wsemi execCli之onTrace：同步呼叫、事件為凍結物件、拋錯與回傳值皆忽略)，除execCli之事件與runExecCli之'transient-retry'外，本轉接器另發'limit-stop'事件{ kind('quota'或'rate-limit'), pid(該次子行程pid，無則null) }——stopOnLimit為true且判中主要請求之免費池用盡、免費層429或訂閱到頂錯誤列、即將樹狀終止該次子行程時，每次嘗試至多一則，預設null
  * @param {String|Boolean} [opt.opencodeLog=undefined] 輸入opencode日誌檔路徑字串(覆寫預設)或false(不讀)，失敗(離開碼非零、訊號結束、逾時)時才讀一次；日誌列印到stderr者(stopOnLimit預設true時)不讀日誌檔、改取本次stderr之ERROR列(opencode此時不寫入日誌檔)，本選項不作用(檔尾至多2MiB)，取失敗時刻前後各60秒內providerID／modelID與model(須為`provider/model`形式)相符之level=ERROR行的原因，遮蔽後附入errorDetail.upstream並把簡短分類放進error文字(如`Exit code 1 [overloaded]: …`)；找不到、檔案不存在或不可讀皆略過、不影響成敗、不拋錯；預設undefined代表依平台推得`<XDG_DATA_HOME(opt.env優先於process.env)或~/.local/share>/opencode/log/opencode.log`(找不到時退用同資料夾最新之*.log)，見opencodeUpstream.mjs檔頭
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；detectTruncation為true且最後一步被輸出上限截斷時另帶truncated(true)、finishReason('length')、tokens(最後一步之token用量物件{ total, input, output, reasoning, cache })，未截斷者不加此三欄；有事件流可讀(detectTruncation為true，或extraArgs自給`--format json`)且opencode於任務中途自動壓縮過脈絡時另帶compacted(true；成功與失敗皆同，不影響其他欄位)，沒有壓縮或沒有事件流者不加此欄，見檔頭【脈絡壓縮之旗標】；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N[ [分類]]: <stderr尾段>`(尾段至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空), upstream(僅日誌擷取到時) })；成功時另帶finish(終止原因簡值：detectTruncation為true時取最後一步之終止原因，如'stop'、'length'，否則'unknown')與outputChars(stdout字元數)；incomplete(截斷)失敗結果不加errorDetail、finish、outputChars；stopOnLimit為true且主要請求遇免費池用盡或訂閱(opencode-go)到頂時errorType為'quota'並帶failureKind('no-credit')與failureDetail(遮蔽後之原因；工作區代號亦遮蔽)，訂閱到頂者另帶limitScope('key')與字樣可解析時之limitWindow(如'weekly')、limitResetsInMs、limitUntil(判中時刻加重置所餘之ISO字串)，遇免費層429時帶failureKind('rate-limit')與failureDetail(errorType依既有判定)，三者error皆含分類(如`Exit code 1 [Free usage limit]: …`、`[Go usage limit]`)且errorDetail帶upstream；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；detectTruncation為true且最後一步被輸出上限截斷時另帶truncated(true)、finishReason('length')、tokens(最後一步之token用量物件{ total, input, output, reasoning, cache })，未截斷者不加此三欄；有事件流可讀(detectTruncation為true，或extraArgs自給`--format json`)且opencode於任務中途自動壓縮過脈絡時另帶compacted(true；成功與失敗皆同，不影響其他欄位)，沒有壓縮或沒有事件流者不加此欄，見檔頭【脈絡壓縮之旗標】；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N[ [分類]]: <stderr尾段>`(尾段至多300字元，已遮蔽金鑰權杖；stderr空時Exit code退用stdout尾段)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空), upstream(僅日誌擷取到時) })；成功時另帶finish(終止原因簡值：detectTruncation為true時取最後一步之終止原因，如'stop'、'length'，否則'unknown')與outputChars(stdout字元數)；incomplete(截斷)失敗結果不加errorDetail、finish、outputChars；stopOnLimit為true且主要請求遇免費池用盡或訂閱(opencode-go)到頂時errorType為'quota'並帶failureKind('no-credit')與failureDetail(遮蔽後之原因；工作區代號亦遮蔽)，訂閱到頂者另帶limitScope('key')與字樣可解析時之limitWindow(如'weekly')、limitResetsInMs、limitUntil(判中時刻加重置所餘之ISO字串)，遇免費層429時帶failureKind('rate-limit')與failureDetail(errorType依既有判定)，三者error皆含分類(如`Exit code 1 [Free usage limit]: …`、`[Go usage limit]`)且errorDetail帶upstream；提示詞逾模型脈絡而被伺服器拒收(離開碼非0)時errorType維持'exec'並帶failureKind('context-too-long')與failureDetail(遮蔽後之錯誤訊息，至多200字元)，判準見opencodeContext.mjs檔頭；本函數不會reject
  * @example
  * //need opencode cli in system PATH
  *
@@ -379,7 +384,7 @@ async function dispatchOpencode(prompt, opt = {}) {
     if (ro.err !== '') {
         return getErrorResult(ro.err)
     }
-    opt = ro.o
+    opt = fixPaths(ro.o) //相對路徑於呼叫當時定案(帳本R-LATEPATH-1): opencodeLog於執行結束後才讀, cwd須與下方之PWD為同一處
 
     //exe、cwd為影響執行與安全之純量opt: 未給(undefined、null)用預設('opencode'、process.cwd()), 給了而無效即以params回報、不起子行程(帳本R-SAFEOPT-1; dspec §11, 不退回預設)
     //exe, 由execCli自系統PATH解析實體路徑
@@ -558,6 +563,10 @@ async function dispatchOpencode(prompt, opt = {}) {
     let evSeen = false
     let denyWatch = createDenyWatch()
 
+    //脈絡超限之判讀(見opencodeContext.mjs檔頭; 帳本R-OCCONTEXT-1): 只看事件流之錯誤事件、stderr之錯誤行與主要請求之ERROR日誌列, 每次嘗試重置
+    let ctxWatch = createContextWatch()
+    let contextText = () => ctxWatch.hit(lim !== null ? lim.watch.errorLines() : [])
+
     //截斷偵測之接縫: onStdout累積事件流全文(失敗結果之stdout被execCli裁到500字元, 事件流會被截斷, 故須自行累積), reshapeResult於每次execCli結果出來後還原輸出並讀出終止原因
     let acc = '' //每次嘗試開始時清空(見下方onAttemptStart)
     if (detect) {
@@ -652,16 +661,17 @@ async function dispatchOpencode(prompt, opt = {}) {
                 return userOnTrace(ev)
             }
         }
-        optCli.stopRetryIf = () => watch.hit() !== null
+        optCli.stopRetryIf = (r) => watch.hit() !== null || (get(r, 'ok', false) !== true && contextText() !== null) //脈絡超限者同一請求再送必然再被拒(同dispatchApiAnthropic)
         lim = { watch, killing: () => killP, hitAt: () => hitAt }
     }
 
-    //ask被自動拒絕之stderr簽章監看: 包onStderr逐行判讀(呼叫端自給之回調照常呼叫, 其拋錯不影響監看);
+    //ask被自動拒絕之stderr簽章與脈絡超限之錯誤行: 包onStderr逐行判讀(呼叫端自給之回調照常呼叫, 其拋錯不影響監看);
     //事件流全文、被拒資訊與監看皆於每次嘗試開始時清空(每次嘗試重新判讀)
     let userErr2 = get(optCli, 'onStderr', null)
     optCli.onStderr = (str) => {
         try {
             denyWatch.push(str)
+            ctxWatch.pushStderr(str)
         }
         catch {} //監看為最佳努力, 不得影響輸出累積
         if (isfun(userErr2)) {
@@ -676,6 +686,7 @@ async function dispatchOpencode(prompt, opt = {}) {
         let userOut2 = get(optCli, 'onStdout', null)
         optCli.onStdout = (str) => {
             compactWatch.push(str)
+            ctxWatch.pushEvents(str)
             if (isfun(userOut2)) {
                 return userOut2(str)
             }
@@ -688,6 +699,7 @@ async function dispatchOpencode(prompt, opt = {}) {
             compactWatch.reset()
         }
         denyWatch.reset()
+        ctxWatch.reset()
         evDenied = null
         evSeen = false
     })
@@ -783,6 +795,10 @@ async function dispatchOpencode(prompt, opt = {}) {
         let rule = denied.category !== '' ? `permission requested: ${denied.category} (${denied.pattern}); auto-rejecting` : `tool ${denied.tool} rejected permission`
         let d = strOneline(maskDiag(rule, secrets))
         let failureDetail = strTruncate(d, LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true })
+        let pat = maskDiag(denied.pattern, secrets)
+        if (/[\r\n\u2028\u2029]/.test(pat)) {
+            pat = strTruncate(strOneline(pat), DENIED_RULE_MAX, { ellipsis: '…', inclusive: true })
+        }
         let errDenied = 'PERMISSION_DENIED: opencode auto-rejected a permission request (ask) and ended the session (exit code 0); the reply is empty or incomplete. Set opt.continueLoopOnDeny, widen cwd to cover every path the task needs, or relax the permission rule'
         if (denied.category === DOOM_LOOP) {
 
@@ -797,7 +813,7 @@ async function dispatchOpencode(prompt, opt = {}) {
             errorType: 'denied',
             failureDetail,
             deniedTool: denied.tool,
-            deniedRule: denied.category !== '' ? `${denied.category} (${maskDiag(denied.pattern, secrets)})` : '',
+            deniedRule: denied.category !== '' ? `${denied.category} (${pat})` : '',
         }
         delete rf.finish
         delete rf.outputChars
@@ -805,6 +821,14 @@ async function dispatchOpencode(prompt, opt = {}) {
         delete rf.finishReason
         delete rf.tokens
         r = addErrorDetail(rf, { stderr: String(get(r, 'stderr', '') || ''), stdout: String(get(r, 'stdout', '') || ''), secrets })
+    }
+
+    //提示詞逾模型脈絡而被伺服器拒收(見opencodeContext.mjs檔頭): 尚未判明其他原因之離開碼非0失敗, 另標failureKind與failureDetail(遮蔽後之錯誤訊息); errorType維持'exec', 逾時者不標
+    if (hit === null && r.ok !== true && r.errorType === 'exec' && isnbr(r.code) && r.code !== 0) {
+        let t = contextText()
+        if (t !== null) {
+            r = { ...r, failureKind: 'context-too-long', failureDetail: strTruncate(strOneline(maskDiag(t, secrets)), LIMIT_DETAIL_MAX, { ellipsis: '…', inclusive: true }) }
+        }
     }
 
     //失敗(exec或逾時, 即runExecCli已加errorDetail者)時取opencode之上游原因:日誌列印到stderr者(logsOnStderr)由本次嘗試之stderr ERROR列取(此時日誌檔不寫入本行程之列, 讀檔只會取到他行程者);

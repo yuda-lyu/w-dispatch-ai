@@ -25,6 +25,8 @@ import { addErrorDetail, withOutputInfo, createTailCapture } from './failureDiag
 import { readAttemptHints, retryFits, capByHints, createCutTracker } from './attemptDeadline.mjs'
 import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { snapOwn, snapChain, mergeOwn, ownGet } from './ownObj.mjs'
+import fixPaths from './fixPaths.mjs'
+import { cwdNow } from './toAbsPath.mjs'
 
 
 // runExecCli.mjs — CLI類轉接器呼叫wsemi之execCli之單一入口(四家轉接器共用, 規則只寫一處)
@@ -252,7 +254,16 @@ async function runExecCli(exe, args, opt0 = {}) {
     if (rown.err !== '') {
         return getErrorResult(rown.err)
     }
-    let opt = rown.o
+
+    //相對路徑(cwd、spawnGate.ticketDir)於呼叫當時定案, 未給cwd者固定為呼叫當時之工作目錄(帳本R-LATEPATH-1):
+    //守門等待、重試延遲與重試皆在其後, 期間使用端切換工作目錄不得令子行程於他處執行
+    let opt = fixPaths(rown.o)
+    if (get(opt, 'cwd', null) === null) {
+        let c = cwdNow()
+        if (c !== null) {
+            opt.cwd = c
+        }
+    }
 
     //env, 給了而非物件(字串、數字、陣列等)或不可讀以params回報(帳本R-SAFEOPT-1規則10: 不視為未給而令子行程悄悄繼承process.env; 與額度讀者之env同一判定readEnvOpt);
     //未給(undefined、null)原樣交execCli; 可讀之物件以物化之副本交execCli(只讀一次)

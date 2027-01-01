@@ -18,8 +18,11 @@ import delay from 'wsemi/src/delay.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import chkPath from 'wsemi/src/chkPath.mjs'
 import genID from 'wsemi/src/genID.mjs'
+import createCpuSampler from 'w-sysmonitor/src/createCpuSampler.mjs'
+import getMemUsage from 'w-sysmonitor/src/getMemUsage.mjs'
 import { awaitUserFn, callHookSync, readCallerObj, REASON_UNEXPECTED } from './callUserFn.mjs'
 import { snapOwn, mergeOwn, ownGet } from './ownObj.mjs'
+import toAbsPath from './toAbsPath.mjs'
 import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 
 
@@ -33,7 +36,7 @@ import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 //   即issue所稱「opencode(bun)本身占核」; ②現役claude.exe(2個, 等待模型回應/互動session)30秒窗內為0.0%與4.9%之單核、codex.exe為0.0%——
 //   「等候模型回應」時幾乎不占CPU(CPU花在其子行程如node/git/測試, 不在claude.exe本身)。若四家合計計數, 主控同時派多個claude -p
 //   (或使用者開著多個互動claude.exe)就會讓新派工白等(8核心機上同時7個claude.exe即達上限, 最久等gateWaitMaxMs)。故:
-//     opencode  預設啟用: 只數opencode.exe、maxCli預設max(1, 核心數-1)、RAM已用>0.85或CPU>0.90時亦等(darwin之os.freemem不含可回收快取, RAM門檻預設關);
+//     opencode  預設啟用: 只數opencode.exe、maxCli預設max(1, 核心數-1)、RAM已用>0.85或CPU>0.90時亦等(darwin之RAM門檻預設關, 理由見【整機取樣】);
 //     claude／codex／antigravity  預設不限(守門為no-op: 不查tasklist、不取樣、零成本), 要限者逐次以spawnGate物件開啟(maxCli／ramUsedMax／cpuMax, 數該CLI之image)。
 //   claude／codex／agy「等候回應時」之實際CPU: claude.exe、codex.exe為上列現役行程之觀察, **未以真實派工測**(會耗訂閱額度); agy.exe本機無行程、未測。
 //
@@ -44,7 +47,7 @@ import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 // 【同一瞬間整批放行之處理】行程數檢查是「看機器上已存在者」, 併發呼叫同一瞬間通過檢查時(其子行程尚未出現在tasklist)會整批放行。處理:
 //   ①行程內序列化: 檢查＋登記為一個臨界區(FIFO互斥), 同行程之併發呼叫逐一通過; ②放行即登記預約(時間戳＋當時看到之行程數),
 //   settleMs(預設3000ms)內尚未出現在tasklist之行程以「最舊預約當時之行程數＋預約數」估入, 實際計數取兩者較大者(不重複計算已出現者;
-//   預約過期自動剔除, 不會因持續有新放行而無限累加)。③CPU取樣於短時間內重用(見createCpuSampler), 序列化不致把整批拖成每次1秒。
+//   預約過期自動剔除, 不會因持續有新放行而無限累加)。③CPU取樣於短時間內重用(見【整機取樣】), 序列化不致把整批拖成每次1秒。
 //   ④跨行程(整點多個專案同時起跑, issue §0): 放行時另在os.tmpdir()/w-dispatch-ai-spawngate/下寫一張「預約票」(空檔案, 檔名帶pid、時刻、放行時所見行程數),
 //   他行程之檢查把settleMs內之他行程票併入上述估計(票只是提示, 不是鎖、不存狀態內容; 檔案系統錯誤一律靜默忽略, 不影響守門)。
 //   ⑤取新CPU樣約耗1秒, 其間他行程可能已放行並spawn: 取了新樣者於放行前再查一次行程數(trace事件recount), 使「最後一次讀取」緊接登記預約。
@@ -54,6 +57,10 @@ import { orStop, maxMinAttemptMs } from './gateHints.mjs'
 // 【成本(da67實測, 本機8核心Windows 11)】tasklist /FO CSV /NH 不加篩選約1000ms(p50 1012、max 1488; 全行程列舉), 加 /FI "IMAGENAME eq <image>" 約118ms(p50, max 187)——
 //   故每個image各以篩選查詢; 1秒CPU取樣固定約1006ms牆鐘時間, 為降低高頻短呼叫之負擔: 先查RAM(免費)與行程數(約118ms), 已被擋即不取CPU樣;
 //   CPU取樣於上次取樣之0.3～10秒內以「自上次起之差」計(不再等1秒), 0.3秒內重用上次值, 只有閒置超過10秒後之首次檢查付1秒。
+//
+// 【整機取樣(2027-01-01起用w-sysmonitor, 不再自寫; 帳本R-SPAWNGATE-10)】CPU用其createCpuSampler(預設窗1000ms、不足300ms重用上次值、10秒內取差), 取樣器存於狀態物件供各次檢查重用;
+//   RAM用其getMemUsage: Windows與Linux為1 − os.freemem()/os.totalmem(); macOS由vm_stat與sysctl算出不含可回收快取之已用量,
+//   兩指令逾時、失敗或缺欄位時退回os.freemem()(含可回收快取, 比例偏高)。darwin之RAM門檻預設仍為關: 該算法未以實機核對, 且退回時會偏高而誤擋; 呼叫端可自給ramUsedMax開啟。
 //
 // 【fail-open(守門不可成為新的失敗來源)】①等待超過gateWaitMaxMs(預設600000)仍被擋 → 放行; ②計數／取樣函數拋錯、reject、逾時(probeTimeoutMs)、
 //   回傳非法值 → 該項視為通過(另記probe-fail事件; 同一探針失敗後probeFailCooldownMs內不再呼叫以免反覆卡住); ③守門本身之未預期例外 → 放行。
@@ -275,82 +282,12 @@ function createCountCli(opt = {}) {
 
 
 /**
- * 建立CPU使用率取樣器(0~1, 全部核心合計)：短時間內重用上次取樣，免每次付1秒
+ * 取RAM已用比例(0~1)，取自w-sysmonitor之getMemUsage(Windows與Linux同1 − os.freemem()/os.totalmem())
  *
- * 取樣規則(以now為時鐘): 上次取樣距今不足reuseMinGapMs → 重用上次值；介於reuseMinGapMs與reuseMaxAgeMs → 以「自上次取樣起」之差計並更新；
- * 無上次取樣或已超過reuseMaxAgeMs → 取新樣並等windowMs後再取樣(固定付windowMs)。os.cpus()之times於Windows為累計值，不同於loadavg(Windows恆為0)
- *
- * @param {Object} [opt={}] 輸入設定物件
- * @param {Function} [opt.cpus=os.cpus] 輸入取各核心累計時間之函數(測試用)，格式同os.cpus()
- * @param {Function} [opt.sleep] 輸入(ms)=>Promise之等待函數(測試用)，預設setTimeout
- * @param {Function} [opt.now=Date.now] 輸入時鐘函數(測試用)
- * @param {Number} [opt.windowMs=1000] 輸入新取樣之窗長毫秒
- * @param {Number} [opt.reuseMinGapMs=300] 輸入重用上次值之最短間隔毫秒
- * @param {Number} [opt.reuseMaxAgeMs=10000] 輸入以差值計之最長間隔毫秒
- * @returns {Object} 回傳物件，內含sample(async函數，回傳使用率0~1)
+ * @returns {Promise} 回傳Promise，resolve回傳已用比例數字
  */
-function createCpuSampler(opt0 = {}) {
-    let opt = snapOwn(opt0) //入口快照(無原型、每鍵一次; 2026-12-14 dai1158 第1159項)
-    let cpusFn = get(opt, 'cpus', null)
-    let sleepFn = get(opt, 'sleep', null)
-    let nowFn = get(opt, 'now', null)
-    let cpus = isfun(cpusFn) ? cpusFn : os.cpus
-    let sleep = isfun(sleepFn) ? sleepFn : delay
-    let now = isfun(nowFn) ? nowFn : Date.now
-    let windowMs = toMs(get(opt, 'windowMs', null)) ?? 1000
-    let reuseMinGapMs = toMs(get(opt, 'reuseMinGapMs', null)) ?? 300
-    let reuseMaxAgeMs = toMs(get(opt, 'reuseMaxAgeMs', null)) ?? 10000
-    let last = null //{ t, total, idle, value }
-
-    let snap = () => {
-        let total = 0
-        let idle = 0
-        for (let c of cpus()) {
-            let t = c.times
-            total += t.user + t.nice + t.sys + t.idle + t.irq
-            idle += t.idle
-        }
-        return { total, idle }
-    }
-    let ratio = (a, b) => {
-        let dt = b.total - a.total
-        if (!(dt > 0)) {
-            return null
-        }
-        let v = 1 - (b.idle - a.idle) / dt
-        return Math.min(1, Math.max(0, v))
-    }
-
-    let sample = async () => {
-        let t = now()
-        if (last !== null && t - last.t < reuseMinGapMs && last.value !== null) {
-            return last.value
-        }
-        let cur = snap()
-        if (last !== null && t - last.t <= reuseMaxAgeMs) {
-            let v = ratio(last, cur)
-            if (v !== null) {
-                last = { t, ...cur, value: v }
-                return v
-            }
-        }
-        await sleep(windowMs)
-        let b = snap()
-        let v = ratio(cur, b)
-        last = { t: now(), ...b, value: v }
-        return v
-    }
-    return { sample }
-}
-
-
-/**
- * 取RAM已用比例(0~1)：1 − os.freemem()/os.totalmem()
- *
- * @returns {Number} 回傳已用比例
- */
-function sampleRamDefault() {
-    return 1 - os.freemem() / os.totalmem()
+async function sampleRamDefault() {
+    return (await getMemUsage()).usedRatio
 }
 
 
@@ -574,7 +511,7 @@ function resolveSpawnGate(opt0 = {}) {
     }
     else if (o.ticketDir !== undefined && o.ticketDir !== null) {
         if (chkPath(o.ticketDir, 'opt.ticketDir') === '') {
-            ticketDir = o.ticketDir
+            ticketDir = toAbsPath(o.ticketDir) //讀寫預約票在取樣等待之後, 相對路徑於解析設定當時定案(帳本R-LATEPATH-1)
         }
         else {
             rd.warn('ticketDir', 'a non-empty path string or false', 'the system temp folder')
@@ -1015,4 +952,4 @@ async function cliSpawnGate(opt = {}, log = null) {
 
 
 export default cliSpawnGate
-export { resolveSpawnGate, createGateState, createCountCli, createCpuSampler, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket, KIND_CLI, DEFAULT_MIN_ATTEMPT_MS }
+export { resolveSpawnGate, createGateState, createCountCli, parseTasklistCsv, parsePsComm, defaultImages, exeStem, readTickets, writeTicket, KIND_CLI, DEFAULT_MIN_ATTEMPT_MS }

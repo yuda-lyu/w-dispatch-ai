@@ -660,6 +660,19 @@ await test()
 181. ④**文件補正：`budgetMs` 不宜等於 `minAttemptMs`**（〈Options for dispatchAiFallback〉與〈Timeout 總覽〉）：兩者相等時整輪至多開工一次，亦可能一次都不送出即回 `budget exhausted`。程式不變。**使用端須做**：兩者給同一個值者，把 `budgetMs` 調大到容得下預期之嘗試次數。
 182. ⑤**測試**：新增 `test/unit-providersCruxAlphaFree.test.mjs`（第 178、180 條）、`test/unit-opencodeCompact.test.mjs`（第 179 條）、`test/unit-budgetEqualsMinAttempt.test.mjs`（第 181 條）；不呼叫任何 AI 服務。
 
+**晚於 1.0.180（2027-01-01；opencode 之兩種失敗原因可辨識、相對路徑於呼叫當時定案、整機 CPU 與記憶體改用 `w-sysmonitor` 讀取。**含行為改變（Breaking changes）**：見第 183～186 條）**：
+183. ①**opencode 之拒絕簽章跨多行者，結果亦為 `denied`**（帳本 R-OCDENY-3，回饋 #188）：被拒之 shell 指令含換行時，stderr 之 `permission requested: bash (…); auto-rejecting` 會拆成多行。**改前**：未開 `detectTruncation` 者逐行判讀認不出，結果為 `validation`（有 `validate` 時）或 `ok: true` 而 `stdout` 為空。**改後**：起首行符合而該行沒有結尾者，續讀其後各行至結尾，結果為 `denied`；`deniedRule` 內之換行以空格表示。併接上限為 2,000 行或 131,072 字元，逾限即放棄，由下一行重新判讀。開 `detectTruncation` 者由事件流判讀，結果不變。**使用端須做**：依 `errorType` 分流者，此情形改走 `denied` 之處置（換金鑰、重跑皆無用）。
+184. ②**opencode 因提示詞逾模型脈絡而被伺服器拒收者，結果帶 `failureKind: 'context-too-long'`**（帳本 R-OCCONTEXT-1，回饋 #189）。**改前**：只有 `errorType: 'exec'`；`maxRetries` 大於 0 時照樣重跑；`dispatchAiFallback` 對同一條目逐把換金鑰。**改後**：`errorType` 仍為 `exec`，另帶 `failureKind` 與 `failureDetail`（伺服器之訊息）；轉接器不再重試（`stopOnLimit` 為 `false` 或自給 `--no-print-logs` 者除外，仍依 `maxRetries`）；遞補層**只跳過該條目**（同一條目不換金鑰，事件與 `tried` 皆為 `skip-group`）並續試後續條目，因各條目之脈絡上限不同。因此跳過之條目 id 列於失敗結果之 `contextTooLong`（工作流之 `callAi` 等同）；最後一筆失敗為此情形時，頂層 `error` 以 `CONTEXT_TOO_LONG: ` 開頭。`claude`、`api-anthropic` 之脈絡過長照舊立即結束整個呼叫。
+     - 只看 opencode 之錯誤輸出（事件流之 `error` 事件、stderr 之 `Error:` 行、主要請求之 ERROR 日誌列），不看模型之回覆文字。認得之字樣為已回報之伺服器訊息與 opencode 1.19.6 自用之清單；伺服器只回籠統訊息者認不出，維持 `exec`。
+     - 與另兩種情形不同：輸出被上限截斷為 `errorType: 'incomplete'`；任務中途壓縮過脈絡而續跑為 `compacted: true`（第 179 條）。
+     - **使用端須做**：依 `tried` 之筆數或 `next-key` 事件統計金鑰失敗者，此情形不再逐把計入；全部條目皆因此失敗時，縮短提示詞或加入脈絡較大之條目，不需重試。
+185. ③**相對路徑於呼叫當時即轉為絕對路徑**（帳本 R-LATEPATH-1）：`cwd`、`opencodeLog`、`spawnGate.ticketDir`，`createFileStore` 之 `file`、`createUsageCounter` 之 `dir`，`getQuotaCodex` 之 `codexHome`、`getQuotaAntigravity` 之 `cwd`。**改前**：在等待（守門、重試、前一條目、額度查詢）之後才解析，其間程式切換工作目錄（`process.chdir`）者，會在另一處執行 CLI、刪除另一處之 `refs/codex/*` 或覆寫另一處之同名檔。**改後**：以呼叫當時之工作目錄為準；`createAiCaller`、`dispatchAiWkf` 之建構設定與條目，以及 `createFileStore`、`createUsageCounter`，以建立當時為準；未給 `cwd` 者用呼叫當時之工作目錄。給絕對路徑，或不切換工作目錄者不變；回傳值與訊息內之路徑仍為所給之原字串，唯 `dispatchAntigravity` 由 `cwd` 推得之 `--add-dir` 改為絕對路徑。**使用端須做**：刻意先呼叫再切換工作目錄以改變落點者，改為直接給絕對路徑。
+186. ④**CPU 與記憶體改用 `w-sysmonitor` 之 `createCpuSampler`、`getMemUsage` 讀取**（帳本 R-SPAWNGATE-10；新增依賴 `w-sysmonitor`）：守門之門檻、等待與訊息不變。**改變者**：
+     - 內部模組 `src/cliSpawnGate.mjs` 不再匯出 `createCpuSampler`（主入口本即未匯出）。**使用端須做**：自該檔深層匯入者改用 `w-sysmonitor`；其 `windowMs`、`reuseMinGapMs`、`reuseMaxAgeMs` 只收 1 以上之整數，小數、0、負數用預設。
+     - macOS 明給 `ramUsedMax` 者，已用比例改由 `vm_stat` 與 `sysctl` 計算（不含可回收快取），讀不到時退回 `os.freemem()`；預設仍不啟用此門檻。
+     - 系統時鐘被調回過去時，下一次檢查重新取樣（約 1 秒），不再沿用舊值。
+187. ⑤**測試**：新增 `test/unit-opencodeDenySpan.test.mjs`（第 183 條）、`test/unit-opencodeContext.test.mjs`（第 184 條）、`test/unit-latePath.test.mjs`、`test/unit-latePathFlow.test.mjs`、`test/unit-toAbsPath.test.mjs`（第 185 條）；`test/unit-cliSpawnGate.test.mjs`、`test/unit-ownOptSites.test.mjs` 改寫取樣器之案（第 186 條）；`test/unit-createFileStoreOwnKeys.test.mjs`、`test/unit-dispatchAiFallbackKinds.test.mjs`、`test/unit-dispatchAntigravity.test.mjs`、`test/unit-quotaReaderArgs.test.mjs` 各補一格既有行為之案；不呼叫任何 AI 服務。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -675,7 +688,7 @@ await test()
 | `model` | String | `''` | 模型ID，未給（`undefined`／`null`／`''`）則不帶模型旗標，由CLI自行決定；**給了而非原始非空字串（數字、物件等）以`params`拒絕、不起子進程**（不改用CLI預設模型，第88條） |
 | `extraArgs` | Array | `[]` | 額外命令列旗標字串陣列，接於固定旗標之後；**未給（`undefined`、`null`）為無，給了而非字串陣列（單一字串、數字、物件，或含非字串元素）以`params`拒絕、不起子進程**（不略過，第152條）；`dispatchClaude`另見其`readOnly`、`effort`之並用限制（`dispatchAntigravity`於stdin路徑下，不得含`--output-format`等與stdin傳法衝突之旗標，見其`promptVia`） |
 | `timeoutMs` | Integer | `300000` | 逾時毫秒，逾時將強制關閉子進程及其子孫程序；須為**1至2147483647之整數**（計時器上限，可為數字字串），**超過上限、`Infinity`、小數、0、負數、`'0x10'`、包裝物件等一律視為未給而用預設，不夾至上限、不報錯**（判定同wsemi `execCli`；單一來源`castTimerMs.mjs`）；**全套件統一預設**(所有轉接器與各層一致，單一來源`dfTimeoutMs.mjs`)，由opt傳入即可覆寫 |
-| `cwd` | String | `process.cwd()` | 子進程工作目錄；**未給（`undefined`、`null`）用`process.cwd()`，給了而非非空字串（含`''`）以`params`拒絕、不起子進程**（不退回`process.cwd()`而在別的目錄動手，第79條）。**`dispatchOpencode` 另會把其絕對路徑同步注入環境變數 `PWD`**（覆寫呼叫端 `env` 內之同名變數）：opencode 以**繼承之 `PWD`** 優先於子進程真實 cwd 決定 session 目錄（原始碼 `run.ts`：`process.env.PWD ?? process.cwd()`），而 Git Bash 與 Linux/macOS 的 shell 都會設 `PWD`；2026-09-23 實測未同步時 opencode 會在父程序目錄讀寫（讀相對路徑回 NOTFOUND 且 `ok: true`，允許寫檔時檔案落在父程序目錄）。claude／codex 同組探針遵循 cwd，不受影響 |
+| `cwd` | String | `process.cwd()` | 子進程工作目錄；**未給（`undefined`、`null`）用`process.cwd()`，給了而非非空字串（含`''`）以`params`拒絕、不起子進程**（不退回`process.cwd()`而在別的目錄動手，第79條）。相對路徑於呼叫當時轉為絕對路徑，其後切換工作目錄不影響（第185條）。**`dispatchOpencode` 另會把其絕對路徑同步注入環境變數 `PWD`**（覆寫呼叫端 `env` 內之同名變數）：opencode 以**繼承之 `PWD`** 優先於子進程真實 cwd 決定 session 目錄（原始碼 `run.ts`：`process.env.PWD ?? process.cwd()`），而 Git Bash 與 Linux/macOS 的 shell 都會設 `PWD`；2026-09-23 實測未同步時 opencode 會在父程序目錄讀寫（讀相對路徑回 NOTFOUND 且 `ok: true`，允許寫檔時檔案落在父程序目錄）。claude／codex 同組探針遵循 cwd，不受影響 |
 | `validate` | String\|Function | `undefined` | `stdout`驗證規則，可用`'nonempty'`、`'json'`、`'min:100'`，多規則以逗號串接，亦可給予`(stdout)=>Boolean`或回傳 Promise 之函數（以 resolve 值之真假判定；1.0.49 起，此前 Promise 恆視為通過）。驗證與子進程／HTTP **共用該次嘗試之`timeoutMs`**（等待上限為`timeoutMs`減去該次已耗時間；子進程耗時接近`timeoutMs`時驗證可用時間很少）；同步拋錯或 reject → `stderr`前綴`validate threw: <訊息>`，逾時 → `validate timed out: did not settle within <N>s`，皆為`OUTPUT_VALIDATION_FAILED`（`errorType: 'validation'`，不觸發冷卻、照常遞補），訊息截斷至 500 字元；逾時不會取消驗證函數本身之工作（無取消訊號），且逾時以事件迴圈可前進為前提（同步死迴圈或無止盡之微任務不在保證內）；結果之`durationMs`含驗證時間 |
 | `maxRetries` | Integer | `0` | 失敗後最大重試次數（**0至4294967295之整數或其十進位數字字串**；`Infinity`、小數、負數、`'0x10'`、超過上限者視為未給＝0，不夾上限，判定同wsemi `iseint`之count，第82、138條），遇`ENOENT`、exit code 2或無法啟動子進程之同步錯誤（如命令列過長、權限不足、非有效執行檔、參數含空字元；wsemi ≥1.9.15）視為不可重試而立即中止。**`dispatchOpencode`另有不佔此次數之「暫時性錯誤重試」**：失敗訊息含`database is locked`（本機資料庫鎖競爭）、非逾時、失敗耗時＜15秒且尚未執行過工具（stdout無`tool_use`事件，重試會重跑整個提示詞）者，多重試**一次**（等2秒、再過守門），`attempts`照實累計；`maxRetries`為0時其他失敗仍只一次（見行為變更第65條） |
 | `spawnGate` | Boolean\|Object | `undefined` | **僅CLI類四個轉接器**（`dispatchOpencode`／`dispatchClaude`／`dispatchCodex`／`dispatchAntigravity`）：spawn前之機器級守門。`false`關閉；未給＝預設（**只對`opencode`且`exe`為真的`opencode`時啟用**，其餘三家預設不限）；`true`＝預設且不受`exe`比對限制；物件逐鍵覆寫`maxCli`／`ramUsedMax`／`cpuMax`（`false`關閉該項）、`minGapMs`（放行最小間隔，opencode預設1500毫秒，`false`關閉）、`pollMs`、`gateWaitMaxMs`、`images`等。非預期之值改用預設而不報錯。完整說明見「CLI spawn 守門」。守門等待（含放行間隔）不計入該次`timeoutMs` |
@@ -694,7 +707,7 @@ await test()
 | `detectTruncation` | Boolean | `false` | 是否偵測輸出被上限截斷。`true` 時本轉接器自加 `--format json`、解析事件流後把 `stdout` 還原為預設格式的文字（未截斷時與預設路徑**逐位元相同**；`stderr` 不含 `> agent · model` 標頭與工具進度行，錯誤事件還原為 `Error: 訊息`），並在**最後一步**終止原因為 `length` 時回報失敗：`errorType: 'incomplete'`、`error` 以 `INCOMPLETE_RESPONSE` 開頭、結果另帶 `truncated: true`、`finishReason: 'length'`、`tokens`（`{ total, input, output, reasoning, cache }`），**不驗證、不重試**（確定性），`stdout` 保留已產出之部分文字（可交 `salvageTruncatedArray`）。未開（預設）時行為與修前逐位元相同。`extraArgs` 自帶 `--format json` 者視為要原始事件：`stdout` 不改寫，仍判截斷；自帶其他格式者無從偵測。開啟後亦判得出任務中途之脈絡壓縮（結果加 `compacted: true`，不影響成敗，見〈Result of dispatch functions〉）。內建 `ocgo:` 條目皆已開，`oc:` 條目未開（可於條目或 `patch` 自加） |
 | `acceptTruncated` | Boolean | `false` | 僅 `detectTruncation: true` 時有作用：`true` 放行「終止原因 `length` 且有可見輸出」之結果（照常交 `validate`，結果標 `truncated: true`）；可見輸出為空者仍失敗。規則與 REST 轉接器相同（`checkTruncation.mjs`） |
 | `opencodeLog` | String\|Boolean | 依平台推得 | 失敗（exec 或逾時）時擷取 opencode 日誌上游原因所讀的日誌檔（Gitea #110）。未給：`<XDG_DATA_HOME 或 ~/.local/share>/opencode/log/opencode.log`（`opt.env.XDG_DATA_HOME` 優先於 `process.env`，找不到 `opencode.log` 時退用同資料夾最新之 `*.log`）；字串：改讀該檔；`false`：不讀。只在失敗時讀一次（檔尾至多 2 MiB），取失敗時刻前後各 60 秒內 `providerID`／`modelID` 與 `model`（須為 `provider/model`）相符之 `level=ERROR` 行，結果附 `errorDetail.upstream` 並把簡短分類放進 `error` 文字（如 `Exit code 1 [overloaded]: …`）；找不到、不存在、不可讀皆略過、不拋錯。見行為變更紀錄第 69 條。**日誌列印到 stderr 時（`stopOnLimit` 預設 `true`）不讀日誌檔**，改取本次 stderr 之 ERROR 列（opencode 此時不寫入日誌檔），本選項不作用（第 74 條） |
-| `continueLoopOnDeny` | Boolean | `false` | `ask` 權限被自動拒絕（`opencode run` 無介面模式未加 `--auto`）時 opencode **整個工作階段結束、離開碼仍為 0**；預設（不開）由本轉接器判讀並回 `ok: false`、`errorType: 'denied'`（`error` 以 `PERMISSION_DENIED:` 開頭，另帶 `failureDetail`、`deniedTool`〔事件流所見被拒之工具名〕、`deniedRule`〔stderr 簽章行之類別與樣式〕；判讀：事件流〔`detectTruncation`〕最後一步為 `tool-calls` 且有被拒之 `tool_use` 且該步內無可見文字〔被拒之同一步已交出答案者不判〕，或預設格式下 stderr 見 `permission requested: …; auto-rejecting` 且 stdout 為空；規則明訂 `deny` 者、續跑之工作階段、離開碼非 0 者不改標；`dispatchAiFallback` 視為與金鑰無關而整組跳過、改派下一條目）。`true` 時把 `experimental.continue_loop_on_deny: true` 併入注入之 `config`（物件、JSON 字串皆可，保留其餘鍵；字串須為 JSON 物件否則 `params`；未給 `config` 則單獨注入），被拒只把錯誤交回模型、工作階段續跑（權限規則不變）。**唯讀條目（`edit: 'deny'`、`bash: 'ask'`）不要開**：被鎖擋下之回覆會變成「看似成功」而遞補鏈不換家；內建條目一律不帶（第81條） |
+| `continueLoopOnDeny` | Boolean | `false` | `ask` 權限被自動拒絕（`opencode run` 無介面模式未加 `--auto`）時 opencode **整個工作階段結束、離開碼仍為 0**；預設（不開）由本轉接器判讀並回 `ok: false`、`errorType: 'denied'`（`error` 以 `PERMISSION_DENIED:` 開頭，另帶 `failureDetail`、`deniedTool`〔事件流所見被拒之工具名〕、`deniedRule`〔stderr 簽章行之類別與樣式〕；判讀：事件流〔`detectTruncation`〕最後一步為 `tool-calls` 且有被拒之 `tool_use` 且該步內無可見文字〔被拒之同一步已交出答案者不判〕，或預設格式下 stderr 見 `permission requested: …; auto-rejecting`（指令含換行而拆成多行者亦可判讀，第183條）且 stdout 為空；規則明訂 `deny` 者、續跑之工作階段、離開碼非 0 者不改標；`dispatchAiFallback` 視為與金鑰無關而整組跳過、改派下一條目）。`true` 時把 `experimental.continue_loop_on_deny: true` 併入注入之 `config`（物件、JSON 字串皆可，保留其餘鍵；字串須為 JSON 物件否則 `params`；未給 `config` 則單獨注入），被拒只把錯誤交回模型、工作階段續跑（權限規則不變）。**唯讀條目（`edit: 'deny'`、`bash: 'ask'`）不要開**：被鎖擋下之回覆會變成「看似成功」而遞補鏈不換家；內建條目一律不帶（第81條） |
 | `stopOnLimit` | Boolean | `true` | 主要請求遇**免費池用盡**（`Free usage limit reached`）、**免費層 429**（`Rate limit exceeded`）或**訂閱（`opencode-go`）到頂**（`OpenCode Go usage limit reached`）時樹狀終止子行程、數秒內回失敗（opencode 此時 `run` 不結束；Gitea #156、#158）。`true`：未給 `--print-logs` 類旗標者自動補 `--print-logs --log-level ERROR`（已給者不重複、不覆寫）並逐行監看 stderr，`agent` 非 `title`（`mode` 存在時須為 `primary`）之該類錯誤列〔免費池用盡與 429 為 `providerID=opencode`、訂閱到頂為 `providerID=opencode-go`〕即終止（429 只認 `-free` 模型），回 `errorType: 'quota'`＋`failureKind: 'no-credit'`（免費池用盡；訂閱到頂另帶 `limitScope: 'key'`、`limitWindow`、`limitResetsInMs`、`limitUntil`）或 `failureKind: 'rate-limit'`（429），該次不重試；`false`：不補旗標、不監看（同修前，以逾時回報）。見行為變更紀錄第 74、75 條 |
 
 #### Options only for dispatchClaude:
@@ -864,7 +877,7 @@ console.log(r.ok, r.stdout, r.providerId, r.keyIndex) //keyIndex為實際使用�
 - **未給`key`時完全不處理**（繼承之連結變數照舊流入，行為與此前相同）。
 - 這是令 key「有機會勝出」之必要修正而非證明；是否確實走 API 金鑰仍依上節以`apiKeySource==='ANTHROPIC_API_KEY'`（必要）加 Console 用量（充分）驗證。
 
-**失敗細分類 `failureKind`（2026-10-25 起；REST `api-anthropic` 與 CLI `claude` 帶 API 金鑰之失敗結果帶此欄，`errorType`／`error`照舊並存）**
+**失敗細分類 `failureKind`（2026-10-25 起；REST `api-anthropic` 與 CLI `claude` 帶 API 金鑰之失敗結果帶此欄，`errorType`／`error`照舊並存；`opencode` 只於免費池用盡、免費層限流〔第74條〕與提示詞逾脈絡〔第184條〕時帶）**
 
 為什麼要分：「沒額度」與「超過脈絡上限」在 Anthropic 都是 HTTP 400，只靠`errorType`（`http`／`exec`）分不出來，遞補層便一律「換下一把金鑰」——沒額度時把所有金鑰輪過一遍、被誤判成額度用盡；脈絡過長時換金鑰結果必然相同、純屬空耗。另有人曾因 CLI 回「Credit balance is too low」就判定「API 額度用盡」，實際上同一把金鑰經 REST 完全正常（見下方「勿用`--bare`與`env`傳金鑰」）。
 
@@ -902,7 +915,7 @@ console.log(r.ok, r.stdout, r.providerId, r.keyIndex) //keyIndex為實際使用�
 | `failureKind` | 處置 |
 | --- | --- |
 | `no-credit` | 該把金鑰記為沒額度→**換下一把**；本次呼叫內其餘「同為 Anthropic 官方端點」之條目（`claude-api:`與`anthropic:`共用同一組`ANTHROPIC_KEYS`與同一額度池）遇該把**直接略過**（事件`skip-key`、`tried[].outcome === 'skip-key'`，不送請求；最終結果以合成之失敗結果表示，只帶錯誤字樣、`errorType`、`failureKind`，並以`skippedFrom`標明證據來自哪個條目，不掛他家轉接器之`stdout`／`stderr`／`code`／`pid`）。**官方端點範圍**：`kind`為`api-anthropic`且未自訂`baseURL`（顯式給`https://api.anthropic.com`視同官方）、`headers`未覆寫認證標頭（`x-api-key`／`authorization`，覆寫時實際認證身分不是`keys[]`所示）；`kind`為`claude`且未自訂`crossCheckBaseURL`、條目`env`與`process.env`之`ANTHROPIC_BASE_URL`皆未導向官方以外（`settings.json`之`env`區塊另設者看不到，已知限制）；範圍外之條目不共享、也不被略過；**組內每一把皆沒額度**才標`quotaExhausted`（`group-exhausted`事件帶`quotaExhausted: true`；最終結果帶`quotaExhausted: [供應商 id…]`，最後一筆為此情形時`error`為`QUOTA_EXHAUSTED: provider "<id>" has no credit on all N key(s) (…)`）；部分沒額度（其餘為限流、金鑰無效等）不算額度用盡。`cooldownMs>0`時另把該把記入`store.keyCooling`（**只存金鑰指紋＝sha256 前 16 碼，不存金鑰本體**），之後的呼叫中該把降序至組內最後（只降序不移除，仍會被嘗試以偵測恢復），整組皆沒額度者並比照條目冷卻降至鏈尾；未啟用冷卻時不跨呼叫記憶 |
-| `context-too-long` | **不換金鑰、不換同脈絡上限之條目，立即結束整個呼叫**並回明確錯誤（`error`為`CONTEXT_TOO_LONG: prompt is too long: 250000 tokens > 200000 maximum (not retried …)`，`failureKind`同名，事件`context-too-long`）；後續條目之脈絡上限未知，**是否改試更大脈絡之條目由呼叫端決定**（另以脈絡更大的`providers`再呼叫）。不寫游標、不記冷卻 |
+| `context-too-long` | **不換金鑰、不換同脈絡上限之條目，立即結束整個呼叫**並回明確錯誤（`error`為`CONTEXT_TOO_LONG: prompt is too long: 250000 tokens > 200000 maximum (not retried …)`，`failureKind`同名，事件`context-too-long`）；後續條目之脈絡上限未知，**是否改試更大脈絡之條目由呼叫端決定**（另以脈絡更大的`providers`再呼叫）。不寫游標、不記冷卻。**出自`opencode`條目者例外**：只跳過該條目、續試後續條目（第184條） |
 | `rate-limit` | 既有規則：換下一把；`cooldownMs>0`時條目冷卻（內建觸發除 HTTP 429、`TIMEOUT`外，新增`failureKind === 'rate-limit'`，故 CLI 類限流不需`coolDetect`） |
 | `overloaded` | 既有規則：換下一把，不冷卻（REST 已依`maxRetries`重試） |
 | `key-invalid`／`no-permission` | 換下一把，**不冷卻**（不牽連他把與條目） |
@@ -1033,7 +1046,7 @@ let r = await wdi.dispatchAiFallback(state, { providers: jev, questions })
 | `goKeyOrder` | String | `'monthlyReset'` | **OpenCode Go 多把金鑰之嘗試順序**（2026-12-07 起；見「OpenCode Go 用量冷卻」之〈多把金鑰之嘗試順序〉）：`'monthlyReset'`（預設）＝有 2 把以上金鑰之 `ocgo:` 條目於嘗試前並行查各把用量（與 `quotaGate` 共用快取）、依月視窗 `resetsAt` 由早到晚排序，缺值或查詢失敗者排後、並列保持給定順序，排序結果即嘗試順序（**不套用游標輪轉**）；`'given'`＝給定順序＋游標輪轉（修前行為）。其他值視為未給（條目層無效落到頂層，皆無效用預設）。條目同名鍵優先於頂層；單把金鑰、非 Go 條目、`quotaGate: false` 不排序、不多查。本層自用鍵，**不轉傳**轉接器；`createAiCaller` 原樣轉傳 |
 | `quotaUntilOf` | Function | 無 | 訂閱類條目（`claude`無金鑰者、`codex`、`antigravity`）失敗後由**完整失敗結果**判定額度重置時刻之**同步**函數`(r)=>Date\|ISO字串\|毫秒數\|null`：有效且在未來即以`entry:<id>`寫入`store.quota`，該條目在重置前之後續呼叫（含下一個行程）直接略過；拋錯、回傳Promise、無效值皆視同`null`；優先於內建之Claude Code重置時刻判定（`claude`條目依序取官方額度字樣「`You've hit your weekly limit · resets Nov 9, 5pm (Asia/Taipei)`」或只有時刻之「`resets 7am (Asia/Taipei)`」、結果之`limitUntil`，見第 139 條；`codex`條目取結果之`limitUntil`，見第 142 條）；**`antigravity`之額度字樣本套件未內建**，須由觀察到字樣的呼叫端注入。僅對明給`id`之條目生效；本層自用鍵，**不轉傳**轉接器 |
 | `meta` | any | 無 | 保留鍵，同`providers[].meta`，永不轉傳 |
-| `onEvent` | Function | 無 | 事件回調`(ev)=>{}`，`ev.type`為`'try'`、`'ok'`、`'next-key'`、`'skip-group'`、`'budget-out'`、`'aborted'`、`'quota-skip'`(用量達門檻而略過某把金鑰（Go）或某訂閱類條目，未送請求；帶`windows`(`[{ name, percent, resetsAt, limited }]`)、`until`(被擋視窗`resetsAt`之最晚者或`null`)、`cached`、`error`與**`source`**：`'usage-api'`＝由用量查詢判定、`'ledger'`＝由額度帳（`store.quota`）命中而**未查詢**、`'limit-text'`＝訂閱類條目失敗後由結果文字解析出重置時刻並已入帳〔此事件於該次失敗之後發出、`windows`為空，該次嘗試之`tried`照舊〕)、`'quota-gate-error'`(用量查詢失敗而不擋，帶`errorType`與`code`，同一把金鑰或同一讀者家族於快取期間內只發一次)、`'key-order'`(2026-12-07：`goKeyOrder: 'monthlyReset'` 對有2把以上金鑰之Go條目實際排序時發出，帶`providerId`、`mode`〔`'monthlyReset'`〕與`order`〔`[{ keyIndex, resetsAt }]`，依嘗試順序，`resetsAt`為ISO字串或`null`〕；只帶金鑰索引與重置時刻，不帶金鑰與指紋，先於該條目之第一個`try`／`quota-skip`)、`'quota-ledger-void'`(Gitea #116：訂閱類條目之額度帳經帳號比對或定期重探而作廢，該次判定改走用量讀者；帶`key`〔被作廢之帳鍵〕、`reason`〔`'account-changed'`＝登入帳號與入帳時不同、`'recheck-below'`＝重探時用量已低於門檻〕、`until`、`source`、`accountFrom`／`accountTo`〔帳號識別雜湊前8碼或`null`，不含email〕，先於該次之`quota-skip`或`try`)、`'cooled'`(冷卻觸發，帶`error`與`cooldownMs`，僅啟用cooldownMs時出現；條目層另帶`n`、`reason`與布林`renewed`〔寫入前已在有效視窗內＝視窗內之重申為true；新建或視窗外之新觸發為false〕；沒額度之金鑰冷卻與整組沒額度之條目冷卻另帶`scope`(`'key'`或`'entry'`)與`failureKind`)、`'skip-key'`(本次呼叫內已知沒額度之金鑰被略過而未送請求，僅`api-anthropic`／`claude`官方端點條目，帶`failureKind`與`error`)、`'context-too-long'`(脈絡過長，整個呼叫隨即結束，帶`failureKind`與`error`)、`'group-exhausted'`(一組試完仍無成交，每次呼叫每組恰一次，位於該組最後一個`next-key`／`skip-group`之後、下一組首個`try`之前；帶`keys`(有效金鑰數，`0`代表登入態之單一虛擬金鑰)、`attempted`(本組實際嘗試數，不含`skip-key`)、`by`(`'all-keys'`每把皆換鑰失敗，或`'skip-group'`以與金鑰無關之失敗收尾)、`errorTypes`(本組各次嘗試之`errorType`依序)與`error`(本組最後一次錯誤)；有`failureKind`時另帶`failureKinds`(本組各次紀錄之`failureKind`)，組內每一把皆沒額度時另帶`quotaExhausted: true`；成交、預算用盡、中止之組不發，亦不寫入`tried`)；失敗事件另帶`errorType`、`stdout`(被拒回覆)與`stderr`(錯誤輸出，皆已截斷)供診斷；回調拋出例外或回傳被 reject 之 Promise 皆不影響主流程（不等待其結果） |
+| `onEvent` | Function | 無 | 事件回調`(ev)=>{}`，`ev.type`為`'try'`、`'ok'`、`'next-key'`、`'skip-group'`、`'budget-out'`、`'aborted'`、`'quota-skip'`(用量達門檻而略過某把金鑰（Go）或某訂閱類條目，未送請求；帶`windows`(`[{ name, percent, resetsAt, limited }]`)、`until`(被擋視窗`resetsAt`之最晚者或`null`)、`cached`、`error`與**`source`**：`'usage-api'`＝由用量查詢判定、`'ledger'`＝由額度帳（`store.quota`）命中而**未查詢**、`'limit-text'`＝訂閱類條目失敗後由結果文字解析出重置時刻並已入帳〔此事件於該次失敗之後發出、`windows`為空，該次嘗試之`tried`照舊〕)、`'quota-gate-error'`(用量查詢失敗而不擋，帶`errorType`與`code`，同一把金鑰或同一讀者家族於快取期間內只發一次)、`'key-order'`(2026-12-07：`goKeyOrder: 'monthlyReset'` 對有2把以上金鑰之Go條目實際排序時發出，帶`providerId`、`mode`〔`'monthlyReset'`〕與`order`〔`[{ keyIndex, resetsAt }]`，依嘗試順序，`resetsAt`為ISO字串或`null`〕；只帶金鑰索引與重置時刻，不帶金鑰與指紋，先於該條目之第一個`try`／`quota-skip`)、`'quota-ledger-void'`(Gitea #116：訂閱類條目之額度帳經帳號比對或定期重探而作廢，該次判定改走用量讀者；帶`key`〔被作廢之帳鍵〕、`reason`〔`'account-changed'`＝登入帳號與入帳時不同、`'recheck-below'`＝重探時用量已低於門檻〕、`until`、`source`、`accountFrom`／`accountTo`〔帳號識別雜湊前8碼或`null`，不含email〕，先於該次之`quota-skip`或`try`)、`'cooled'`(冷卻觸發，帶`error`與`cooldownMs`，僅啟用cooldownMs時出現；條目層另帶`n`、`reason`與布林`renewed`〔寫入前已在有效視窗內＝視窗內之重申為true；新建或視窗外之新觸發為false〕；沒額度之金鑰冷卻與整組沒額度之條目冷卻另帶`scope`(`'key'`或`'entry'`)與`failureKind`)、`'skip-key'`(本次呼叫內已知沒額度之金鑰被略過而未送請求，僅`api-anthropic`／`claude`官方端點條目，帶`failureKind`與`error`)、`'context-too-long'`(脈絡過長，整個呼叫隨即結束，帶`failureKind`與`error`；出自`opencode`條目者不發此事件，發`'skip-group'`並續試後續條目)、`'group-exhausted'`(一組試完仍無成交，每次呼叫每組恰一次，位於該組最後一個`next-key`／`skip-group`之後、下一組首個`try`之前；帶`keys`(有效金鑰數，`0`代表登入態之單一虛擬金鑰)、`attempted`(本組實際嘗試數，不含`skip-key`)、`by`(`'all-keys'`每把皆換鑰失敗，或`'skip-group'`以與金鑰無關之失敗收尾)、`errorTypes`(本組各次嘗試之`errorType`依序)與`error`(本組最後一次錯誤)；有`failureKind`時另帶`failureKinds`(本組各次紀錄之`failureKind`)，組內每一把皆沒額度時另帶`quotaExhausted: true`；成交、預算用盡、中止之組不發，亦不寫入`tried`)；失敗事件另帶`errorType`、`stdout`(被拒回覆)與`stderr`(錯誤輸出，皆已截斷)供診斷；回調拋出例外或回傳被 reject 之 Promise 皆不影響主流程（不等待其結果） |
 
 頂層其餘設定（`timeoutMs`、`validate`、`maxRetries`等）為各attempt之共用預設，條目可覆寫；`maxRetries`建議維持預設`0`，韌性交給換家而非重試同一家。
 
@@ -1064,6 +1077,7 @@ let r = await wdi.dispatchAiFallback(state, { providers: jev, questions })
 | 網路（`failureKind === 'network'`，僅`api-anthropic`／`claude`帶key） | 連不上、逾時、504 | 整組跳過（已依`maxRetries`在轉接器內重試，不換金鑰、不判額度）；2026-10-25 前`api-anthropic`之連線失敗為逐把換金鑰 |
 | 呼叫方式或環境錯誤（`failureKind === 'env-error'`，僅`claude`帶key） | CLI 稱沒額度但同金鑰 REST 成功 | 整組跳過（不換金鑰、不判額度），`error`為`ENV_ERROR: …` |
 | 脈絡過長（`failureKind === 'context-too-long'`，僅`api-anthropic`／`claude`帶key） | 400「prompt is too long」、413、CLI「Prompt is too long」 | **立即結束整個呼叫**（不換金鑰、不試後續條目），`error`為`CONTEXT_TOO_LONG: …` |
+| 脈絡過長（同上，出自`opencode`） | stderr 或事件流之錯誤為提示詞逾脈絡（第184條） | 整組跳過、續試後續條目；失敗結果帶`contextTooLong`（條目 id），最後一筆為此情形時`error`為`CONTEXT_TOO_LONG: …` |
 | 沒額度（`failureKind === 'no-credit'`，僅`api-anthropic`／`claude`帶key） | 402、400 額度不足／花費上限、429 月花費上限；CLI 須經 REST 交叉確認 | 換組內下一把，且該把於本次呼叫內不再用於其他官方端點條目；全部金鑰皆沒額度才標`quotaExhausted` |
 | 其餘（含額度上限、金鑰無效、服務回錯、REST 之`fetch`錯誤） | — | 換組內下一把 |
 
@@ -1165,12 +1179,13 @@ let r = await wdi.dispatchAiFallback(state, { providers: jev, questions })
     ],
 }
 
-//api-anthropic與claude帶key之失敗另帶(2026-10-25起; 成功結果與其他kind無此欄):
+//api-anthropic與claude帶key之失敗另帶(2026-10-25起; 成功結果與其他kind無此欄; opencode只於免費池用盡、免費層限流與提示詞逾脈絡時帶):
 {
     failureKind: 'no-credit',        //細分類, 一覽見「失敗細分類 failureKind」; 流出於結果與tried各項
     failureDetail: 'Your credit balance is too low …',
     quotaExhausted: ['anthropic:haiku-5.5'],  //組內每一把金鑰皆沒額度之供應商id(僅有時才有此鍵), 此時error為'QUOTA_EXHAUSTED: provider "…" has no credit on all N key(s) (…)'
-    // 脈絡過長時error為'CONTEXT_TOO_LONG: …'且整個呼叫已結束; 呼叫方式或環境錯誤時為'ENV_ERROR: …'
+    contextTooLong: ['oc:opencode/hy4-flash-free'],  //因提示詞逾脈絡而跳過之opencode條目id(僅失敗且有時才有此鍵)
+    // 脈絡過長時error為'CONTEXT_TOO_LONG: …'(出自api-anthropic、claude者整個呼叫即結束; 出自opencode者為全部條目皆失敗); 呼叫方式或環境錯誤時為'ENV_ERROR: …'
     // tried[].outcome另有'skip-key'(本次呼叫內已知沒額度之金鑰, 未送請求)、'context-too-long'與'quota-skip'(用量達門檻或額度帳命中而略過, 見「OpenCode Go 用量冷卻」與「訂閱類條目之用量門檻與額度帳」; 該項errorType為'quota'、另帶source)
 }
 ```
@@ -1324,7 +1339,7 @@ let wkf2 = wdi.dispatchAiWkf({ providers: table, defaults: {
 
 | kind | 預設 | 依據（本機 8 核心 Windows 11，2026-11-04 實測） |
 | --- | --- | --- |
-| `opencode` | **啟用**：只數 `opencode.exe`，`maxCli = max(1, 核心數−1)`、RAM 已用 >0.85 或 CPU >0.90 亦等（darwin 之 `os.freemem` 不含可回收快取，RAM 門檻預設關） | `opencode.exe`（bun）單次短呼叫約 3 秒、期間占約 **1.1 核心**（`tasklist /V` CPU Time 差）——即 issue 所稱「opencode 本身占核」 |
+| `opencode` | **啟用**：只數 `opencode.exe`，`maxCli = max(1, 核心數−1)`、RAM 已用 >0.85 或 CPU >0.90 亦等（darwin 之 RAM 門檻預設關：該平台之算法未以實機核對） | `opencode.exe`（bun）單次短呼叫約 3 秒、期間占約 **1.1 核心**（`tasklist /V` CPU Time 差）——即 issue 所稱「opencode 本身占核」 |
 | `claude`／`codex`／`antigravity` | **不限**（守門為 no-op：不查 `tasklist`、不取樣，零成本） | 現役 `claude.exe`（2 個）30 秒窗內為 0.0%／4.9% 單核、`codex.exe` 為 0.0%——「等候模型回應」時幾乎不占 CPU（CPU 花在其子行程如 node／git／測試，不在 `claude.exe` 本身）；若四家合計計數，主控同時派多個 `claude -p`（或使用者開著多個互動 `claude.exe`）就會讓新派工白等（8 核心機同時 7 個 `claude.exe` 即達 `cores−1`，最久等 10 分鐘）。真實 `claude -p`／`codex exec` 派工之 CPU 未測（會耗訂閱額度），`agy.exe` 本機無行程未測 |
 
 要對 claude／codex／antigravity 也限者逐次明給，數該 CLI 之 image：`spawnGate: { maxCli: 4 }`（RAM／CPU 門檻同樣預設關，要用另給 `ramUsedMax`／`cpuMax`）。
@@ -1336,13 +1351,13 @@ let wkf2 = wdi.dispatchAiWkf({ providers: table, defaults: {
 | 鍵 | 預設 | 說明 |
 | --- | --- | --- |
 | `maxCli` | opencode：`max(1, 核心數−1)`；其餘 kind 無 | 機器上該 CLI 行程數 **≥ 此值即等**；正整數（數字字串收下並轉換），`false` 關閉此項 |
-| `ramUsedMax`／`cpuMax` | opencode：`0.85`／`0.90`；其餘 kind 無 | `1 − os.freemem()/os.totalmem()` **>** 門檻、或全部核心合計 CPU 使用率（`os.cpus()` 之 times 差；Windows 無 `loadavg`）**>** 門檻即等；`(0,1]` 之數字，`false` 關閉該項 |
+| `ramUsedMax`／`cpuMax` | opencode：`0.85`／`0.90`；其餘 kind 無 | 記憶體已用比例（`w-sysmonitor` 之 `getMemUsage`：Windows、Linux 為 `1 − os.freemem()/os.totalmem()`，macOS 不含可回收快取）**>** 門檻、或全部核心合計 CPU 使用率（`os.cpus()` 之 times 差；Windows 無 `loadavg`）**>** 門檻即等；`(0,1]` 之數字，`false` 關閉該項 |
 | `images` | 該 kind 之 CLI image（Windows `opencode.exe`、其他 `opencode`；antigravity 為 `agy`） | 要數之 image 名稱陣列（字元限 `[A-Za-z0-9._-]`，不經 shell） |
 | `minGapMs` | opencode：`1500`；其餘 kind 無（不錯開） | **放行最小間隔**（毫秒）：距「上一次放行」（本行程記憶體＋他行程預約票）不足即補足剩餘時距再放行，使併發啟動之實例不在同一瞬間搶本機資料庫（見下「放行最小間隔」）；正數毫秒（數字字串收下），`false` 關閉；明給此鍵者（含 claude／codex／antigravity）才會成為「只錯開」之守門，行程數／RAM／CPU 皆關而未明給此鍵者守門仍不運作 |
 | `pollMs`／`gateWaitMaxMs` | `10000`／`600000` | 被擋後每隔 `pollMs` 再查；**累計等超過 `gateWaitMaxMs` 即放行並 warn（fail-open）** |
 | `settleMs` | `3000` | 放行後多久內視為「子行程可能尚未出現在 `tasklist`」（見下「同一瞬間整批放行」） |
 | `probeTimeoutMs`／`probeFailCooldownMs` | `8000`／`30000` | 單次計數／取樣之逾時；探針失敗後多久內不再呼叫（免對壞掉之 `tasklist` 每次卡住） |
-| `ticketDir` | `os.tmpdir()/w-dispatch-ai-spawngate` | 跨行程預約票資料夾；`false` 關閉 |
+| `ticketDir` | `os.tmpdir()/w-dispatch-ai-spawngate` | 跨行程預約票資料夾；`false` 關閉；相對路徑於呼叫當時轉為絕對路徑 |
 | `onTrace`／`log` | 無 | 觀察回調（`start`／`recount`／`check`／`wait`／`gap-wait`／`pass`／`fail-open`／`aborted`／`probe-fail`／`probe-skip`，凍結事件、拋錯忽略）與日誌函數 `(level, msg)`；**不給 `log` 則無輸出**（函式庫不預設印 console） |
 | `countCli`／`sampleCpu`／`sampleRam`／`sleep`／`now` | 預設實作 | 可注入（單元測試用，不碰真機） |
 

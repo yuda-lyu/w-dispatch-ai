@@ -8,6 +8,8 @@ import castBudgetMs from './castBudgetMs.mjs'
 import readOwnOpt, { quietReader } from './readOwnOpt.mjs'
 import { callHookSync } from './callUserFn.mjs'
 import { readCoolMaxMs } from './cooling.mjs'
+import fixPaths from './fixPaths.mjs'
+import { cwdNow } from './toAbsPath.mjs'
 
 
 // createAiCaller.mjs — 原始遞補呼叫器: 設定轉dispatchAiFallback參數, 回「原始結果」(不解析、不加前綴)
@@ -163,6 +165,11 @@ function createAiCaller(opt = {}) {
     else {
         base.budgetMs = budgetMsBase
     }
+
+    //相對路徑於建構當時定案(帳本R-LATEPATH-1): 建構設定之cwd、spawnGate.ticketDir, 與目錄條目自帶者(entryPathBase: 遞補層解析條目相對路徑之基準)
+    base = fixPaths(base)
+    base.entryPathBase = cwdNow()
+
     let onUsage = get(opt, 'onUsage', null)
     let onEventB = get(opt, 'onEvent', null)
 
