@@ -1,4 +1,3 @@
-import fs from 'fs'
 import fsWriteTextAtomic from 'wsemi/src/fsWriteTextAtomic.mjs'
 
 
@@ -6,7 +5,7 @@ import fsWriteTextAtomic from 'wsemi/src/fsWriteTextAtomic.mjs'
 //
 // 【為何原子寫入】就地覆寫時, 他行程可能讀到寫了一半之JSON而當成空狀態, 其後寫回即把冷卻與計次歸零; 改為同夾暫存檔寫完再改名就位。
 // 【格式】與修前wsemi fsWriteJson之useFormat:true逐位元相同(2格縮排、檔尾無換行), 舊檔照讀。
-// 【連結】原子寫入不接受目標為連結: 檔案為符號連結者先解出其指向, 寫到指向之檔(同修前)。
+// 【連結】檔案為符號連結者寫到其指向之檔, 連結本身保留; 指向尚不存在者於該處建立(followLink)。連結循環或指向資料夾者回error。
 
 
 /**
@@ -24,15 +23,8 @@ import fsWriteTextAtomic from 'wsemi/src/fsWriteTextAtomic.mjs'
  *
  */
 function writeStateJson(file, state) {
-    let fp = file
     try {
-        if (fs.lstatSync(file).isSymbolicLink()) {
-            fp = fs.realpathSync(file)
-        }
-    }
-    catch {} //檔案尚不存在(首次寫入)或連結之指向不存在, 照原路徑寫
-    try {
-        return fsWriteTextAtomic(fp, JSON.stringify(state, null, 2))
+        return fsWriteTextAtomic(file, JSON.stringify(state, null, 2), { followLink: true })
     }
     catch (err) {
         return { error: err }

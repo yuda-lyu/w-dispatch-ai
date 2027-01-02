@@ -20,11 +20,12 @@ netGuard()
 //   脈絡過長: 不換金鑰、不換同脈絡上限之條目, 立即結束並回明確之錯誤。
 //   限流、過載: 依既有冷卻與重試規則。金鑰無效／無權限: 換下一把, 不冷卻他把。
 //   網路: 依maxRetries重試, 不換金鑰、不判額度。呼叫方式或環境錯誤: 不換金鑰、不判額度, 回明確錯誤。
+//   做到一半才用盡(CLI輸出已證明該金鑰計費過而官方回餘額不足): 屬沒額度, 換下一把, 不因其極小請求仍成功而整組跳過。
 //   未給coolDetect之呼叫端亦適用(內建); 既有coolDetect注入照舊可覆寫或疊加。
 // 全部打本機假伺服器(經注入之fetch轉向)與假CLI, 不發出任何Anthropic請求, 不讀任何.env。
 
 
-//假CLI: 依ANTHROPIC_API_KEY內含字樣模擬Claude Code之失敗輸出(純文字, 同內建claude-api:條目); 每次被呼叫把金鑰尾6碼追加到--fake-log
+//假CLI: 依ANTHROPIC_API_KEY內含字樣模擬Claude Code之失敗輸出(純文字, 同內建claude-api:條目; midway、zerocost為--output-format json之輸出); 每次被呼叫把金鑰尾6碼追加到--fake-log
 let ENTRY = `
 import fs from 'fs'
 let args = process.argv.slice(2)
@@ -46,6 +47,9 @@ process.stdin.on('end', () => {
     }
     if (key.includes('nocredit') || key.includes('envbug') || args.includes('--fake-always-credit')) {
         fail('Credit balance is too low')
+    }
+    if (key.includes('midway') || key.includes('zerocost')) {
+        fail(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Credit balance is too low', total_cost_usd: key.includes('midway') ? 0.42 : 0 }))
     }
     if (key.includes('ratelimited')) {
         fail('API Error: 429 rate_limit_error')
@@ -651,6 +655,27 @@ describe('dispatchAiFallback failureKind處置', function() {
                 [r.ok, r.failureKind, outcomes(r), readLog(log).length, 'quotaExhausted' in r, r.error.startsWith('ENV_ERROR: CLI reported no credit')],
                 [false, 'env-error', ['skip-group'], 1, false, true],
             )
+        })
+
+        it('做到一半才用盡(輸出之費用大於0)而極小請求仍成功 → 屬沒額度, 換下一把金鑰而成功, 該把金鑰之REST請求只有交叉確認一次', async function() {
+            let log = newLog()
+            let { r } = await call([cli('claude-api:t10d', ['sk-ant-midway-111111', 'sk-ant-good-222222'], log)])
+            assert.strict.deepEqual(
+                [r.ok, r.keyIndex, outcomes(r), r.tried.map((t) => t.failureKind), readLog(log), reqKeys()],
+                [true, 1, ['next-key', 'ok'], ['no-credit', undefined], ['111111', '222222'], ['sk-ant-midway-111111']],
+            )
+        })
+
+        it('對照: 同形輸出而費用為0 → 仍為env-error, 整組跳過, 第二把金鑰不試', async function() {
+            let log = newLog()
+            let { r } = await call([cli('claude-api:t10e', ['sk-ant-zerocost-111111', 'sk-ant-good-222222'], log)])
+            assert.strict.deepEqual([r.ok, r.failureKind, outcomes(r), readLog(log)], [false, 'env-error', ['skip-group'], ['111111']])
+        })
+
+        it('全部金鑰皆做到一半才用盡 → 各試一次, 回報額度用盡', async function() {
+            let log = newLog()
+            let { r } = await call([cli('claude-api:t10f', ['sk-ant-midway-111111', 'sk-ant-midway-222222'], log)])
+            assert.strict.deepEqual([r.ok, r.failureKind, r.quotaExhausted, outcomes(r), readLog(log)], [false, 'no-credit', ['claude-api:t10f'], ['next-key', 'next-key'], ['111111', '222222']])
         })
 
         it('env-error之金鑰不記為沒額度: 後續條目照常使用同一把金鑰', async function() {

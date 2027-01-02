@@ -1,6 +1,6 @@
 import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert'
-import { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence } from '../src/failureKind.mjs'
+import { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence, hasBilledOutput } from '../src/failureKind.mjs'
 import parseJsonLines, { parseJsonLine } from '../src/parseJsonLines.mjs'
 
 netGuard()
@@ -162,6 +162,68 @@ describe('parseJsonLines／collectCliEvidence', function() {
         let long = collectCliEvidence('x'.repeat(1001) + ' prompt is too long', '')
         let errOnly = collectCliEvidence('', 'a\nb\nc\nd\n')
         assert.strict.deepEqual([short.texts, long.texts, short.structured, errOnly.texts], [['Prompt is too long'], [], false, ['b', 'c', 'd']])
+    })
+
+})
+
+
+//spec: src/failureKind.mjs之hasBilledOutput: 證據為result之total_cost_usd大於0, 或模型之assistant事件; 純文字無從判斷;
+//  init事件之apiKeySource指明非ANTHROPIC_API_KEY者, 其後之事件不算
+describe('hasBilledOutput (CLI輸出是否證明所給之金鑰計費過)', function() {
+
+    let of = (...evs) => hasBilledOutput(evs.map((ev) => (typeof ev === 'string' ? ev : JSON.stringify(ev))).join('\n'))
+    let init = (src) => ({ type: 'system', subtype: 'init', ...(src === undefined ? {} : { apiKeySource: src }) })
+    let said = (text, ex = {}, msg = {}) => ({ type: 'assistant', ...ex, message: { ...msg, content: [{ type: 'text', text }] } })
+
+    it('result之total_cost_usd: 只有大於0之數值算', function() {
+        let cost = (v) => of({ type: 'result', is_error: true, result: 'x', total_cost_usd: v })
+        assert.strict.deepEqual([0.000001, 0.42, 3].map(cost), [true, true, true])
+        assert.strict.deepEqual([0, -1, '0.42', null, undefined, true, {}].map(cost), Array(7).fill(false))
+        assert.strict.deepEqual(of({ type: 'other', total_cost_usd: 1 }), false)
+    })
+
+    it('assistant事件: 模型之文字、工具呼叫、思考算; 帶error、模型名為<synthetic>、失敗字樣、沒有內容者不算', function() {
+        let yes = [
+            said('Reading the files first.'),
+            { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read' }] } },
+            { type: 'assistant', message: { content: [{ type: 'thinking', thinking: '' }] } },
+            { type: 'assistant', message: { content: [{ type: 'text', text: 'Credit balance is too low' }, { type: 'tool_use', name: 'Read' }] } },
+        ]
+        let no = [
+            said('partial', { error: 'rate_limit' }),
+            said('partial', {}, { model: '<synthetic>' }),
+            said('Credit balance is too low'),
+            said('  API Error: 500 x'),
+            said('Your credit balance is too low to access the Anthropic API.'),
+            said('You have reached your specified API usage limits. You will regain access on 2026-11-01.'),
+            { type: 'assistant', message: { content: [{ type: 'text' }] } },
+            { type: 'assistant', message: { content: [] } },
+            { type: 'assistant', message: { content: [{}, null, 'x'] } },
+            { type: 'assistant', message: { content: 'Reading the files first.' } },
+            { type: 'assistant' },
+            { type: 'user', message: { content: [{ type: 'tool_result' }] } },
+        ]
+        assert.strict.deepEqual([yes.map((ev) => of(ev)), no.map((ev) => of(ev))], [yes.map(() => true), no.map(() => false)])
+    })
+
+    it('init事件之apiKeySource: 指明非所給之金鑰者其後不算, 其前與其後另一次嘗試照算; 未載者視為所給之金鑰', function() {
+        let bill = { type: 'result', total_cost_usd: 1 }
+        let rows = [
+            [init('ANTHROPIC_API_KEY'), bill],
+            [init(), bill],
+            [init('none'), bill],
+            [init('none'), said('hello there')],
+            [bill, init('none')],
+            [init('none'), bill, init('ANTHROPIC_API_KEY'), bill],
+            [{ type: 'system', subtype: 'compact', apiKeySource: 'none' }, bill],
+            [{ type: 'user', subtype: 'init', apiKeySource: 'none' }, bill],
+        ].map((evs) => of(...evs))
+        assert.strict.deepEqual(rows, [true, true, false, false, true, true, true, true])
+    })
+
+    it('純文字、空輸出、非字串: 無從判斷, 回false; 夾雜非JSON之行不影響判讀', function() {
+        assert.strict.deepEqual(['Credit balance is too low', 'total_cost_usd: 1', '', '{bad', null, undefined, 5].map((v) => hasBilledOutput(v)), Array(7).fill(false))
+        assert.strict.deepEqual(of('warning: x', '{cut off', { type: 'result', total_cost_usd: 1 }), true)
     })
 
 })

@@ -18,10 +18,11 @@ netGuard()
 //   assistant與result卻皆為「Credit balance is too low」(is_error: true、費用0); 同一把金鑰經key參數(不加--bare)正常回覆並扣費, REST亦正常。
 //   故CLI回「Credit balance is too low」等字樣時, 須以REST對同一把金鑰做極小請求(max_tokens: 1, haiku)確認——REST亦沒額度才判no-credit; REST成功判env-error(呼叫方式或環境錯誤), 不得當成沒額度。
 //   交叉確認預設開(opt.crossCheck), fetch可注入。
+//   做到一半才用盡者: 本次執行之輸出已證明同一把金鑰計費過(json、stream-json輸出之total_cost_usd大於0, 或已有模型回應)時, 不論REST結果皆維持no-credit, 交叉確認之結果照載於crossCheck; 純文字輸出無從判斷, 照上列規則。
 // 全部以假CLI與注入之fetch驗證, 不發出任何Anthropic請求, 不讀任何.env。
 
 
-//假CLI本體: 依參數決定stdout／stderr／離開碼; --fake-stream-*輸出stream-json(超長init事件＋assistant＋result, 令execCli只留前500字元時result事件被截掉)
+//假CLI本體: 依參數決定stdout／stderr／離開碼; --fake-b64為stdout全文之base64(JSON內之雙引號不經命令列跳脫; --fake-seq-texts之各段以b64:起首者同); --fake-stream-*輸出stream-json(超長init事件＋assistant＋result, 令execCli只留前500字元時result事件被截掉)
 let ENTRY = `
 import fs from 'fs'
 let args = process.argv.slice(2)
@@ -43,12 +44,17 @@ process.stdin.on('end', () => {
         let texts = (opt('fake-seq-texts') || '').split('||')
         let n = fs.existsSync(seq) ? Number(fs.readFileSync(seq, 'utf8')) : 0
         fs.writeFileSync(seq, String(n + 1))
-        process.stdout.write(texts[Math.min(n, texts.length - 1)] + (opt('fake-seq-nonl') ? '' : '\\n'))
+        let t = texts[Math.min(n, texts.length - 1)]
+        process.stdout.write((t.startsWith('b64:') ? Buffer.from(t.slice(4), 'base64').toString('utf8') : t) + (opt('fake-seq-nonl') ? '' : '\\n'))
         process.exit(1)
     }
     let out = opt('fake-out')
     if (out !== null) {
         process.stdout.write(out)
+    }
+    let b64 = opt('fake-b64')
+    if (b64 !== null) {
+        process.stdout.write(Buffer.from(b64, 'base64'))
     }
     let err = opt('fake-err')
     if (err !== null) {
@@ -97,6 +103,14 @@ let netErr = (msg) => {
     e.cause = { code: 'ECONNRESET' }
     return e
 }
+//b64Of, 事件陣列轉為逐行JSON之base64(--fake-b64用)
+let b64Of = (evs) => Buffer.from(evs.map((ev) => JSON.stringify(ev)).join('\n')).toString('base64')
+//做到一半才用盡之輸出: 前面已有模型回應或費用, 最後一則為沒額度
+let INIT = { type: 'system', subtype: 'init', apiKeySource: 'ANTHROPIC_API_KEY', tools: 'x'.repeat(4000) }
+let SAID = { type: 'assistant', message: { model: 'claude-opus-5-6', content: [{ type: 'text', text: 'Reading the files first.' }] } }
+let USED = { type: 'assistant', message: { model: 'claude-opus-5-6', content: [{ type: 'tool_use', id: 't1', name: 'Read', input: {} }] } }
+let NO_CREDIT_MSG = { type: 'assistant', error: 'billing_error', message: { model: '<synthetic>', content: [{ type: 'text', text: CREDIT }] } }
+let resultOf = (cost) => ({ type: 'result', subtype: 'success', is_error: true, result: CREDIT, ...(cost === undefined ? {} : { total_cost_usd: cost }) })
 let REST_400_OTHER = { status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'max_tokens: must be greater than or equal to 1' } } }
 
 
@@ -269,6 +283,85 @@ describe('dispatchClaude failureKind与「沒額度」交叉確認', function() 
             let f = mkFetch(REST_OK)
             let { r } = await run({ key: KEY, fetch: f }, ['--fake-stream-text=Prompt is too long', '--fake-stream-ae=invalid_request', '--fake-stream-status=400', '--fake-exit=1'])
             assert.strict.deepEqual([r.failureKind, f.calls.length, r.crossCheck], ['context-too-long', 0, undefined])
+        })
+
+    })
+
+    describe('做到一半才用盡(本次輸出已證明同一把金鑰計費過)', function() {
+
+        //ran, 以指定之事件為stdout、離開碼1執行, 回傳[failureKind, crossCheck, REST請求數]與結果
+        let ran = async (evs, spec, opt = {}) => {
+            let f = mkFetch(spec)
+            let { r } = await run({ key: KEY, fetch: f, ...opt }, [`--fake-b64=${b64Of(evs)}`, '--fake-exit=1'])
+            return { got: [r.failureKind, r.crossCheck, f.calls.length], r }
+        }
+
+        it('json輸出之total_cost_usd大於0: 極小請求成功亦為no-credit, crossCheck照載REST結果, failureDetail寫明先前已計費', async function() {
+            let { got, r } = await ran([resultOf(0.42)], REST_OK)
+            assert.strict.deepEqual(got, ['no-credit', { done: true, restKind: 'ok', restStatus: 200 }, 1])
+            assert.ok(r.failureDetail.startsWith(CREDIT) && r.failureDetail.includes('billed earlier in the same run') && r.failureDetail.includes('kind=ok, status=200'), r.failureDetail)
+            assert.ok(!JSON.stringify(r).includes(KEY))
+        })
+
+        it('stream-json輸出已有模型回應(文字或工具呼叫), 或只有尾端之費用大於0: 極小請求成功亦為no-credit', async function() {
+            let rows = []
+            for (let evs of [
+                [INIT, SAID, NO_CREDIT_MSG, resultOf(0)],
+                [INIT, USED, NO_CREDIT_MSG, resultOf()],
+                [INIT, NO_CREDIT_MSG, resultOf(0.0001)],
+            ]) {
+                rows.push((await ran(evs, REST_OK)).got)
+            }
+            assert.strict.deepEqual(rows, Array(3).fill(['no-credit', { done: true, restKind: 'ok', restStatus: 200 }, 1]))
+        })
+
+        it('交叉確認為限流、金鑰無效、一般400、網路失敗、亦沒額度: 皆為no-credit, crossCheck各載其結果', async function() {
+            let rows = []
+            for (let spec of [REST_429, REST_401, REST_400_OTHER, netErr('network down'), REST_NOCREDIT]) {
+                rows.push((await ran([resultOf(0.42)], spec)).got)
+            }
+            assert.strict.deepEqual(rows, [['rate-limit', 429], ['key-invalid', 401], ['other', 400], ['network', null], ['no-credit', 400]]
+                .map(([restKind, restStatus]) => ['no-credit', { done: true, restKind, restStatus }, 1]))
+        })
+
+        it('對照: 沒有計費證據者照舊為env-error(費用0或未載、只有失敗訊息; 事件流指明用的不是所給之金鑰)', async function() {
+            let rows = []
+            for (let evs of [
+                [resultOf(0)],
+                [resultOf()],
+                [INIT, NO_CREDIT_MSG, resultOf(0)],
+                [{ ...INIT, apiKeySource: 'none' }, SAID, NO_CREDIT_MSG, resultOf(0.42)],
+            ]) {
+                rows.push((await ran(evs, REST_OK)).got)
+            }
+            assert.strict.deepEqual(rows, Array(4).fill(['env-error', { done: true, restKind: 'ok', restStatus: 200 }, 1]))
+        })
+
+        it('crossCheck為false: 照舊只憑CLI字樣, 不送請求', async function() {
+            let { got } = await ran([resultOf(0.42)], REST_OK, { crossCheck: false })
+            assert.strict.deepEqual(got, ['no-credit', { done: false }, 0])
+        })
+
+        it('maxRetries重試: 前次嘗試已計費、最後一次只有沒額度字樣 → no-credit; 前次未計費者照舊為env-error', async function() {
+            let rows = []
+            for (let first of [[INIT, SAID, { type: 'result', is_error: true, api_error_status: 529, result: 'Overloaded', total_cost_usd: 0.3 }], [INIT]]) {
+                let seq = path.join(fd, `seq-${process.pid}-${seq0++}.txt`)
+                let f = mkFetch(REST_OK)
+                let { r } = await run({ key: KEY, fetch: f, maxRetries: 1, retryDelayMs: 1 }, [`--fake-seq=${seq}`, `--fake-seq-texts=b64:${b64Of(first)}||${CREDIT}`])
+                rows.push([r.attempts, r.failureKind, r.crossCheck.restKind])
+            }
+            assert.strict.deepEqual(rows, [[2, 'no-credit', 'ok'], [2, 'env-error', 'ok']])
+        })
+
+        it('env傳金鑰者同此判定', async function() {
+            let f = mkFetch(REST_OK)
+            let { r } = await run({ env: { ANTHROPIC_API_KEY: KEY }, fetch: f }, [`--fake-b64=${b64Of([resultOf(0.42)])}`, '--fake-exit=1'])
+            assert.strict.deepEqual([r.failureKind, r.crossCheck.restKind, f.calls.map((c) => c.key)], ['no-credit', 'ok', [KEY]])
+        })
+
+        it('非額度類之失敗不受計費證據影響(不送交叉確認)', async function() {
+            let { got } = await ran([{ type: 'result', is_error: true, api_error_status: 529, result: 'Overloaded', total_cost_usd: 0.42 }], REST_OK)
+            assert.strict.deepEqual(got, ['overloaded', undefined, 0])
         })
 
     })

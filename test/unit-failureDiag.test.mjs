@@ -81,12 +81,22 @@ describe('failureDiag: 遮罩與尾段', function() {
 
     it('tailOf: 去ANSI色碼、CRLF正規化、折疊空白、略過空白行; 超過300字元只留尾端並以…接頭(R2: 約300字元)', function() {
         assert.strict.deepEqual(tailOf('\u001b[91m\u001b[1mError: \u001b[0m{\r\n  "name": "UnknownError"\r\n}\r\n\r\n'), 'Error: {\n"name": "UnknownError"\n}')
+        assert.strict.deepEqual(tailOf('a  b\t\tc \t d'), 'a b c d')
         let long = `${'A'.repeat(500)}\nTHE-END-MARK`
         let t = tailOf(long)
         assert.strict.deepEqual([t.length, t.startsWith('…'), t.endsWith('THE-END-MARK')], [300, true, true])
         assert.strict.deepEqual(tailOf('short'), 'short')
         assert.strict.deepEqual([tailOf(''), tailOf(null), tailOf(undefined), tailOf(42)], ['', '', '', ''])
         assert.strict.deepEqual(tailOf('x'.repeat(100), { max: 10 }), `…${'x'.repeat(9)}`)
+    })
+
+    it('tailOf: 標題、超連結、冒號參數之色碼、字元集切換等控制序列皆去除; 逐行處理, 未終止之標題序列不吃掉其他行', function() {
+        let E = '\u001b'
+        for (let s of [`${E}]0;title\u0007`, `${E}]0;title${E}\\`, `${E}]8;;https://x.example/\u0007`, `${E}[38:2::255:0:0m`, `${E}(B`, `${E}[2K`, `${E}[!p`]) {
+            assert.strict.deepEqual(tailOf(`${s}Error: ${s}boom${s}\r\n${s}next`), 'Error: boom\nnext', JSON.stringify(s))
+        }
+        assert.strict.deepEqual(tailOf(`first\n${E}]0;title\nlast\u0007 line`).split('\n').slice(-1), ['last\u0007 line'])
+        assert.strict.deepEqual(tailOf(`first\n${E}]0;title\nlast`).startsWith('first\n'), true)
     })
 
     it('tailOf: 遮蔽先於截尾——被尾段邊界切開的金鑰不會殘留前段; 機密值亦遮', function() {
@@ -157,6 +167,8 @@ describe('failureDiag: baseErrorOf／composeError／upstreamClassOf', function()
 
     it('composeError: <原始>[ [分類]][: <尾段>], 尾段內換行折為單一空白', function() {
         assert.strict.deepEqual(composeError('Exit code 1', '', 'Error: x\n  y'), 'Exit code 1: Error: x y')
+        assert.strict.deepEqual(composeError('Exit code 1', '', ' Error:\r\n\tx\u2028y\u2029z\u00a0w\u3000v  u\rt '), 'Exit code 1: Error: x y z w v u t') //各種換行與空白皆折為單一空白, 前後去除
+        assert.strict.deepEqual(composeError('Exit code 1', '', ' \n '), 'Exit code 1')
         assert.strict.deepEqual(composeError('Exit code 1', 'overloaded', 'Error: x'), 'Exit code 1 [overloaded]: Error: x')
         assert.strict.deepEqual(composeError('TIMEOUT after 5s', 'Free usage limit', ''), 'TIMEOUT after 5s [Free usage limit]')
         assert.strict.deepEqual(composeError('Exit code 2', '', ''), 'Exit code 2')

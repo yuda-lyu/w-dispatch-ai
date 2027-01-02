@@ -673,6 +673,15 @@ await test()
      - 系統時鐘被調回過去時，下一次檢查重新取樣（約 1 秒），不再沿用舊值。
 187. ⑤**測試**：新增 `test/unit-opencodeDenySpan.test.mjs`（第 183 條）、`test/unit-opencodeContext.test.mjs`（第 184 條）、`test/unit-latePath.test.mjs`、`test/unit-latePathFlow.test.mjs`、`test/unit-toAbsPath.test.mjs`（第 185 條）；`test/unit-cliSpawnGate.test.mjs`、`test/unit-ownOptSites.test.mjs` 改寫取樣器之案（第 186 條）；`test/unit-createFileStoreOwnKeys.test.mjs`、`test/unit-dispatchAiFallbackKinds.test.mjs`、`test/unit-dispatchAntigravity.test.mjs`、`test/unit-quotaReaderArgs.test.mjs` 各補一格既有行為之案；不呼叫任何 AI 服務。
 
+**晚於 1.0.181（2027-01-02；以金鑰計費之 Claude 做到一半餘額用盡時換下一把金鑰、Go 用量端點之網址於送出前檢查、終端控制序列之去除範圍擴大。**含行為改變（Breaking changes）**：見第 188～192 條）**：
+188. ①**`dispatchClaude` 帶金鑰而做到一半餘額用盡者，判為 `no-credit`**（帳本 R5.4；承第 49 條）。**改前**：只要交叉確認之極小請求（`max_tokens: 1`）成功就判 `env-error`，`dispatchAiFallback` 因此整組跳過、不試其餘金鑰。**改後**：本次執行之輸出已證明同一把金鑰計費過者——`--output-format json` 或 `stream-json` 之 `total_cost_usd` 大於 0，或 `stream-json` 已有模型之回應——不論交叉確認之結果皆為 `no-credit`，遞補層換下一把；交叉確認之結果照載於 `crossCheck`，`failureDetail` 註明先前已計費。沒有此證據者照舊。
+     - **純文字輸出無從判斷，照舊**：內建 `claude-api:` 條目即是。**使用端須做**：要辨識此情形者，於條目之 `extraArgs` 加 `'--output-format', 'json'`，並由 `stdout` 之 JSON 取 `result`；依 `crossCheck.restKind === 'ok'` 推定 `env-error` 者，改看 `failureKind`。
+189. ②**`opencodeGoUsage` 之 `baseURL` 於送出前檢查是否可解析**（帳本 R-SAFEOPT-1）：不可解析之網址（如主機含空白、埠超出範圍）、含空白或控制字元者，以及帶帳號密碼、查詢字串（`?`）或片段（`#`）者，以 `errorType: 'params'` 拒絕，不送出請求。**改前**：不可解析與帶帳號密碼者回 `network`，其餘照樣送出而查不到用量。**使用端須做**：`baseURL` 只給到路徑為止；依 `errorType === 'network'` 判斷網址寫錯者改看 `params`。
+190. ③**opencode 之額度錯誤列與診斷尾段，去除全部終端控制序列**（帳本 R-VT-1；承第 154 條）：`level=ERROR` 之前或其間夾有標題、超連結、冒號參數之色碼（`ESC[38:2::…m`）、字元集切換（`ESC(B`）者，**改前**認不出額度用盡，也不提前結束子行程；**改後**與其他列相同（`errorType: 'quota'` 或限流）。失敗結果之 `error` 與 `errorDetail` 尾段內亦不再殘留這些控制碼。
+191. ④**失敗結果之 `error` 文字確為單行**：尾段內之 U+2028、U+2029、單獨之 CR 與各種空白（U+00A0、全形空白、連續空白）一律折為一個半形空格。**改前**：只折 LF 與其前後之空白。`errorDetail` 之尾段不變。**使用端須做**：以整句比對 `error` 者，改看 `errorType`、`failureKind`。
+192. ⑤**狀態檔為指向尚不存在之處之符號連結者，於該處建立**（`createFileStore`、`createUsageCounter`；帳本 R-STATEFILE-1）：**改前**該次寫檔失敗（不拋錯），改動只留在行程內。連結指向既有之檔，或不是連結者不變。
+193. ⑥**測試與內部**：`test/unit-dispatchClaudeFailureKind.test.mjs`、`test/unit-failureKind.test.mjs`、`test/unit-dispatchAiFallbackKinds.test.mjs`（第 188 條）、`test/unit-opencodeGoUsage.test.mjs`（第 189 條）、`test/unit-opencodeLimit.test.mjs`、`test/unit-failureDiag.test.mjs`、`test/unit-stripVt.test.mjs`（第 190、191 條）、`test/unit-stateFileKinds.test.mjs`（第 192 條）各增案；內部另有三處自寫之判定改用 `wsemi` 與 `lodash-es` 之同功能函數，行為不變。不呼叫任何 AI 服務。
+
 #### 各 CLI 之已驗證版本（本套件最後以真 CLI 實跑驗證者）:
 | CLI | 已驗證版本 | 日期 | 驗證範圍（皆經本套件之派工函數，只送無意義測試字串） | 結論 |
 | --- | --- | --- | --- | --- |
@@ -714,7 +723,7 @@ await test()
 | key | type | default | description |
 | --- | --- | --- | --- |
 | `key` | String | `''` | Anthropic Console之API金鑰（`sk-ant-…`）。**給予有效字串即以API金鑰計費**（與Claude訂閱額度分開計費）：只在**該次子進程**之環境設`ANTHROPIC_API_KEY`（不寫入`process.env`、不進命令列），並自該子進程環境移除會優先於它或與之衝突之憑證變數（`ANTHROPIC_AUTH_TOKEN`、`CLAUDE_CODE_USE_BEDROCK`／`VERTEX`／`FOUNDRY`／`MANTLE`／`ANTHROPIC_AWS`、`CLAUDE_CODE_OAUTH_TOKEN`、`ANTHROPIC_PROFILE`、`ANTHROPIC_FEDERATION_RULE_ID`；`opt.env`中同名者亦移除），**另移除繼承自`process.env`之父Claude Code session連結變數**（前綴`CLAUDE_CODE_`、`CLAUDE_AGENT_SDK_`與`CLAUDECODE`、`CLAUDE_PID`、`CLAUDE_EFFORT`、`CLAUDE_JOB_DIR`；保留`CLAUDE_CODE_GIT_BASH_PATH`；`opt.env`明確傳入者保留，見下方「在 Claude Code 工作階段內呼叫時」），結果之`stdout`／`stderr`／`error`與`onStdout`／`onStderr`回調收到之文字遮蔽該key（遮蔽字樣`***`；`stderr`／`error`／stderr 回調與失敗之`stdout`另遮蔽`sk-ant-`樣式與內建憑證樣式〔網址帳密、`password`／`token`鍵值對、`Bearer`〕；回調以列為單位收到文字，結尾無換行之一段於子進程結束後補送）；key 含 NUL 字元回`INVALID_KEY`。未給（`undefined`、`null`、`''`）＝沿用登入態，行為與無此參數時完全相同；**給了而無效（非字串：數字、物件、陣列、`String`包裝物件、已撤銷之`Proxy`等）＝`params`拒絕、不起子進程**（不靜默改走登入態或繼承之環境金鑰；1.0.105 起，見行為變更紀錄第77項）。經`dispatchAiFallback`時由條目之`keys`逐把注入（`claude-api:`條目）。詳見下方「Claude以API金鑰計費」 |
-| `crossCheck`／`fetch`／`crossCheckBaseURL`／`crossCheckModel` | Boolean／Function／String／String | `true`／全域`fetch`／`https://api.anthropic.com`／`claude-haiku-5-5` | **「沒額度」交叉確認**（僅 API 金鑰在場時有意義：`key`有效，或不建議的`opt.env.ANTHROPIC_API_KEY`）：CLI 失敗且字樣判為沒額度（`failureKind: 'no-credit'`）時，以同一把金鑰對 REST 送極小請求（`max_tokens: 1`）確認——REST 亦沒額度才判`no-credit`；REST 成功判`env-error`（呼叫方式或環境錯誤，**不得當成沒額度**）；其餘結果判`other`。`crossCheck: false`＝只憑 CLI 字樣（誤判風險自負；給了而非布林以 `params` 拒絕、不起子進程，第 88 條）；`fetch`可注入（測試不發真實請求；給了而非函數以 `params` 拒絕，不改走全域 `fetch`，第 88 條）。失敗結果另帶`failureKind`、`failureDetail`、`crossCheck`（`{ done, restKind, restStatus }`）；成功結果與訂閱路徑不帶。詳見下方「失敗細分類 `failureKind`」 |
+| `crossCheck`／`fetch`／`crossCheckBaseURL`／`crossCheckModel` | Boolean／Function／String／String | `true`／全域`fetch`／`https://api.anthropic.com`／`claude-haiku-5-5` | **「沒額度」交叉確認**（僅 API 金鑰在場時有意義：`key`有效，或不建議的`opt.env.ANTHROPIC_API_KEY`）：CLI 失敗且字樣判為沒額度（`failureKind: 'no-credit'`）時，以同一把金鑰對 REST 送極小請求（`max_tokens: 1`）確認——REST 亦沒額度才判`no-credit`；REST 成功判`env-error`（呼叫方式或環境錯誤，**不得當成沒額度**）；其餘結果判`other`；**本次執行之輸出已證明該金鑰計費過者（做到一半才用盡）不論 REST 結果皆判`no-credit`**（需`--output-format json`或`stream-json`，純文字輸出無從判斷；第 188 條）。`crossCheck: false`＝只憑 CLI 字樣（誤判風險自負；給了而非布林以 `params` 拒絕、不起子進程，第 88 條）；`fetch`可注入（測試不發真實請求；給了而非函數以 `params` 拒絕，不改走全域 `fetch`，第 88 條）。失敗結果另帶`failureKind`、`failureDetail`、`crossCheck`（`{ done, restKind, restStatus }`）；成功結果與訂閱路徑不帶。詳見下方「失敗細分類 `failureKind`」 |
 | `skipPermissions` | Boolean | `true` | 是否帶`--dangerously-skip-permissions`旗標，`false`代表保留CLI權限閘門（見上方Security說明）；**未給（`undefined`、`null`）用`true`，給了而非布林（含`'false'`、`0`）以`params`拒絕、不起子進程**（不退回`true`關掉閘門，第79條）。`extraArgs` **勿帶 `--bare`**：bare 模式不讀 OAuth 登入會直接認證失敗，且官方預告 `--bare` 將成為 `-p` 之預設（屆時訂閱條目會一併失效，見 `dispatchClaude.mjs` 檔頭）；帶 `--restricted` 時本欄須為 `false`（restricted 拒絕 bypassPermissions，2026-09-23 實測同時帶即報錯） |
 | `readOnly` | Boolean | `false` | **機械防寫**（第 150 條）：`true` 加 `--tools Read,Glob,Grep --strict-mcp-config`，模型只有讀檔三工具並排除所有 MCP 工具（無法寫檔或執行指令，亦失去 WebFetch、WebSearch），與 `skipPermissions` 正交；**未給（`undefined`、`null`）用 `false`（不帶旗標），給了而非布林以 `params` 拒絕、不起子進程**；`extraArgs` 含 `--tools`、`--allowedTools`（`--allowed-tools`）、`--mcp-config`、`--strict-mcp-config`、`--dangerously-skip-permissions`、`--allow-dangerously-skip-permissions` 之一時與 `true` 並用以 `params` 拒絕；內建 `claude:` 與 `claude-api:` 條目皆自帶 `true`（見「內建 CLI 條目之防寫機制對照」） |
 | `effort` | String | `''` | 思考強度：`'low'`、`'medium'`、`'high'`、`'xhigh'`、`'max'`，對應 `--effort`；未給（`undefined`、`null`、`''`）不帶旗標、由 CLI 自行決定，**給了而不在其內以 `params` 拒絕、不起子進程**；`extraArgs` 含 `--effort` 者並用時以 `params` 拒絕（第 150 條） |
@@ -890,7 +899,7 @@ console.log(r.ok, r.stdout, r.providerId, r.keyIndex) //keyIndex為實際使用�
 | `key-invalid` | 金鑰無效 | `401 authentication_error` | `assistant.error === 'authentication_failed'`、`api_error_status`為 401、字樣「Invalid API key」 |
 | `no-permission` | 金鑰無權限 | `403 permission_error` | `assistant.error`為`oauth_org_not_allowed`／`account_on_hold`、`api_error_status`為 403、字樣「API Error: 403」 |
 | `network` | 網路（連不上、逾時） | `fetch`例外**且帶`cause.code`**（DNS／連線拒絕／重設／TLS／無效網址）、逾時（`TIMEOUT`）、`504 timeout_error`。`fetch`例外而標頭值非法（金鑰含換行，送出前拋出、無`cause.code`）＝`key-invalid`（屬金鑰層，須換把）；其餘無法判定之`fetch`例外＝`other`（維持既有處置，不憑空歸為網路） | 逾時（`TIMEOUT`）、字樣「Unable to connect to API」「Request timed out」 |
-| `env-error` | 呼叫方式或環境錯誤 | （無，僅 CLI） | CLI 稱沒額度，但**同一把金鑰 REST 極小請求成功** |
+| `env-error` | 呼叫方式或環境錯誤 | （無，僅 CLI） | CLI 稱沒額度，但**同一把金鑰 REST 極小請求成功**，且本次執行之輸出沒有該金鑰計費過之證據（見下） |
 | `other` | 其他 | 一般 400、404、500、截斷、拒答、驗證失敗、結構不合規、參數錯誤等 | 其餘（含未能辨識者；**維持既有處置**，不會誤判成上列任一類） |
 
 另有`failureDetail`（API 錯誤訊息，或 CLI 命中之失敗文字／判定說明；已遮蔽金鑰；REST 之訊息截斷至 200 字元，CLI 之判定說明含命中文字約 400 字元內）。成功結果與訂閱路徑（`claude`未給金鑰）**不帶**這些欄位。REST 之 HTTP 失敗仍為`errorType: 'http'`、`error: 'HTTP 400'`、`apiErrorType`、`stderr`（原始本體）——`failureKind`是另加的欄位。
@@ -907,6 +916,8 @@ console.log(r.ok, r.stdout, r.providerId, r.keyIndex) //keyIndex為實際使用�
 | 成功（HTTP 2xx） | **`env-error`**（呼叫方式或環境錯誤；**不得當成沒額度**） | `{ done: true, restKind: 'ok', restStatus: 200 }` |
 | 其他（限流、金鑰無效、網路失敗、一般 400…） | `other`（無法確認，不判額度） | `{ done: true, restKind: …, restStatus: … }` |
 | 關閉（`crossCheck: false`） | `no-credit`（只憑 CLI 字樣，誤判風險自負） | `{ done: false }` |
+
+**做到一半才用盡者例外**：本次執行之輸出已證明同一把金鑰計費過時，上表第 2、3 列改為 `no-credit`（`crossCheck` 仍照載 REST 之結果，`failureDetail` 註明先前已計費），遞補層因此換下一把金鑰。證據為 `--output-format json` 或 `stream-json` 輸出之 `total_cost_usd` 大於 0，或 `stream-json` 已有模型之回應；`maxRetries` 之前次嘗試亦計入。理由：金鑰與呼叫方式皆已證實有效，而極小請求所需餘額遠小於任務，其成功不能證明餘額足夠。**純文字輸出（內建`claude-api:`條目所用）無從判斷，仍照上表**；要辨識此情形者，於條目之 `extraArgs` 加 `'--output-format', 'json'`（此時 `stdout` 為 JSON，回覆文字在其 `result` 欄）。
 
 選項：`crossCheck`（預設`true`；只有明給`false`才關閉）、`fetch`（注入，測試不發真實請求，預設全域`fetch`）、`crossCheckBaseURL`（預設官方端點；CLI 經`ANTHROPIC_BASE_URL`導向他處者請同步給）、`crossCheckModel`（預設`claude-haiku-5-5`）。費用：一次 8 個輸入 token＋1 個輸出 token（Haiku 5.5 約 0.000001 美元量級）；耗時與 CLI 共用同一次嘗試之期限（只用`timeoutMs`扣除 CLI 已耗時後之剩餘時間，至多 30 秒，通常一秒內）並併入`durationMs`。範圍：僅「API 金鑰在場」（`opt.key`，或不建議的`opt.env.ANTHROPIC_API_KEY`）之失敗；訂閱路徑不經此處。
 
@@ -1075,7 +1086,7 @@ let r = await wdi.dispatchAiFallback(state, { providers: jev, questions })
 | 模型回工具呼叫而 api 類不支援 | `error`以`TOOL_CALLS_UNSUPPORTED`開頭 | 整組跳過 |
 | HTTP 200 但本體非 JSON（api 類） | `error`以`INVALID_RESPONSE: body is not JSON`開頭 | 整組跳過（傳輸或閘道狀態；「JSON 缺欄位」不在此列，照「其餘」換下一把） |
 | 網路（`failureKind === 'network'`，僅`api-anthropic`／`claude`帶key） | 連不上、逾時、504 | 整組跳過（已依`maxRetries`在轉接器內重試，不換金鑰、不判額度）；2026-10-25 前`api-anthropic`之連線失敗為逐把換金鑰 |
-| 呼叫方式或環境錯誤（`failureKind === 'env-error'`，僅`claude`帶key） | CLI 稱沒額度但同金鑰 REST 成功 | 整組跳過（不換金鑰、不判額度），`error`為`ENV_ERROR: …` |
+| 呼叫方式或環境錯誤（`failureKind === 'env-error'`，僅`claude`帶key） | CLI 稱沒額度但同金鑰 REST 成功，且輸出沒有該金鑰計費過之證據（有者為沒額度，換下一把；第188條） | 整組跳過（不換金鑰、不判額度），`error`為`ENV_ERROR: …` |
 | 脈絡過長（`failureKind === 'context-too-long'`，僅`api-anthropic`／`claude`帶key） | 400「prompt is too long」、413、CLI「Prompt is too long」 | **立即結束整個呼叫**（不換金鑰、不試後續條目），`error`為`CONTEXT_TOO_LONG: …` |
 | 脈絡過長（同上，出自`opencode`） | stderr 或事件流之錯誤為提示詞逾脈絡（第184條） | 整組跳過、續試後續條目；失敗結果帶`contextTooLong`（條目 id），最後一筆為此情形時`error`為`CONTEXT_TOO_LONG: …` |
 | 沒額度（`failureKind === 'no-credit'`，僅`api-anthropic`／`claude`帶key） | 402、400 額度不足／花費上限、429 月花費上限；CLI 須經 REST 交叉確認 | 換組內下一把，且該把於本次呼叫內不再用於其他官方端點條目；全部金鑰皆沒額度才標`quotaExhausted` |

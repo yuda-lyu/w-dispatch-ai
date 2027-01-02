@@ -10,11 +10,8 @@ import fsReadJson from 'wsemi/src/fsReadJson.mjs'
 //   沒有資料: 檔案不存在(ENOENT)、上層路徑是檔案(ENOTDIR) → 空物件, readable為true。
 //   內容毀損: 讀得到而不是合法JSON, 或不是物件 → 空物件, readable為true(下一次寫入會取代)。
 //   讀不到: 其餘一切讀取失敗(EBUSY、EPERM、EACCES、EISDIR、UNKNOWN、沒有錯誤碼者等) → readable為false, 使用端不得以之寫檔。
+//   分類取自wsemi fsReadJson失敗結果之state: 'missing'、'corrupt'依序為前二類, 'unreadable'與'invalid'(路徑無效)為讀不到。
 // 【重試】讀不到者先同步短暫等待再讀(wsemi delay之useSync, 不占CPU), 等待合計不超過約100毫秒; 仍讀不到才回readable為false。
-
-
-//NO_DATA_CODES, 代表「沒有資料」之錯誤碼
-let NO_DATA_CODES = ['ENOENT', 'ENOTDIR']
 
 
 //WAITS, 每次重試前之等待毫秒; Windows之等待以約15.6毫秒為單位進位, 名目合計60毫秒者實測最短約76毫秒, 整機忙碌時可達數百毫秒
@@ -42,7 +39,8 @@ function readStateJson(file) {
             let j = get(r, 'success', null)
             return { readable: true, state: isobj(j) ? j : {} }
         }
-        if (err instanceof SyntaxError || NO_DATA_CODES.includes(get(err, 'code', ''))) { //SyntaxError: fsReadJson之解析失敗(已讀到內容)
+        let st = get(r, 'state', '')
+        if (st === 'missing' || st === 'corrupt') { //其餘('unreadable'、'invalid')為讀不到
             return { readable: true, state: {} }
         }
         if (i >= WAITS.length) {
@@ -58,5 +56,4 @@ function readStateJson(file) {
 }
 
 
-export { NO_DATA_CODES }
 export default readStateJson

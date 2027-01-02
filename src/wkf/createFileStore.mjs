@@ -9,7 +9,7 @@ import readOwnOpt from '../readOwnOpt.mjs'
 import { ownRead } from '../ownObj.mjs'
 import toAbsPath from '../toAbsPath.mjs'
 import stateFileOf from './stateFileOf.mjs'
-import readStateJson, { NO_DATA_CODES } from './readStateJson.mjs'
+import readStateJson from './readStateJson.mjs'
 import writeStateJson from './writeStateJson.mjs'
 import { callHookSync } from '../callUserFn.mjs'
 
@@ -242,6 +242,10 @@ function createFileStore(opt = {}) {
 //  behind(先前讀不到或寫入失敗、或自用欄位之聯集變大而待重讀, state可能含未落檔之改動或缺檔案之內容; 寫入成功即解除)、
 //  ownKeys(本行程對該檔建立過之各實例之自用欄位聯集, 只增不減)
 let SHARED = new Map()
+
+
+//NO_DATA_CODES, 代表檔案不存在之錯誤碼(上層路徑是檔案者亦同; 與readStateJson之「沒有資料」同一判準)
+let NO_DATA_CODES = ['ENOENT', 'ENOTDIR']
 
 
 /**

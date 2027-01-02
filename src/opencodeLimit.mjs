@@ -4,6 +4,7 @@ import strOneline from 'wsemi/src/strOneline.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import { UPSTREAM_MAX } from './opencodeUpstream.mjs'
 import { maskDiag } from './failureDiag.mjs'
+import { stripVtLine } from './stripVt.mjs'
 
 
 // opencodeLimit.mjs — opencode免費池用盡／免費層429之即時偵測(2026-11-15 wda156, Gitea #156; 帳本R-OCLIMIT-1)
@@ -19,7 +20,7 @@ import { maskDiag } from './failureDiag.mjs'
 //   標題用小模型之附帶請求同時段亦常見(small=true agent=title, error.error="AI_RetryError: Failed after 3 attempts. Last error: Free usage limit reached. …")——其失敗不代表主要請求失敗, 不算。
 //   使用端以真實CLI(免費池已用盡)實測: 帶旗標後stderr約3.1秒出現agent=build之該列(建議檔第1節)。
 //
-// 【判準(classifyLimitLine)】去ANSI色碼與行尾CR後, 以頂層key=value解析(parseLogFields; 引號內之文字不當成欄位——外審terra #16: message內含`agent=build`者不得被誤取):
+// 【判準(classifyLimitLine)】去終端控制序列與行尾CR後, 以頂層key=value解析(parseLogFields; 引號內之文字不當成欄位——外審terra #16: message內含`agent=build`者不得被誤取):
 //   ①level為ERROR; ②有agent欄且其值不為title(附帶請求); ③mode欄若存在須為primary(子agent〔mode=subagent等〕之錯誤列不代表主要請求; 實際列皆為mode=primary, 外審terra #17);
 //   ④providerID為opencode(免費池與免費層之供應商; 訂閱opencode-go另依下段【訂閱(opencode-go)到頂】只認其專屬字樣); ⑤原因(error.error, 其次error、message)含`Free usage limit reached`為'quota'
 //   (該字樣本身即免費池), 含`Rate limit exceeded`且modelID以`-free`結尾者為'rate-limit'——本機日誌之429列皆為`-free`免費模型, 同provider之按量模型遇429時opencode是否同樣不結束
@@ -60,10 +61,6 @@ let GO_RESET_UNIT = { d: 86400000, h: 3600000, m: 60000, s: 1000 }
 let LINE_MAX = 64 * 1024
 let KEEP_LINES = 50
 let KEEP_LINE_MAX = 4000
-
-//ANSI控制序列(刻意比對控制字元ESC)
-// eslint-disable-next-line no-control-regex
-let RE_ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
 
 
 /**
@@ -167,13 +164,13 @@ function mainErrorText(lines) {
 
 
 /**
- * 去ANSI色碼與行尾CR
+ * 去終端控制序列與行尾CR
  *
  * @param {String} raw 輸入原始行
  * @returns {String} 回傳清理後之行
  */
 function cleanLine(raw) {
-    return String(raw).replace(RE_ANSI, '').replace(/\r+$/, '')
+    return stripVtLine(raw).replace(/\r+$/, '')
 }
 
 
@@ -219,7 +216,7 @@ function parseGoLimit(text) {
 /**
  * 判讀一行opencode日誌列是否為主要請求之免費池用盡、免費層429或訂閱(opencode-go)到頂(判準見檔頭)
  *
- * @param {String} raw 輸入一行文字(可含ANSI色碼與行尾CR)
+ * @param {String} raw 輸入一行文字(可含終端控制序列與行尾CR)
  * @returns {Object|null} 回傳{ kind('quota'或'rate-limit'), text(原因原文), agent, providerID, modelID }，訂閱到頂者另帶scope('key')與可解析時之window、resetsInMs；不符者回傳null
  * @example
  *

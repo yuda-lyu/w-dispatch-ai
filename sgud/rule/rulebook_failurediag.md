@@ -21,7 +21,7 @@ opencode 日誌(**單一累積檔**,非依啟動分檔):`~/.local/share/opencode
 ## R-FAILDIAG-1 失敗結果帶 errorDetail,error 文字帶尾段
 
 **規則**:`runExecCli` 於每個最終結果(`withGate`)統一補(四家 CLI 轉接器共用,規則只寫一處):失敗且 `errorType` 為 `exec`／`timeout`(非零離開、訊號結束、逾時)時,結果加 `errorDetail: { exitCode(數字或 null), stderrTail, stdoutTail?(stdout 非空才有) }`,且 execCli 原生 error 形狀(`Exit code N`／`Signal: X`／`TIMEOUT after Ns[(子進程未能結束)]`)寫成 `<原始>: <尾段>`.
-- 尾段:最後 300 字元(`DIAG_TAIL_MAX`),先去 ANSI、CRLF 正規化、行內空白折疊、略過空白行、遮蔽、再取尾(被截去開頭時以 `…` 接頭,不切代理對);error 文字內換行折為單一空白.
+- 尾段:最後 300 字元(`DIAG_TAIL_MAX`),先去終端控制序列、CRLF 正規化、行內空白折疊、略過空白行、遮蔽、再取尾(被截去開頭時以 `…` 接頭,不切代理對);error 文字內換行折為單一空白.
 - 來源優先序:`reshapeResult` 帶來之 `diagStderr`／`diagStdout`(轉接器還原之完整文字;取用後自結果移除,不論成敗)> 本層擷取到之子進程輸出尾端(包 `onStdout`／`onStderr`／`onTrace`,每次 spawn 重置,保留最後 4096 字元;execCli 失敗結果之 `stderr` 欄位只留前 1000 字元、逾時前 500 字元,真正的尾端不在其中)> 結果之 `stdout`／`stderr` 欄位.
 - error 文字取哪個輸出:預設 stderr,空且為 `Exit code` 時退用 stdout;claude(`spawnGateKind==='claude'`)之 `Exit code` 取 stdout 優先;逾時與訊號結束不退用 stdout(stdout 可能是模型的部分輸出).
 - **不加**:`spawn`／`params`／`validation`／`incomplete`／`aborted`、成功結果;agy／opencode 轉接器自組之 error(如 `Exit code 1 | agy stream-json: …`)文字不變仍附 `errorDetail`;已加過原因者再處理不重複加(冪等).

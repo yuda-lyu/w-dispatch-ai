@@ -8,6 +8,7 @@ import maskDiagText from 'wsemi/src/maskDiagText.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isnbr from 'wsemi/src/isnbr.mjs'
 import { DIAG_PATTERNS } from './redactText.mjs'
+import { stripVtLine } from './stripVt.mjs'
 
 
 // failureDiag.mjs — CLI失敗結果之診斷資訊(errorDetail)、error文字補原因、成功結果之finish與outputChars(2026-11-08 da110, Gitea #110)
@@ -27,7 +28,7 @@ import { DIAG_PATTERNS } from './redactText.mjs'
 //   agy:      參數錯誤時第一行為錯誤(`flags provided but not defined: …`)、其後接整份Usage(約3.4KB)——尾段落在Usage末端而非第一行, 屬已知限制(轉接器自身之固定旗標不會觸發, 僅extraArgs誤給時發生)。
 //
 // 【尾段與長度】尾段取最後DIAG_TAIL_MAX(300)字元(本套件既有慣例: failureKind之detail 200、額度查詢之snip 300; 取300令一則pretty JSON錯誤可完整保留),
-//   先去ANSI色碼、CRLF正規化、行內空白折疊、略過空白行後再取尾; error文字內換行折為單一空白。完整輸出不在此保存(結果之stdout/stderr欄位維持execCli原樣: 失敗時stdout 500、stderr 1000字元)。
+//   先去終端控制序列、CRLF正規化、行內空白折疊、略過空白行後再取尾; error文字內換行折為單一空白。完整輸出不在此保存(結果之stdout/stderr欄位維持execCli原樣: 失敗時stdout 500、stderr 1000字元)。
 //
 // 【遮罩(診斷輸出與遮罩規格, dspec〈診斷輸出與遮罩〉D1單一實作)】不另寫遮罩: 全部交wsemi之maskDiagText(呼叫端給的機密值、網址帳密、password／token／secret／authorization／api-key鍵值對、Bearer憑證),
 //   並以opt.patterns宣告本套件之金鑰樣式(DIAG_PATTERNS: sk-ant-、sk-／oc_sk_／AIza／ghp_／JWT／wrk_等, 單一定義於redactText.mjs並與其診斷家族共用, 由maskDiagText執行);
@@ -45,10 +46,6 @@ let DIAG_TAIL_MAX = 300
 let DIAG_KEEP = 4096
 
 //金鑰樣式集(DIAG_PATTERNS)之定義已於2026-11-24 tdai4b移至redactText.mjs(單一定義; 診斷家族與本檔之maskDiag共用同一個陣列), 本檔自該處匯入並於下方照舊匯出
-
-//ANSI控制序列(刻意比對控制字元ESC)
-// eslint-disable-next-line no-control-regex
-let RE_ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
 
 //execCli原生error三種形狀: `Exit code N`、`Signal: X`、`TIMEOUT after Ns`(含`(子進程未能結束)`); 其後可接本檔加的` [分類]`與`: 尾段`
 let RE_NATIVE_ERROR = /^(Exit code -?\d+|Signal: [A-Za-z0-9_]+|TIMEOUT after [\d.]+s(?:\([^)]*\))?)(?: \[[^\]\n]*\])?(?:: [\s\S]*)?$/
@@ -101,7 +98,7 @@ function maskDiag(text, secrets = []) {
 
 
 /**
- * 取診斷尾段：去ANSI色碼、正規化換行與空白、略過空白行、遮蔽機密值，再取最後max字元(被截去開頭時以…接頭)
+ * 取診斷尾段：逐行去終端控制序列、正規化換行與空白、略過空白行、遮蔽機密值，再取最後max字元(被截去開頭時以…接頭)
  *
  * @param {*} text 輸入子進程輸出文字，非字串者以空字串處理
  * @param {Object} [opt={}] 輸入設定物件
@@ -125,10 +122,9 @@ function tailOf(text, opt = {}) {
         max = Number(max)
         let src = isestr(text) ? text.slice(-DIAG_KEEP) : ''
         let lines = src
-            .replace(RE_ANSI, '')
             .replace(/\r\n?/g, '\n')
             .split('\n')
-            .map((v) => v.replace(/[ \t]+/g, ' ').trim())
+            .map((v) => stripVtLine(v).replace(/[ \t]+/g, ' ').trim())
             .filter((v) => v !== '')
         let s = maskDiag(lines.join('\n'), get(opt, 'secrets', []))
         if (s.length <= max) {
@@ -205,7 +201,7 @@ function upstreamClassOf(text) {
 
 
 /**
- * 組出加了原因之error文字：`<原始>[ [分類]][: <尾段>]`，尾段內換行折為單一空白
+ * 組出加了原因之error文字：`<原始>[ [分類]][: <尾段>]`，尾段內之換行與連續空白(含全形空白、U+00A0、U+2028)折為單一空白
  *
  * @param {String} base 輸入原始error文字(`Exit code 1`等)
  * @param {String} cls 輸入簡短分類，空字串不加
@@ -220,7 +216,7 @@ function upstreamClassOf(text) {
  *
  */
 function composeError(base, cls, tail) {
-    let t = isestr(tail) ? tail.replace(/\s*\n\s*/g, ' ').trim() : ''
+    let t = strOneline(tail)
     return `${base}${isestr(cls) && cls !== '' ? ` [${cls}]` : ''}${t !== '' ? `: ${t}` : ''}`
 }
 

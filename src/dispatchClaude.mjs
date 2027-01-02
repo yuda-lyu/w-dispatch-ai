@@ -16,7 +16,7 @@ import { checkClaudeArgs, READ_ONLY_ARGS } from './claudeArgs.mjs'
 import readTimerMs from './readTimerMs.mjs'
 import dfTimeoutMs from './dfTimeoutMs.mjs'
 import { redactApiKeyText, redactResult, maskStreamCallbacks, SECRET_MIN_LEN } from './redactText.mjs'
-import { classifyCliFailure } from './failureKind.mjs'
+import { classifyCliFailure, hasBilledOutput } from './failureKind.mjs'
 import { limitDetailOf } from './failureDiag.mjs'
 import claudeLimitHitOf from './claudeLimitHit.mjs'
 import createTail, { TAP_STDOUT_CHARS, TAP_STDERR_CHARS } from './createTail.mjs'
@@ -113,6 +113,9 @@ import { probeAnthropicKey } from './probeAnthropicKeys.mjs'
 //     execCli失敗時stdout只留前500字元(stream-json之result事件在尾端會被截掉), 故本函數以onStdout／onStderr另錄尾段(僅供分類, 不外送, 不改變呼叫端回調所見)。
 //   交叉確認: 分類為'no-credit'時, 以同一把金鑰對REST送極小請求(POST /v1/messages, max_tokens: 1, 模型預設claude-haiku-5-5, 費用極小)——
 //     REST亦為沒額度→維持'no-credit'(crossCheck.restKind為'no-credit'); REST成功→'env-error'(呼叫方式或環境錯誤, 不得當成沒額度); REST其他結果(限流、金鑰無效、網路、其他)→'other'(無法確認, 不判額度)。
+//     做到一半才用盡者: 本次執行之輸出已證明同一把金鑰成功計費過(result之total_cost_usd大於0, 或模型之assistant事件; hasBilledOutput)時, 金鑰與呼叫方式皆已證實有效, 而極小請求所需餘額遠小於任務, 其成功不足以推翻——
+//       不論REST結果皆維持'no-credit'(遞補層據以換下一把), 交叉確認之結果照載於crossCheck。maxRetries之前次嘗試亦計入。純文字輸出無從判斷, 依上列三種處置。
+//       已知限制: 沒有total_cost_usd且assistant事件已不在尾段(64KB)內者看不到, 依上列三種處置。
 //     結果另帶crossCheck: { done, restKind, restStatus }(未交叉確認時done為false)。opt.crossCheck預設true; false代表只憑CLI字樣(誤判風險自負); opt.fetch可注入; opt.crossCheckBaseURL／crossCheckModel可改端點與模型。
 //     交叉確認與CLI共用同一次嘗試之期限(2026-10-25外審#8): 只用「timeoutMs扣除CLI已耗時」之剩餘時間(且至多30秒)，故整次嘗試仍在timeoutMs內(遞補層之budgetMs以timeoutMs封頂各次嘗試，契約不破);
 //     交叉確認之耗時併入durationMs(同validate耗時之算法)。
@@ -264,7 +267,7 @@ function buildKeyEnv(base, key) {
  * @param {Object} raw 輸入execCli未遮蔽之失敗結果物件(分類用)
  * @param {String} ckKey 輸入API金鑰字串(交叉確認用，只送往Anthropic端點，不進回傳物件)
  * @param {Object} tap 輸入輸出尾段記錄器物件，內含stdout與stderr(各具text方法)
- * @param {Object} cc 輸入交叉確認設定物件，內含enabled(布林)、fetch、baseURL、model、timeoutMs
+ * @param {Object} cc 輸入交叉確認設定物件，內含enabled(布林)、fetch、baseURL、model、timeoutMs、billed(布林，前次嘗試之輸出已證明該金鑰計費過)
  * @returns {Promise} 回傳Promise，resolve回傳追加欄位後之結果物件，不會reject
  */
 async function addFailureKind(out, raw, ckKey, tap, cc) {
@@ -295,7 +298,11 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
             if (isnbr(p.durationMs)) {
                 out = { ...out, durationMs: (isnbr(out.durationMs) ? out.durationMs : 0) + p.durationMs }
             }
-            if (p.kind === 'ok') {
+            let billed = cc.billed || hasBilledOutput(evOut)
+            if (billed && p.kind !== 'no-credit') {
+                detail = `${c.detail} (this key was billed earlier in the same run, so it ran out partway; REST cross-check: kind=${p.kind}, status=${p.status})` //維持no-credit(見檔頭)
+            }
+            else if (p.kind === 'ok') {
                 kind = 'env-error'
                 detail = `CLI reported no credit (${c.detail}) but a REST request with the same key succeeded (max_tokens: 1, not out of credit): call method or environment error, not a quota problem. Pass the key via opt.key without --bare, not via opt.env`
             }
@@ -334,7 +341,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
  * @param {String} [opt.exe='claude'] 輸入claude執行檔名稱或絕對路徑字串，給予名稱時由execCli自系統PATH解析(.cmd/.bat只給檔名時依cmd.exe語意先搜cwd再搜PATH，cwd不可信時請給絕對路徑)，未給(undefined、null)用'claude'，給了而非非空字串(含'')以params回報、不起子進程(不退回預設；排程第553項)
  * @param {String} [opt.model=''] 輸入模型別名或模型ID字串，例如'claude-opus-5-6'(全名, 固定版本)、'opus'或'sonnet'(別名, 隨CLI指向最新版)，預設''代表不帶`--model`旗標，由CLI依方案決定(2.1.280起Pro/Team Standard亦預設Opus)；未給(undefined、null、'')才不帶旗標，給了而非原始非空字串(數字、物件等)以params回報、不起子進程(不改用CLI預設模型；影響計費之opt，帳本R-SAFEOPT-1規則11)
  * @param {String} [opt.key=''] 輸入Anthropic Console之API金鑰字串(sk-ant-…)，給予有效字串即以API金鑰計費：只於該次子進程環境設ANTHROPIC_API_KEY並移除ANTHROPIC_AUTH_TOKEN、CLAUDE_CODE_USE_*、CLAUDE_CODE_OAUTH_TOKEN等其他憑證變數(含opt.env中同名者)，另自子進程環境移除繼承自process.env之父session連結變數(前綴CLAUDE_CODE_、CLAUDE_AGENT_SDK_與CLAUDECODE、CLAUDE_PID、CLAUDE_EFFORT、CLAUDE_JOB_DIR，保留CLAUDE_CODE_GIT_BASH_PATH；opt.env明確傳入者保留，要保留某使用者設定如CLAUDE_CODE_EFFORT_LEVEL請由opt.env傳入)，結果之stdout/stderr/error與onStdout／onStderr回調收到之文字遮蔽key(遮蔽字樣為'***'；長度不足6字元者不遮蔽；含NUL字元者回INVALID_KEY失敗；回調以列為單位收到文字：收到換行才收到該列，最後無換行之一段於子進程結束後補送，onStderr另遮蔽sk-ant-樣式與網址帳密、password／token等鍵值對、Bearer)；未給(undefined、null、'')代表沿用登入狀態(行為與無此參數時完全相同，不移除任何變數)，預設''；給了而無效(非字串：數字、物件、陣列、String包裝物件、已撤銷之Proxy等)回params失敗且不起子進程，不靜默改走登入態或繼承之環境金鑰(帳本R-KEYOPT-1)。經dispatchAiFallback時由條目之keys逐把注入(providers.mjs之claude-api:條目以envVar ANTHROPIC_KEYS取得)。勿把Console金鑰設為全域環境變數ANTHROPIC_API_KEY，否則本機全部Claude Code皆改走API計費
- * @param {Boolean} [opt.crossCheck=true] 輸入是否啟用「沒額度」交叉確認布林值(僅API金鑰在場時有意義：opt.key有效，或opt.env.ANTHROPIC_API_KEY有效字串)：CLI失敗且字樣判為沒額度時，以同一把金鑰對REST送極小請求(max_tokens: 1，費用極小)確認——REST亦沒額度才判'no-credit'，REST成功判'env-error'(呼叫方式或環境錯誤)，其餘結果判'other'；false代表只憑CLI字樣判定(「Credit balance is too low」曾在金鑰正常時出現，風險自負)，預設true；未給(undefined、null)為true，給了而非布林(0、''、'false'等)以params回報、不起子進程(不視為true而多發請求；帳本R-SAFEOPT-1規則11)
+ * @param {Boolean} [opt.crossCheck=true] 輸入是否啟用「沒額度」交叉確認布林值(僅API金鑰在場時有意義：opt.key有效，或opt.env.ANTHROPIC_API_KEY有效字串)：CLI失敗且字樣判為沒額度時，以同一把金鑰對REST送極小請求(max_tokens: 1，費用極小)確認——REST亦沒額度才判'no-credit'，REST成功判'env-error'(呼叫方式或環境錯誤)，其餘結果判'other'；本次執行之輸出已證明該金鑰計費過者(json、stream-json輸出之total_cost_usd大於0或已有模型回應)為做到一半用盡，不論REST結果皆為'no-credit'；false代表只憑CLI字樣判定(「Credit balance is too low」曾在金鑰正常時出現，風險自負)，預設true；未給(undefined、null)為true，給了而非布林(0、''、'false'等)以params回報、不起子進程(不視為true而多發請求；帳本R-SAFEOPT-1規則11)
  * @param {Function} [opt.fetch=globalThis.fetch] 輸入交叉確認用之fetch函數，可注入以利測試(不發真實請求)，預設全域fetch；未給(undefined、null)用全域fetch，給了而非函數以params回報、不起子進程(不改走全域fetch而發出真實請求；帳本R-SAFEOPT-1規則11)
  * @param {String} [opt.crossCheckBaseURL='https://api.anthropic.com'] 輸入交叉確認之API基底網址字串，預設官方端點；CLI經ANTHROPIC_BASE_URL導向他處者請同步給予
  * @param {String} [opt.crossCheckModel='claude-haiku-5-5'] 輸入交叉確認用模型ID字串，預設claude-haiku-5-5(最便宜)
@@ -347,7 +354,7 @@ async function addFailureKind(out, raw, ckKey, tap, cc) {
  * @param {String|Function} [opt.validate=undefined] 輸入stdout驗證規則字串或自訂驗證函數，規則字串支援'nonempty'、'json'、'min:100'，多規則可用逗號串接，自訂函數可回傳Promise(以resolve值判定，與子進程共用該次嘗試之timeoutMs)，拋錯或reject視同驗證失敗(OUTPUT_VALIDATION_FAILED，stderr前綴'validate threw: 訊息')，逾時亦同(前綴'validate timed out: did not settle within Ns')，durationMs含驗證時間，預設undefined代表不驗證
  * @param {Number} [opt.maxRetries=0] 輸入失敗後最大重試次數非負整數(0至4294967295之整數或其十進位數字字串，Infinity、小數、負數、'0x10'與超過上限者視為未給)，預設0
  * @param {Boolean|Object} [opt.spawnGate=undefined] 輸入spawn前之機器級守門設定：未給為預設(claude預設不限，守門為no-op、零成本，因等候模型回應時claude.exe幾乎不占CPU)，false關閉，物件可明給maxCli(數claude.exe)、ramUsedMax、cpuMax等逐次開啟，等待不計入timeoutMs，見cliSpawnGate.mjs檔頭，預設undefined
- * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；API金鑰在場(opt.key，或opt.env.ANTHROPIC_API_KEY)且已進入執行階段之失敗結果另帶failureKind(細分類：'no-credit'沒額度｜'context-too-long'脈絡過長｜'rate-limit'限流｜'overloaded'過載｜'key-invalid'金鑰無效｜'no-permission'無權限｜'network'網路(逾時、連不上)｜'env-error'呼叫方式或環境錯誤(CLI稱沒額度但REST同一把金鑰成功)｜'other'其他，判準、字樣來源與未實測者見failureKind.mjs檔頭)、failureDetail(命中之失敗文字或判定說明，已遮蔽金鑰，≤約400字元)與crossCheck(僅CLI字樣判為沒額度時：{ done, restKind, restStatus }，done為是否已做REST交叉確認)；成功結果與訂閱路徑(未給金鑰)之結果不帶failureKind與crossCheck；訂閱路徑(未給key，子進程亦收不到ANTHROPIC_API_KEY)之執行失敗判為訂閱額度用盡者errorType為'quota'(其餘失敗之errorType照舊)，另帶failureDetail(判定依據，已遮蔽，≤400字元)與可得時之limitUntil(重置時刻ISO字串，判定與時刻之推定見claudeLimitHit.mjs檔頭)；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N: <尾段>`(尾段至多300字元，已遮蔽金鑰權杖；claude把失敗訊息印在stdout而stderr空，故stderr空時Exit code之尾段取自stdout)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(claude輸出不揭露終止原因故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
+ * @returns {Promise} 回傳Promise，resolve回傳結果物件，內含ok(是否成功布林值)、stdout(標準輸出字串)、stderr(標準錯誤字串，自訂validate拋錯時前綴'validate threw: 訊息')、code(離開碼，子進程未能啟動時為null)、error(錯誤訊息字串，成功時為空字串)、errorType(僅失敗時，機器可讀錯誤類別字串，子進程未能啟動為'spawn'，一覽見getErrorType.mjs檔頭)、durationMs(耗時毫秒)、pid(子進程pid，未能啟動時為undefined)、attempts(實際嘗試次數)；API金鑰在場(opt.key，或opt.env.ANTHROPIC_API_KEY)且已進入執行階段之失敗結果另帶failureKind(細分類：'no-credit'沒額度｜'context-too-long'脈絡過長｜'rate-limit'限流｜'overloaded'過載｜'key-invalid'金鑰無效｜'no-permission'無權限｜'network'網路(逾時、連不上)｜'env-error'呼叫方式或環境錯誤(CLI稱沒額度、本次輸出無計費證據而REST同一把金鑰成功)｜'other'其他，判準、字樣來源與未實測者見failureKind.mjs檔頭)、failureDetail(命中之失敗文字或判定說明，已遮蔽金鑰，≤約400字元)與crossCheck(僅CLI字樣判為沒額度時：{ done, restKind, restStatus }，done為是否已做REST交叉確認)；成功結果與訂閱路徑(未給金鑰)之結果不帶failureKind與crossCheck；訂閱路徑(未給key，子進程亦收不到ANTHROPIC_API_KEY)之執行失敗判為訂閱額度用盡者errorType為'quota'(其餘失敗之errorType照舊)，另帶failureDetail(判定依據，已遮蔽，≤400字元)與可得時之limitUntil(重置時刻ISO字串，判定與時刻之推定見claudeLimitHit.mjs檔頭)；失敗(離開碼非零、訊號結束、逾時)時error為`Exit code N: <尾段>`(尾段至多300字元，已遮蔽金鑰權杖；claude把失敗訊息印在stdout而stderr空，故stderr空時Exit code之尾段取自stdout)並另帶errorDetail({ exitCode(數字或null), stderrTail, stdoutTail(僅stdout非空) })；成功時另帶finish(claude輸出不揭露終止原因故恆為'unknown')與outputChars(stdout字元數)，見runExecCli.mjs與failureDiag.mjs檔頭；本函數不會reject
  * @example
  * //need claude cli in system PATH
  *
@@ -540,6 +547,7 @@ async function dispatchClaude(prompt, opt = {}) {
     //輸出尾段記錄(API金鑰在場或訂閱路徑): execCli失敗結果之stdout只留前500字元, stream-json之result事件在尾端會被截掉, 故另錄尾段供分類(不外送、不改變呼叫端回調所見);
     //於每次嘗試開始時清空, 只看最後一次嘗試: 不清空則前次之額度字樣殘留, 重試後他因失敗(如離開碼1)被誤標'quota'
     let tap = { stdout: createTail(TAP_STDOUT_CHARS), stderr: createTail(TAP_STDERR_CHARS) }
+    let billed = false //前次嘗試之輸出是否已證明所給之金鑰計費過(供「沒額度」之判讀)
     if (ckKey !== null || isSub) {
         for (let [name, t] of [['onStdout', tap.stdout], ['onStderr', tap.stderr]]) {
             let fn = get(optCli, name, null)
@@ -551,6 +559,7 @@ async function dispatchClaude(prompt, opt = {}) {
             }
         }
         onAttemptStart(optCli, () => {
+            billed = billed || (ckKey !== null && hasBilledOutput(tap.stdout.text())) //清空前先記下前次嘗試之計費證據
             tap.stdout.reset()
             tap.stderr.reset()
         })
@@ -592,6 +601,7 @@ async function dispatchClaude(prompt, opt = {}) {
             baseURL: get(opt, 'crossCheckBaseURL', null),
             model: get(opt, 'crossCheckModel', null),
             timeoutMs, //整次嘗試之上限: 交叉確認只用扣除CLI已耗時後之剩餘時間(見addFailureKind)
+            billed,
         })
     }
     return out

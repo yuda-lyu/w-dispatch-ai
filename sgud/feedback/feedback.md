@@ -89,3 +89,6 @@
 | 2027-01-01 | 處置 | 承接 2027-01-01 dispatch-opencode(`SKILL.md`〈判讀結果〉) | 採納,隨發布更新該表 | AI 設定庫 |
 | 2027-01-01 | 處置 | 承接 2027-01-01 role-coder-for-validate(`references/對拍工具.md`) | 不另加:同檔 §2 第 1 點(先以舊版對舊版跑一次)與 §3 第 1 點(兩次自比仍不同之案列出件數)已涵蓋 | 該檔 |
 | 2027-01-01 | 處置 | macOS 之 RAM 門檻預設是否改為 0.85 | 主控裁定維持關:沒有實機讀數可核對;取得讀數並相符後再議 | `rulebook_spawngate.md` R-SPAWNGATE-10 第 5 點 |
+| 2027-01-02 | 處置 | 承接 2027-01-01 wsemi(`src/_fsPathAbs.mjs`) | wsemi 1.9.137 已公開 `fsGetAbsPath`(da2140 逐值對拍 43 種輸入);與 `src/toAbsPath.mjs` 有 12 種不同,本套件不換用:保留結尾分隔字元(`a/`、`a\`、`./`、`../`、`./a/`)、只有空白者原樣回傳、單段之雙斜線(`\\a`、`//a`、`\\`)接到目前磁碟,且不能指定 path 模組 | `rulebook_latepath.md` R-LATEPATH-1 |
+| 2027-01-02 | 全域技能 | dispatch-claude(`SKILL.md`〈失敗判讀〉之 `no-credit`、`env-error` 兩列) | #190 本套件發布含此改動之版本後,建議 `no-credit` 列補一句:已有計費輸出(事件流有助理訊息,或結果之 `total_cost_usd` 大於 0)而後沒額度者,REST 交叉確認即使成功仍為 `no-credit`,確認結果另載於 `crossCheck`;`env-error` 列限定為「沒有任何計費輸出而 REST 成功」.純文字輸出看不出是否已計費,仍依 REST 結果(提案性質) | README 第 188 條;`rulebook_failurekind.md` R5.4b |
+| 2027-01-02 | 處置 | 承接 2027-01-02 全域技能 dispatch-claude(#190) | 採納:本套件發布後改 `SKILL.md`〈失敗判讀〉之 `no-credit`、`env-error` 兩列 | 主控裁定 |

@@ -28,7 +28,7 @@ import parseJsonLines from './parseJsonLines.mjs'
 //   'key-invalid'       金鑰無效: 401 authentication_error
 //   'no-permission'     金鑰無權限: 403 permission_error
 //   'network'           網路: 連不上(DNS/連線拒絕/TLS)、逾時(含504 timeout_error)
-//   'env-error'         呼叫方式或環境錯誤: 僅CLI——CLI回「沒額度」字樣但同一把金鑰以REST極小請求卻成功(見dispatchClaude之交叉確認)
+//   'env-error'         呼叫方式或環境錯誤: 僅CLI——CLI回「沒額度」字樣、本次輸出沒有該金鑰計費過之證據(hasBilledOutput), 而同一把金鑰以REST極小請求卻成功(見dispatchClaude之交叉確認)
 //   'other'             其餘(含截斷、拒答、驗證失敗、參數錯誤、500、404、未能辨識者)——遞補層維持既有處置
 //
 // 【依據(2026-10-25查證)】
@@ -391,4 +391,72 @@ function classifyCliFailure(r, opt = {}) {
 }
 
 
-export { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence }
+/**
+ * 判斷assistant事件是否為模型之回應(已計費)，而非Claude Code自行產生之失敗訊息
+ *
+ * 帶error欄位、模型名為'<synthetic>'、沒有內容，或文字為官方失敗字樣者皆不算；工具呼叫與思考等非文字區塊只會來自模型
+ *
+ * @param {Object} ev 輸入assistant事件物件
+ * @returns {Boolean} 回傳判斷布林值
+ */
+function isModelMessage(ev) {
+    if (isestr(get(ev, 'error', null)) || get(ev, 'message.model', '') === '<synthetic>') {
+        return false
+    }
+    let blocks = get(ev, 'message.content', null)
+    return isarr(blocks) && blocks.some((b) => {
+        let type = get(b, 'type', '')
+        if (type !== 'text') {
+            return isestr(type)
+        }
+        let t = get(b, 'text', null)
+        return isestr(t) && !RE_CLI_ERROR_START.test(t.trim()) && !RE_CREDIT.test(t) && !RE_SPEND_LIMIT.test(t)
+    })
+}
+
+
+/**
+ * 判斷CLI輸出是否證明所給之API金鑰已成功計費過(供dispatchClaude之「沒額度」判讀)
+ *
+ * 證據為result事件之total_cost_usd大於0(--output-format json與stream-json)，或模型之assistant事件(stream-json)；純文字輸出無從判斷，回false。
+ * 多次嘗試之輸出皆計入；init事件之apiKeySource指明非ANTHROPIC_API_KEY者，其後之事件不是以所給之金鑰計費，不算證據
+ *
+ * @param {String} stdout 輸入CLI之stdout文字(可為尾段)
+ * @returns {Boolean} 回傳判斷布林值
+ * @example
+ *
+ * import { hasBilledOutput } from './src/failureKind.mjs'
+ *
+ * console.log(hasBilledOutput('{"type":"result","is_error":true,"result":"Credit balance is too low","total_cost_usd":0.42}'))
+ * // => true
+ *
+ * console.log(hasBilledOutput('{"type":"result","is_error":true,"result":"Credit balance is too low","total_cost_usd":0}'))
+ * // => false
+ *
+ * console.log(hasBilledOutput('Credit balance is too low'))
+ * // => false
+ *
+ */
+function hasBilledOutput(stdout) {
+    let isSameKey = true //看不到init事件者(json輸出, 或尾段已不含之)視為所給之金鑰
+    for (let ev of parseJsonLines(stdout)) {
+        let type = get(ev, 'type', '')
+        if (type === 'system' && get(ev, 'subtype', '') === 'init') {
+            let src = get(ev, 'apiKeySource', null)
+            isSameKey = !isestr(src) || src === 'ANTHROPIC_API_KEY'
+        }
+        else if (isSameKey && type === 'result') {
+            let cost = get(ev, 'total_cost_usd', null)
+            if (isnbr(cost) && cost > 0) {
+                return true
+            }
+        }
+        else if (isSameKey && type === 'assistant' && isModelMessage(ev)) {
+            return true
+        }
+    }
+    return false
+}
+
+
+export { FAILURE_KINDS, classifyRestFailure, classifyCliFailure, classifyFetchError, collectCliEvidence, hasBilledOutput }

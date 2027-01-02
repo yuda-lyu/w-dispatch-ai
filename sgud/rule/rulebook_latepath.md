@@ -6,6 +6,7 @@
 
 1. **為何**:等待(守門、版本探測、前一次嘗試、額度查詢)之後才由系統解析相對路徑者,其間使用端切換工作目錄,就會在他處執行 CLI、刪他處之 `refs/codex/*`、覆寫他處之同名檔.
 2. **轉法單一來源** `src/toAbsPath.mjs`:已為完整路徑者原樣交回;Windows 之其餘者以 `path.resolve`;其他平台只接上工作目錄,不消去 `..`(其前為目錄連結時,系統由連結所指之處往上).非字串、空字串原樣交回(**先檢測再轉**,不使無效輸入變成有效).派工選項用 `src/fixPaths.mjs`(`cwd`、`opencodeLog`、`spawnGate.ticketDir`).
+   - **不換用 wsemi `fsGetAbsPath`**(2027-01-02 逐值對拍 43 種輸入,12 種不同):它保留結尾之分隔字元(`./a/`、`a/`、`./`、`../`),本函數去除;只含空白者、`//a`、`\\a` 之結果亦不同;不能指定平台之 path 模組.`./a/` 等為有效輸入,換用會改變交給子行程與寫入票檔之路徑字串.
 3. **`spawnGate` 為使用端之動態物件**:只有 `ticketDir` 為相對路徑時才換成轉讀物件,其餘鍵仍於每次讀取時取自原物件.
 4. **回傳值與訊息用使用端所給之原字串**(`createFileStore`、`createUsageCounter` 之 `file`,`getQuotaCodex` 訊息內之路徑).例外:`dispatchAntigravity` 由 `cwd` 推得之 `--add-dir` 與子行程工作目錄須為同一處,故為絕對路徑.
 5. **基準**:函數以呼叫當時為準;建構函數(`createAiCaller`、`dispatchAiWkf`、`createFileStore`、`createUsageCounter`)以建立當時為準.遞補層與工作流有前後段者,由最外層以內部鍵 `pathBase`(本次呼叫之選項)、`entryPathBase`(條目)往下傳;二者列於 `FALLBACK_KEYS`,不轉傳轉接器.未給 `cwd` 者亦固定為該基準.

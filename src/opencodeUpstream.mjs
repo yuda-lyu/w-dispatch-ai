@@ -2,6 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import get from 'lodash-es/get.js'
+import escapeRegExp from 'lodash-es/escapeRegExp.js'
 import isestr from 'wsemi/src/isestr.mjs'
 import strTruncate from 'wsemi/src/strTruncate.mjs'
 import strOneline from 'wsemi/src/strOneline.mjs'
@@ -77,8 +78,7 @@ function getOpencodeLogPath(opt = {}) {
  * @returns {String} 回傳值字串，無此鍵為空字串
  */
 function valueOf(line, key) {
-    let k = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    let m = new RegExp(`(?:^|\\s)${k}=(?:"((?:[^"\\\\]|\\\\.)*)"|(\\S+))`).exec(line)
+    let m = new RegExp(`(?:^|\\s)${escapeRegExp(key)}=(?:"((?:[^"\\\\]|\\\\.)*)"|(\\S+))`).exec(line)
     if (!m) {
         return ''
     }

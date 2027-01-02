@@ -351,6 +351,32 @@ describe('opencodeGoUsage(Go用量端點)', function() {
             assert.strict.deepEqual(urls, Array(2).fill('https://opencode.ai/inference/go/v1/usage'))
         })
 
+        it('baseURL不可解析、含空白、帶帳號密碼、查詢字串或片段者以params回報、不送請求; 可解析者照常接/usage送出(以替身fetch觀察, 不連網)', async function() {
+            let urls = []
+            let ori = globalThis.fetch
+            globalThis.fetch = async (url) => {
+                urls.push(String(url))
+                return new Response('{}', { status: 401, headers: { 'Content-Type': 'application/json' } })
+            }
+            let bad = ['https://a b.com', 'http://[::1', 'http://a.com:99999', 'https://?x', 'https://a.com/v1 ', 'https://a.com/v 1', 'https://a.com?x=1', 'https://a.com/v1?', 'https://a.com/v1#x', 'https://a.com/v1#', 'https://u1:p1@a.com/v1', 'https://u1@a.com']
+            let good = ['https://a.com', 'https://a.com/v1//', 'HTTP://127.0.0.1:8/v1', 'http://[::1]:8/v1', 'https://a.com/v%201']
+            let rows = []
+            try {
+                for (let b of bad) {
+                    let r = await opencodeGoUsage({ key: KEY, baseURL: b })
+                    rows.push([b, r.ok, r.errorType, r.error, r.code, urls.length])
+                }
+                for (let b of good) {
+                    await opencodeGoUsage({ key: KEY, baseURL: b })
+                }
+            }
+            finally {
+                globalThis.fetch = ori
+            }
+            assert.strict.deepEqual(rows, bad.map((b) => [b, false, 'params', 'invalid opt.baseURL: must be an http(s) URL string', null, 0]))
+            assert.strict.deepEqual(urls, ['https://a.com/usage', 'https://a.com/v1/usage', 'HTTP://127.0.0.1:8/v1/usage', 'http://[::1]:8/v1/usage', 'https://a.com/v%201/usage'])
+        })
+
         it('params錯誤訊息依V19格式「invalid <名稱>: must be <種類描述>」、固定詞彙、不回顯輸入值(K9)', async function() {
             let secret = 'bad key with spaces SECRET123'
             let r = await opencodeGoUsage({ key: secret })

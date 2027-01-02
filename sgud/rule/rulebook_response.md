@@ -17,14 +17,14 @@
 
 1. **規則**:要從 CLI 或 AI 輸出取 JSON、比對行首或固定字樣者,先經 `stripVt`(`node:util` 之 `stripVTControlCharacters`,以 U+009B 切段後逐段套用再接回).只去色碼不足:清行、游標移動、顯隱游標、標題等序列留在文字內,其「[」會被當成 JSON 陣列起首.
 2. **不得直接把內建函數套在全文**:它把單一字元 U+009B 也當成序列起首,連同其後之英數字一起刪除;JSON 字串值內可合法含該字元.
-3. **站點全集與盤點指令**:`Grep "stripVt\(" src`(排除 `stripVt.mjs`)→ 5 站(`wkf/extractJsonLoose`、`opencodeDeny`、`parseOpencodeEvents` 各 1,`filterOpencodeFree` 2);`Grep "stripVTControlCharacters" src` → 只在 `stripVt.mjs`.
-   未套:`failureDiag.mjs` 與 `opencodeLimit.mjs` 仍為自寫之正則(涵蓋範圍較只去色碼者廣,用於診斷尾段與日誌列),本輪未改.
+3. **站點全集與盤點指令**:`Grep "stripVt\(" src`(排除 `stripVt.mjs`)→ 9 站(`wkf/extractJsonLoose`、`parseOpencodeEvents`、`opencodeContext` 各 1,`filterOpencodeFree` 2,`opencodeDeny` 4);`Grep "stripVtLine\(" src`(排除同檔)→ 2 站(`failureDiag` 之 `tailOf`、`opencodeLimit` 之 `cleanLine`);`Grep "stripVTControlCharacters" src` → 只在 `stripVt.mjs`.
+   **單行之診斷文字與日誌列用同檔之 `stripVtLine`**(2027-01-02):先去 `ESC[參數 中介字元 終止字元` 之序列(含下列第 4 點內建函數不認得者),再經 `stripVt`(標題、超連結、冒號參數之色碼、字元集切換).**須逐行使用**:未終止之標題序列會去到其後之終止符,整份文字一次處理會吃掉其間各行.**取 JSON 不得用它**:緊接於 ESC 之 `[1,2]` 會失去前段.
    **不得逐段直接套用而不處理耗時**:內建函數遇未終止之標題序列會一路掃到結尾,n 個即掃 n 次(實測 400 KB 約 18 秒,且為同步).`stripVt` 於最後一個終止符之後改以 ESC 切開逐一處理,結果逐字相同而耗時與長度成正比.
-4. **已知限制**(內建函數之行為,不另補;測試釘住現況):
+4. **已知限制**(內建函數之行為,`stripVt` 不另補;測試釘住現況.`stripVtLine` 不受第一項影響):
    - 不認得 `ESC[!p`、`ESC[ q`、`ESC[X`、`ESC[d`、`ESC[@`,留在原處;
    - 未終止之標題序列(`ESC]0;…`)一直去到其後第一個 BEL 或 ST,其間文字一併遺失;
    - ESC 緊接 `[1,2]` 時失去陣列起首.
-5. **對應測試**:`test/unit-stripVt.test.mjs`(各序列、已知限制各例、一般文字與 JSON 逐字不變、U+009B 後之文字保留、隨機組合 20000 筆與內建函數逐字相同、2 MB 未終止之標題序列、四個使用檔之接線).
+5. **對應測試**:`test/unit-stripVt.test.mjs`(各序列、已知限制各例、一般文字與 JSON 逐字不變、U+009B 後之文字保留、隨機組合 20000 筆與內建函數逐字相同、2 MB 未終止之標題序列、取 JSON 等四個使用檔之接線、`stripVtLine` 之各序列);`stripVtLine` 之接線見 `test/unit-opencodeLimit.test.mjs`(行首、`level=` 之前、值之前、行尾各夾七種序列)與 `test/unit-failureDiag.test.mjs`(`tailOf`).
 
 ## R-LOOSEJSON-1 自回覆文字取 JSON 不改動字串值
 

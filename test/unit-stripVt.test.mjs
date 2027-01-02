@@ -2,7 +2,7 @@ import netGuard from './tools/netGuardForTest.mjs'
 import assert from 'assert/strict'
 import os from 'os'
 import { stripVTControlCharacters } from 'node:util'
-import stripVt from '../src/stripVt.mjs'
+import stripVt, { stripVtLine } from '../src/stripVt.mjs'
 import extractJsonLoose from '../src/wkf/extractJsonLoose.mjs'
 import { parseDenyLine } from '../src/opencodeDeny.mjs'
 import parseOpencodeEvents from '../src/parseOpencodeEvents.mjs'
@@ -12,14 +12,15 @@ import cliGuard from './tools/cliGuardForTest.mjs'
 netGuard()
 
 
-// unit-stripVt.test.mjs — 去除終端控制序列之共用函數與四個使用處(2026-12-24)
+// unit-stripVt.test.mjs — 去除終端控制序列之共用函數與其使用處
 //
 // 規格來源: 帳本R-VT-1(sgud/rule/rulebook_response.md):
 //   V1 去除以ESC起頭之控制序列(色碼、清行、游標移動、顯隱游標、已終止之標題等), 其餘文字逐字不變;
 //   V2 字串內之單一字元起始符U+009B與其後之文字保留;
 //   V3 已知限制: 內建函數不認得者留在原處、未終止之標題序列去到其後第一個BEL或ST、ESC緊接「[1,2]」失去陣列起首;
 //   V5 結果與「以U+009B切段、逐段套內建函數」逐字相同, 而耗時與長度成正比(未終止之標題序列再多亦同);
-//   V4 四個使用處皆經此函數: 控制碼(非色碼)不使JSON取段、簽章行、錯誤訊息前綴、模型清單之判讀失敗.
+//   V4 取JSON、簽章行、錯誤訊息前綴、模型清單四處皆經此函數: 控制碼(非色碼)不使其判讀失敗(額度錯誤列與診斷尾段之案見unit-opencodeLimit、unit-failureDiag);
+//   V6 stripVtLine(單行診斷文字): 先去「ESC[參數 中介字元 終止字元」之序列(含內建函數不認得者)再套stripVt; ESC緊接「[1,2]」者失去其前段, 故取JSON用stripVt.
 
 
 let ESC = '\u001b'
@@ -97,6 +98,12 @@ describe('去除終端控制序列(帳本R-VT-1)', function() {
     it('V5 大量未終止之標題序列: 2 MB 亦於測試時限內完成(逐一掃到結尾者需數分鐘), JSON照樣取得', function() {
         let s = `${ESC}]0;x`.repeat(400000)
         assert.deepEqual(extractJsonLoose(`${s}{"a":1}`), { a: 1 })
+    })
+
+    it('V6 stripVtLine: 各控制序列與內建函數不認得之ESC[序列皆去除, 其餘文字逐字保留; 非字串處理同stripVt', function() {
+        let all = [...Object.values(CTRL), `${ESC}[31m`, `${ESC}[38:2::255:0:0m`, `${ESC}]8;;https://x.example/${BEL}`, `${ESC}[!p`, `${ESC}[ q`, `${ESC}[X`, `${ESC}[1;2@`]
+        assert.deepEqual(all.map((s) => stripVtLine(`${s}a${s}b 甲 [1,2]${s}`)), all.map(() => 'ab 甲 [1,2]'))
+        assert.deepEqual([stripVtLine(undefined), stripVtLine(null), stripVtLine(5), stripVtLine(`${C1}2026 年`), stripVtLine('a\tb  c')], ['', '', '5', `${C1}2026 年`, 'a\tb  c'])
     })
 
     it('V4 extractJsonLoose: 物件或陣列之前後夾任一控制序列時照樣取得(改前控制碼內之「[」被當成陣列起首而取不到)', function() {

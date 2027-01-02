@@ -1,7 +1,8 @@
 import { stripVTControlCharacters } from 'node:util'
 
 
-// stripVt.mjs — 去除文字中之終端控制序列(內部模組; extractJsonLoose、opencodeDeny、parseOpencodeEvents、filterOpencodeFree共用之單一來源; 帳本R-VT-1)
+// stripVt.mjs — 去除文字中之終端控制序列(內部模組; 單一來源; 帳本R-VT-1)
+//   stripVt: extractJsonLoose、opencodeDeny、parseOpencodeEvents、filterOpencodeFree用; stripVtLine: 逐行之診斷文字用(failureDiag之尾段、opencodeLimit之日誌列)。
 //
 // 【為何不只去色碼】終端機輸出除色碼(ESC[…m)外另有游標移動、清行、顯隱游標、標題等控制序列。序列本身含「[」, 留下者會被當成JSON陣列之起首,
 //   或使行首比對失敗。故改用node內建之util.stripVTControlCharacters。
@@ -20,6 +21,10 @@ let C1 = '\u009b'
 
 //ESC, 控制序列之起始字元
 let ESC = '\u001b'
+
+//RE_CSI, ESC[起頭且參數不含冒號之控制序列(刻意比對控制字元ESC), 供stripVtLine
+// eslint-disable-next-line no-control-regex
+let RE_CSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
 
 
 //stripSeg, 對不含U+009B之一段套用內建函數, 耗時與長度成正比。
@@ -54,4 +59,27 @@ function stripVt(text) {
 }
 
 
+/**
+ * 去除單行診斷文字(日誌列、錯誤輸出之一行)內之終端控制序列
+ *
+ * 先去合於`ESC[參數 中介字元 終止字元`者(含stripVt不認得之`ESC[!p`、`ESC[ q`等)，再以stripVt去其餘(標題與連結、冒號參數之色碼、字元集切換)。
+ * 逐行使用：未終止之標題序列會去到其後之終止符，整份文字一次處理者會吃掉其間各行。
+ * 要取JSON者用stripVt：本函數會把緊接於ESC之`[1,2]`前段當成序列去除
+ *
+ * @param {String} line 輸入單行文字
+ * @returns {String} 回傳去除後之字串
+ * @example
+ *
+ * import { stripVtLine } from './src/stripVt.mjs'
+ *
+ * console.log(stripVtLine('\u001b]0;title\u0007\u001b[38:2::255:0:0mlevel=ERROR\u001b(B\u001b[!p'))
+ * // => level=ERROR
+ *
+ */
+function stripVtLine(line) {
+    return stripVt(String(line ?? '').replace(RE_CSI, ''))
+}
+
+
 export default stripVt
+export { stripVtLine }

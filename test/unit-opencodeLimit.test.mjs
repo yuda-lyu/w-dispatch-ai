@@ -150,10 +150,33 @@ describe('opencodeLimit', function() {
     })
 
     it('classifyLimitLine: 去ANSI色碼與行尾CR後判讀; 原因缺error.error時退用error鍵', function() {
-        //spec: 檔頭【判準】「去ANSI色碼與行尾CR後」、原因取error.error其次error
+        //spec: 檔頭【判準】「去終端控制序列與行尾CR後」、原因取error.error其次error
         let a = classifyLimitLine(`\u001b[91m${L({ e: QUOTA })}\u001b[0m\r`)
         let b = classifyLimitLine(L({ e: RATE }).replace('error.error=', 'error='))
         assert.strict.deepEqual([a.kind, b.kind, b.text], ['quota', 'rate-limit', RATE])
+    })
+
+    //spec: 檔頭【判準】「去終端控制序列與行尾CR後」; 帳本R-VT-1
+    let VT = {
+        '標題(BEL)': '\u001b]0;title\u0007',
+        '標題(ST)': '\u001b]0;title\u001b\\',
+        '超連結': '\u001b]8;;https://x.example/\u0007',
+        '冒號參數之色碼': '\u001b[38:2::255:0:0m',
+        '字元集切換': '\u001b(B',
+        '清行': '\u001b[2K',
+        '軟重置(內建函數不認得)': '\u001b[!p',
+    }
+
+    it('classifyLimitLine與createLimitWatch: 行首、level=之前、level=與ERROR之間、行尾夾任一控制序列者照樣判出, 收存之列不留控制碼', function() {
+        for (let [name, s] of Object.entries(VT)) {
+            let line = L({ e: QUOTA })
+            for (let [pos, v] of [['行首', s + line], ['level=之前', line.replace('level=', `${s}level=`)], ['值之前', line.replace('level=ERROR', `level=${s}ERROR`)], ['行尾', `${line}${s}\r`]]) {
+                let c = classifyLimitLine(v)
+                let w = createLimitWatch()
+                w.push(`${v}\n`)
+                assert.strict.deepEqual([name, pos, c && c.kind, c && c.text, w.hit() && w.hit().kind, w.errorLines()], [name, pos, 'quota', QUOTA, 'quota', [line]])
+            }
+        }
     })
 
     it('logFlagsToAdd: 未給任何--print-logs形式者補--print-logs(未給--log-level時另補--log-level ERROR); 已給任一形式者一律不補; String包裝物件不是有效旗標, 視同未給', function() {
@@ -238,7 +261,7 @@ describe('opencodeLimit', function() {
     })
 
     it('createLimitWatch: 色碼插在level=與ERROR之間者, 先去色碼再判讀(判中並收入errorLines)', function() {
-        //spec: 檔頭【判準】「去ANSI色碼與行尾CR後」(外審agy-hydrogen #10)
+        //spec: 檔頭【判準】「去終端控制序列與行尾CR後」(外審agy-hydrogen #10)
         let w = createLimitWatch()
         w.push(`${L({ e: QUOTA }).replace('level=ERROR', 'level=\u001b[31mERROR\u001b[0m')}\n`)
         assert.strict.deepEqual([w.hit() && w.hit().kind, w.errorLines().length, w.errorLines()[0].includes('\u001b')], ['quota', 1, false])

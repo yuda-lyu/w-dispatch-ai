@@ -118,9 +118,7 @@ function readOwnOpt(tag, opt, keys, general = [], options = {}) {
 
         //全部自有鍵模式: opt非一般物件即回錯誤(不論keys內有無嚴格鍵); 一般物件另取其全部自有可列舉字串鍵(列舉拋錯者如ownKeys陷阱拋錯之Proxy, 視為不可讀)
         if (all) {
-            if (rd.opt !== 'object') {
-                rd.strict(keys.length > 0 ? keys[0] : 'opt', undefined, () => true, 'readable') //非一般物件即拋(訊息同wsemi, 不回顯其值)
-            }
+            rd.assertOpt() //非一般物件或不可讀即拋(訊息同wsemi, 不回顯其值)
             let own = null
             try {
                 own = Object.keys(opt)
